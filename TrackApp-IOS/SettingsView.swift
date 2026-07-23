@@ -209,6 +209,7 @@ struct SettingsView: View {
                     case .reminders:
                         remindersSection
                     case .app:
+                        goalCycleSection
                         appearanceSection
                         quickActionsSection
                         syncSection
@@ -786,10 +787,10 @@ struct SettingsView: View {
 
                     Toggle(isOn: $settings.mondayReminderEnabled) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Pesaje y cintura (lunes)")
+                            Text("Pesaje y cintura (\(settings.goalUpdateDayName.lowercased()))")
                                 .font(.body(14, weight: .medium))
                                 .foregroundStyle(Color.appForeground)
-                            Text("Cada lunes: pésate y mide tu cintura para recalibrar el objetivo.")
+                            Text("Cada \(settings.goalUpdateDayName.lowercased()): pésate y mide tu cintura; ese día se recalcula tu objetivo.")
                                 .font(.body(11))
                                 .foregroundStyle(Color.mutedForeground)
                         }
@@ -811,6 +812,36 @@ struct SettingsView: View {
 
     private func rescheduleReminders() {
         Task { await NotificationManager.reschedule(settings) }
+    }
+
+    // MARK: - Ciclo del objetivo semanal
+
+    private var goalCycleSection: some View {
+        @Bindable var settings = settings
+        return VStack(alignment: .leading, spacing: 12) {
+            SectionHeader("Objetivo semanal")
+            Card {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("Día de recálculo")
+                            .font(.body(14, weight: .medium))
+                            .foregroundStyle(Color.appForeground)
+                        Spacer()
+                        Picker("Día", selection: $settings.goalUpdateWeekday) {
+                            ForEach([2, 3, 4, 5, 6, 7, 1], id: \.self) { wd in
+                                Text(AppSettings.weekdayNames[wd] ?? "").tag(wd)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .tint(Color.brandText)
+                    }
+                    .onChange(of: settings.goalUpdateWeekday) { rescheduleReminders() }
+                    Text("El objetivo se recalcula solo la primera vez que abras la app ese día (ideal: el día que te pesas y haces la compra). El recordatorio de pesaje y cintura sigue este mismo día.")
+                        .font(.body(11))
+                        .foregroundStyle(Color.mutedForeground)
+                }
+            }
+        }
     }
 
     // MARK: - §12.7 Apariencia

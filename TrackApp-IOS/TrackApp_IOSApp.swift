@@ -109,7 +109,8 @@ struct AppRoot: View {
     /// solo actúa una vez por semana ISO y si hay mantenimiento real).
     private func tryWeeklyGoalUpdate() {
         guard let totals = foodTotals else { return }
-        if let t = WeeklyGoalUpdater.runIfDue(context: modelContext, health: health, foodTotals: totals) {
+        if let t = WeeklyGoalUpdater.runIfDue(context: modelContext, health: health,
+                                              foodTotals: totals, weekday: settings.goalUpdateWeekday) {
             settings.goalFlash = "Objetivo de la semana actualizado: \(Fmt.int(t.kcal)) kcal · \(t.proteinG) g proteína."
         }
     }

@@ -89,6 +89,17 @@ final class AppSettings {
     var mondayReminderTime: Date {
         didSet { UserDefaults.standard.set(mondayReminderTime, forKey: "mondayReminderTime") }
     }
+    /// Día del recálculo automático del objetivo (numeración Calendar: 1=domingo…7=sábado).
+    /// El recordatorio de pesaje/cintura sigue este mismo día.
+    var goalUpdateWeekday: Int {
+        didSet { UserDefaults.standard.set(goalUpdateWeekday, forKey: "goalUpdateWeekday") }
+    }
+
+    static let weekdayNames: [Int: String] = [
+        1: "Domingo", 2: "Lunes", 3: "Martes", 4: "Miércoles",
+        5: "Jueves", 6: "Viernes", 7: "Sábado"
+    ]
+    var goalUpdateDayName: String { AppSettings.weekdayNames[goalUpdateWeekday] ?? "Lunes" }
 
     static func defaultTime(hour: Int) -> Date {
         Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: Date()) ?? Date()
@@ -112,6 +123,8 @@ final class AppSettings {
         mealReminderTime = (UserDefaults.standard.object(forKey: "mealReminderTime") as? Date) ?? AppSettings.defaultTime(hour: 21)
         mondayReminderEnabled = UserDefaults.standard.bool(forKey: "mondayReminderEnabled")
         mondayReminderTime = (UserDefaults.standard.object(forKey: "mondayReminderTime") as? Date) ?? AppSettings.defaultTime(hour: 8)
+        let storedWeekday = UserDefaults.standard.integer(forKey: "goalUpdateWeekday")
+        goalUpdateWeekday = (1...7).contains(storedWeekday) ? storedWeekday : 2  // lunes por defecto
         avatarData = UserDefaults.standard.data(forKey: "avatarData")
     }
 

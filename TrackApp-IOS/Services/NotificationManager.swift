@@ -47,10 +47,12 @@ enum NotificationManager {
         }
         if settings.mondayReminderEnabled {
             let (h, m) = hourMinute(settings.mondayReminderTime)
-            var dc = DateComponents(); dc.weekday = 2; dc.hour = h; dc.minute = m // 2 = lunes
+            var dc = DateComponents()
+            dc.weekday = settings.goalUpdateWeekday   // sigue al día de recálculo configurado
+            dc.hour = h; dc.minute = m
             add(id: mondayID,
-                title: "Es lunes 💪",
-                body: "Pésate y mide tu cintura para recalibrar tu objetivo de la semana.",
+                title: "Día de control 💪",
+                body: "Pésate y mide tu cintura: hoy se recalcula tu objetivo de la semana.",
                 trigger: UNCalendarNotificationTrigger(dateMatching: dc, repeats: true),
                 center: center)
         }

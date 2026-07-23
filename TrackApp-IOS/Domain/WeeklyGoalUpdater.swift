@@ -11,24 +11,24 @@ import Foundation
 import SwiftData
 
 enum WeeklyGoalUpdater {
-    /// Aplica el objetivo si toca (nueva semana) y hay mantenimiento real.
-    /// Devuelve el objetivo aplicado, o nil si no procede.
+    /// Aplica el objetivo si toca (nuevo ciclo semanal) y hay mantenimiento real.
+    /// El ciclo arranca el `weekday` configurado (1=domingo…7=sábado; por defecto
+    /// lunes). Devuelve el objetivo aplicado, o nil si no procede.
     @MainActor
     @discardableResult
     static func runIfDue(context: ModelContext,
                          health: HealthMetricsStore,
                          foodTotals: FoodTotalsStore,
+                         weekday: Int = 2,
                          now: Date = Date()) -> GoalTarget? {
         guard let profile = try? context.fetch(FetchDescriptor<UserProfile>()).first else { return nil }
 
-        // ¿Estamos en una semana ISO distinta a la de la última actualización?
-        var cal = Calendar(identifier: .iso8601); cal.timeZone = .current
-        if let last = profile.goalsUpdatedAt {
-            let a = cal.dateComponents([.weekOfYear, .yearForWeekOfYear], from: last)
-            let b = cal.dateComponents([.weekOfYear, .yearForWeekOfYear], from: now)
-            if a.weekOfYear == b.weekOfYear && a.yearForWeekOfYear == b.yearForWeekOfYear {
-                return nil
-            }
+        // ¿Ya se actualizó en el ciclo actual? El ciclo empieza a las 00:00 del
+        // último `weekday` (incluido hoy si hoy es ese día).
+        var cal = Calendar.current; cal.timeZone = .current
+        let boundary = lastCycleStart(weekday: weekday, now: now, calendar: cal)
+        if let last = profile.goalsUpdatedAt, last >= boundary {
+            return nil
         }
 
         guard let adaptive = AdaptiveMaintenance.estimate(
@@ -55,5 +55,14 @@ enum WeeklyGoalUpdater {
         profile.goalsUpdatedAt = now
         try? context.save()
         return target
+    }
+
+    /// 00:00 del último día-de-ciclo (incluido hoy si coincide).
+    static func lastCycleStart(weekday: Int, now: Date, calendar: Calendar) -> Date {
+        let today = calendar.startOfDay(for: now)
+        let todayWd = calendar.component(.weekday, from: today)
+        var diff = todayWd - weekday
+        if diff < 0 { diff += 7 }
+        return calendar.date(byAdding: .day, value: -diff, to: today) ?? today
     }
 }
