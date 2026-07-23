@@ -1,0 +1,9 @@
+# Estado de usuario de Xcode
+xcuserdata/
+*.xcuserstate
+
+# Logs locales
+resign.log
+
+# macOS
+.DS_Store

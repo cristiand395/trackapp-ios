@@ -1,0 +1,228 @@
+//
+//  MealsSection.swift
+//  TrackApp-IOS
+//
+//  Sección Comidas de Hoy (§9.7): lista de comidas del día con acciones
+//  (repetir / borrar) o caja punteada vacía. "Añadir" → tab Comidas.
+//
+
+import SwiftUI
+import SwiftData
+
+struct MealsSection: View {
+    @Environment(\.modelContext) private var context
+    @Environment(AppRouter.self) private var router
+    @Environment(FoodTotalsStore.self) private var foodTotals
+
+    @Query private var meals: [FoodLog]
+
+    @State private var pendingDelete: DeleteTarget?
+    @State private var editTarget: EditTarget?
+
+    private struct EditTarget: Identifiable { let id: UUID; let meal: FoodLog }
+    // Captura el nombre como texto para no leer el modelo tras borrarlo (evita crash SwiftData).
+    private struct DeleteTarget: Identifiable { let id: UUID; let name: String; let meal: FoodLog }
+
+    init() {
+        let (start, end) = Self.todayBounds()
+        _meals = Query(
+            filter: #Predicate<FoodLog> { $0.loggedAt >= start && $0.loggedAt < end },
+            sort: \.loggedAt, order: .reverse
+        )
+    }
+
+    var body: some View {
+        Group {
+            if meals.isEmpty {
+                DashedEmptyBox(action: { router.go(to: .food) }) {
+                    VStack(spacing: 4) {
+                        Text("Sin comidas registradas")
+                            .font(.body(14, weight: .medium))
+                            .foregroundStyle(Color.appForeground)
+                        Text("Toca para añadir la primera")
+                            .font(.body(12))
+                            .foregroundStyle(Color.mutedForeground)
+                    }
+                }
+            } else {
+                Card(padding: 0) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(meals.enumerated()), id: \.element.id) { index, meal in
+                            if index > 0 {
+                                Divider().overlay(Color.hairline).padding(.leading, 16)
+                            }
+                            Button { editTarget = EditTarget(id: meal.id, meal: meal) } label: {
+                                MealRow(meal: meal, onRepeat: { repeatMeal(meal) })
+                            }
+                            .buttonStyle(.plain)
+                            .contextMenu {
+                                Button { editTarget = EditTarget(id: meal.id, meal: meal) } label: {
+                                    Label("Editar", systemImage: "pencil")
+                                }
+                                Button { repeatMeal(meal) } label: {
+                                    Label("Repetir", systemImage: "arrow.counterclockwise")
+                                }
+                                Button(role: .destructive) {
+                                    pendingDelete = DeleteTarget(id: meal.id, name: meal.foodDescription, meal: meal)
+                                } label: {
+                                    Label("Borrar", systemImage: "trash")
+                                }
+                            }
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                Button(role: .destructive) {
+                                    pendingDelete = DeleteTarget(id: meal.id, name: meal.foodDescription, meal: meal)
+                                } label: {
+                                    Label("Borrar", systemImage: "trash")
+                                }
+                                Button { repeatMeal(meal) } label: {
+                                    Label("Repetir", systemImage: "arrow.counterclockwise")
+                                }
+                                .tint(Color.brand)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .confirmationDialog(
+            pendingDelete.map { "¿Borrar «\($0.name)»?" } ?? "",
+            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("Borrar", role: .destructive) { if let t = pendingDelete { delete(t) } }
+            Button("Cancelar", role: .cancel) { pendingDelete = nil }
+        }
+        .sheet(item: $editTarget) { target in
+            EditMealView(meal: target.meal)
+        }
+    }
+
+    // MARK: - Acciones
+
+    private func repeatMeal(_ meal: FoodLog) {
+        let copy = FoodLog(
+            loggedAt: .now,
+            foodDescription: meal.foodDescription,
+            kcal: meal.kcal, proteinG: meal.proteinG, carbsG: meal.carbsG, fatG: meal.fatG,
+            source: .manual, breakdown: meal.breakdown
+        )
+        context.insert(copy)
+        try? context.save()
+        let id = copy.id, at = copy.loggedAt, kcal = copy.kcal
+        let p = copy.proteinG, c = copy.carbsG, f = copy.fatG
+        Task {
+            await HealthKitService.shared.saveNutrition(foodLogID: id, loggedAt: at, kcal: kcal,
+                                                        proteinG: p, carbsG: c, fatG: f)
+            await foodTotals.refreshToday(); await foodTotals.refreshRecent(daysBack: 90)
+        }
+    }
+
+    private func delete(_ target: DeleteTarget) {
+        let id = target.id
+        pendingDelete = nil           // soltar la referencia ANTES de borrar (evita leer modelo borrado)
+        context.delete(target.meal)
+        try? context.save()
+        Task {
+            await HealthKitService.shared.deleteNutrition(foodLogID: id)
+            await foodTotals.refreshToday(); await foodTotals.refreshRecent(daysBack: 90)
+        }
+    }
+
+    private static func todayBounds() -> (Date, Date) {
+        var cal = Calendar.current
+        cal.timeZone = .current
+        let start = cal.startOfDay(for: Date())
+        let end = cal.date(byAdding: .day, value: 1, to: start) ?? start
+        return (start, end)
+    }
+}
+
+// MARK: - Editar comida registrada
+
+private struct EditMealView: View {
+    let meal: FoodLog
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: FoodDraft
+
+    init(meal: FoodLog) {
+        self.meal = meal
+        _draft = State(initialValue: .fromLog(meal))
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                FoodPreviewView(
+                    draft: draft,
+                    loggedAt: meal.loggedAt,
+                    editing: meal,
+                    onDiscard: { dismiss() },
+                    onSaved: { dismiss() }
+                )
+                .padding(.horizontal, Metrics.hPadding)
+                .padding(.vertical, 16)
+            }
+            .background(Color.appBackground)
+            .scrollDismissesKeyboard(.interactively)
+            .keyboardDoneToolbar()
+            .navigationTitle("Editar comida")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancelar") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Fila de comida
+
+private struct MealRow: View {
+    let meal: FoodLog
+    var onRepeat: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(meal.foodDescription)
+                    .font(.body(14))
+                    .foregroundStyle(Color.appForeground)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+
+                HStack(spacing: 10) {
+                    Text(Fmt.time(meal.loggedAt))
+                        .foregroundStyle(Color.mutedForeground)
+                    macroDot(.protein, meal.proteinG)
+                    macroDot(.carbs, meal.carbsG)
+                    macroDot(.fat, meal.fatG)
+                }
+                .font(.body(12))
+                .monospacedDigit()
+            }
+
+            Spacer(minLength: 8)
+
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(Fmt.int(meal.kcal))
+                    .font(.display(18))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.appForeground)
+                Text("kcal")
+                    .font(.body(11))
+                    .foregroundStyle(Color.mutedForeground)
+            }
+        }
+        .padding(16)
+        .contentShape(Rectangle())
+    }
+
+    private func macroDot(_ color: Color, _ grams: Double) -> some View {
+        HStack(spacing: 3) {
+            Circle().fill(color).frame(width: 6, height: 6)
+            Text("\(Int(grams.rounded()))g")
+                .foregroundStyle(Color.mutedForeground)
+        }
+    }
+}

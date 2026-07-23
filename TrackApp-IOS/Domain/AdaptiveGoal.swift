@@ -1,0 +1,143 @@
+//
+//  AdaptiveGoal.swift
+//  TrackApp-IOS
+//
+//  Objetivo por RITMO con auto-corrección (§6.4 evolucionado). En vez de derivar el
+//  superávit de un "peso objetivo + fecha", fija un ritmo semanal saludable, pone
+//  kcal = mantenimiento real + balance, y corrige según:
+//    · el ritmo REAL observado (tendencia suave de peso) vs el objetivo, y
+//    · la CINTURA (guardarraíl): si sube durante el superávit → ganas grasa → recorta.
+//  Pensado para "ganar magro / bajar grasa": superávit modesto y vigilado.
+//
+
+import Foundation
+
+struct GoalTarget {
+    var kcal: Int
+    var proteinG: Int
+    var maintenanceKcal: Int
+    var balanceKcal: Int              // superávit/déficit aplicado (base + correcciones)
+    var mode: RecompMode
+    var targetRateKgPerWeek: Double
+    var observedRateKgPerWeek: Double?
+    var waistTrimmed: Bool            // el guardarraíl de cintura recortó kcal
+    var reason: String                // explicación legible del ajuste
+
+    /// Balance como % del mantenimiento (superávit + / déficit −).
+    var surplusPct: Double {
+        guard maintenanceKcal > 0 else { return 0 }
+        return Double(balanceKcal) / Double(maintenanceKcal) * 100
+    }
+}
+
+enum AdaptiveGoal {
+    static let kcalPerKg = 7700.0
+    static let leanGainPct = 0.003     // ~0,3 %/sem: ganancia magra minimizando grasa
+    static let cutPct = 0.006          // ~0,6 %/sem
+    static let maxCorrectionKcal = 150.0
+    static let waistTrimKcal = 120.0
+    static let waistThresholdCmPerWeek = 0.3
+    static let maxCleanSurplusPct = 0.15   // tope de superávit para ganancia limpia
+    static let minKcal = 1400
+
+    private static func fmtRate(_ x: Double) -> String {
+        String(format: "%+.2f", (x * 100).rounded() / 100)
+    }
+    private static func fmt1(_ x: Double) -> String {
+        String(format: "%.1f", (x * 10).rounded() / 10)
+    }
+
+    /// - observedRateKgPerWeek: ritmo real (pendiente suave × 7); nil si aún no fiable.
+    /// - waistCmPerWeek: tendencia de cintura (cm/sem); nil si aún no fiable.
+    static func compute(maintenanceKcal: Int,
+                        weightKg: Double,
+                        workingFatPct: Double,
+                        goalWeightKg: Double,
+                        observedRateKgPerWeek: Double?,
+                        waistCmPerWeek: Double?) -> GoalTarget {
+        // 2,0 g/kg de PESO CORPORAL (≈2,4 g/kg magra): la banda con evidencia para
+        // recomposición es 1,6–2,2 g/kg peso (Morton 2018 BJSM; Helms IJSNEM);
+        // 2,2 g/kg de masa magra (~117 g) se queda corto para ganar magro bajando grasa.
+        let proteinG = Int((weightKg * 2.0).rounded())
+
+        let delta = goalWeightKg - weightKg
+        let mode: RecompMode = delta > 0.5 ? .bulk : (delta < -0.5 ? .cut : .recomp)
+
+        // Ritmo objetivo (kg/sem) según dirección.
+        let targetRate: Double
+        switch mode {
+        case .bulk:  targetRate = min(0.40, max(0.10, weightKg * leanGainPct))
+        case .cut:   targetRate = -min(0.70, max(0.30, weightKg * cutPct))
+        case .recomp: targetRate = 0
+        }
+
+        var balance = targetRate * kcalPerKg / 7
+        var reasons: [String] = []
+
+        // Corrección por ritmo REAL observado (gentil, ±150 kcal).
+        if let obs = observedRateKgPerWeek, mode != .recomp {
+            let errorKg = targetRate - obs   // >0 → hacen falta más kcal para el ritmo objetivo
+            let corr = max(-maxCorrectionKcal, min(maxCorrectionKcal, errorKg * kcalPerKg / 7))
+            balance += corr
+            if abs(corr) >= 20 {
+                // El sentido depende del modo: en bulk corr>0 = ganas más lento;
+                // en cut corr>0 = pierdes más rápido de la cuenta (hay que frenar).
+                let dir: String = switch mode {
+                case .bulk: corr > 0 ? "ganas más lento de lo previsto" : "ganas más rápido de lo previsto"
+                case .cut:  corr > 0 ? "pierdes más rápido de lo previsto" : "pierdes más lento de lo previsto"
+                case .recomp: ""
+                }
+                let sign = corr > 0 ? "+" : ""
+                reasons.append("\(dir) (\(fmtRate(obs)) vs \(fmtRate(targetRate)) kg/sem): \(sign)\(Int(corr.rounded())) kcal")
+            }
+        }
+
+        // Guardarraíl de cintura (solo en superávit): si sube, recorta y avisa.
+        var waistTrimmed = false
+        if mode == .bulk, let waist = waistCmPerWeek, waist > waistThresholdCmPerWeek {
+            balance -= waistTrimKcal
+            waistTrimmed = true
+            reasons.append("tu cintura sube \(fmt1(waist)) cm/sem (posible grasa): −\(Int(waistTrimKcal)) kcal")
+        }
+
+        // Tope de ganancia limpia: el superávit no supera el 15% del mantenimiento.
+        // Y suelo en mantenimiento: durante una fase de ganancia, las correcciones
+        // (ritmo/cintura) pueden frenar hasta 0, pero nunca poner en déficit.
+        if mode == .bulk {
+            let cap = Double(maintenanceKcal) * maxCleanSurplusPct
+            if balance > cap {
+                balance = cap
+                reasons.append("limitado al +\(Int(maxCleanSurplusPct * 100))% sobre tu mantenimiento (ganancia limpia)")
+            }
+            if balance < 0 {
+                balance = 0
+                reasons.append("frenado en mantenimiento (en fase de ganancia no bajamos de ahí)")
+            }
+        }
+
+        let kcal = max(minKcal, Int((Double(maintenanceKcal) + balance).rounded()))
+
+        let head: String
+        switch mode {
+        case .bulk:
+            head = balance <= 0
+                ? "Pausa en mantenimiento: tus señales (ritmo/cintura) piden frenar el superávit esta semana."
+                : "Superávit para ganar ~\(fmt1(targetRate)) kg/sem de forma magra."
+        case .cut:   head = "Déficit para perder ~\(fmt1(-targetRate)) kg/sem preservando músculo."
+        case .recomp: head = "Mantenimiento con proteína alta (recomposición)."
+        }
+        let tail = reasons.isEmpty ? "" : " Ajuste: " + reasons.joined(separator: "; ") + "."
+
+        return GoalTarget(
+            kcal: kcal,
+            proteinG: proteinG,
+            maintenanceKcal: maintenanceKcal,
+            balanceKcal: Int(balance.rounded()),
+            mode: mode,
+            targetRateKgPerWeek: (targetRate * 100).rounded() / 100,
+            observedRateKgPerWeek: observedRateKgPerWeek,
+            waistTrimmed: waistTrimmed,
+            reason: head + tail
+        )
+    }
+}

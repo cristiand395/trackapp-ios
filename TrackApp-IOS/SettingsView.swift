@@ -1,0 +1,985 @@
+//
+//  SettingsView.swift
+//  TrackApp-IOS
+//
+//  Pantalla "Ajustes" (§12): composición, objetivo, recomendaciones (con modales y
+//  gráfica TDEE), preferencias, contexto, API keys y apariencia/seguridad.
+//
+//  NOTA: la composición (peso/grasa y pesaje anterior) sale de HealthKit, que aún no
+//  rellena esos agregados; se usan valores de muestra como *fallback* para poblar la
+//  pantalla. Las recomendaciones se calculan de verdad (§6.4) sobre esos datos.
+//
+
+import SwiftUI
+import SwiftData
+
+struct SettingsView: View {
+    @Environment(\.modelContext) private var context
+    @Environment(AppSettings.self) private var settings
+    @Environment(HealthMetricsStore.self) private var health
+    @Environment(FoodTotalsStore.self) private var foodTotals
+    @Query private var profiles: [UserProfile]
+
+    // Formulario editable
+    @State private var goalWeightKg: Double = 67.5
+    @State private var goalFatPct: Int = 17
+    @State private var goalDate: Date = SettingsView.defaultGoalDate
+    @State private var useOptimalDate = false
+    @State private var geminiKey = ""
+    @State private var usdaKey = ""
+    @State private var heightText = ""
+    @State private var neckText = ""
+    @State private var hipText = ""
+
+    @State private var showGoalSheet = false
+    @State private var showWaistLog = false
+    @State private var showBPLog = false
+    @State private var selectedRow: RecRow?
+    @State private var isSaving = false
+    @State private var saveMessage: String?
+    @State private var loaded = false
+    @State private var activeGroup: SettingsGroup?
+
+    /// Grupos que se abren como modal desde la lista principal.
+    private enum SettingsGroup: String, Identifiable {
+        case goal, reminders, app, keys
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .goal: "Objetivo y nutrición"
+            case .reminders: "Recordatorios"
+            case .app: "Preferencias de la app"
+            case .keys: "API keys"
+            }
+        }
+    }
+
+    private var profile: UserProfile? { profiles.first }
+
+    // Composición real (HealthKit), sin fallbacks: nil → "—" / estados vacíos.
+    private var currentWeightKg: Double? { health.latestWeighIn?.weightKg }
+    private var currentFatPct: Double? { health.latestWeighIn?.bodyFatPct }   // BIA báscula
+    private var previousWeighInWeight: Double? { health.previousWeighIn?.weightKg }
+    private var previousWeighInFat: Double? { health.previousWeighIn?.bodyFatPct }
+
+    // Antropometría (formulario) → %grasa Navy como 2ª opinión de la BIA.
+    private var heightCmValue: Double? { Double(heightText.replacingOccurrences(of: ",", with: ".")) }
+    private var neckCmValue: Double? { Double(neckText.replacingOccurrences(of: ",", with: ".")) }
+    private var hipCmValue: Double? { Double(hipText.replacingOccurrences(of: ",", with: ".")) }
+    private var latestWaistCm: Double? { health.waistSamples.max(by: { $0.date < $1.date })?.cm }
+    private var latestBP: BloodPressureReading? { health.bloodPressureSamples.max(by: { $0.date < $1.date }) }
+    private var navyFatPct: Double? {
+        BodyFat.navyMale(waistCm: latestWaistCm, neckCm: neckCmValue, heightCm: heightCmValue)
+    }
+    /// %grasa de trabajo para los cálculos: media de BIA y Navy si existen ambos.
+    private var workingFatPct: Double? { BodyFat.blended(bia: currentFatPct, navy: navyFatPct) }
+
+    /// Tendencia de cintura en cm/semana (para el guardarraíl del objetivo).
+    private var waistCmPerWeek: Double? {
+        WaistTrendMath.compute(samples: health.waistSamples).slopeCmPerDay.map { $0 * 7 }
+    }
+
+    /// Objetivo por ritmo con auto-corrección + guardarraíl de cintura (solo con
+    /// mantenimiento real; si no, se usa la recomendación provisional de sensores).
+    private var goalTarget: GoalTarget? {
+        guard let a = adaptive, let w = currentWeightKg, let f = workingFatPct else { return nil }
+        return AdaptiveGoal.compute(
+            maintenanceKcal: a.maintenanceKcal,
+            weightKg: w, workingFatPct: f,
+            goalWeightKg: goalWeightKg,
+            observedRateKgPerWeek: a.weeklyRateRawKg,
+            waistCmPerWeek: waistCmPerWeek)
+    }
+    private var appliedKcal: Int? { goalTarget?.kcal ?? rec?.recommendedKcal }
+    private var appliedProtein: Int? { goalTarget?.proteinG ?? rec?.recommendedProteinG }
+
+    /// Mantenimiento estimado de tu ingesta + peso (más fiable que sensores).
+    private var adaptive: AdaptiveMaintenance.Result? {
+        AdaptiveMaintenance.estimate(kcalByDay: foodTotals.kcalByDay, weighIns: health.weighIns)
+    }
+    /// TDEE para las recomendaciones: preferimos el adaptativo; si no, el de sensores.
+    private var tdee: Int? { adaptive?.maintenanceKcal ?? health.averageTDEE() }
+
+    private var effectiveGoalDate: Date {
+        useOptimalDate
+            ? RecommendationsMath.optimalGoalDate(weightKg: currentWeightKg ?? goalWeightKg, targetWeightKg: goalWeightKg, now: Date())
+            : goalDate
+    }
+
+    /// Recomendaciones completas: requieren peso, grasa y TDEE reales.
+    private var rec: Recommendations? {
+        guard let w = currentWeightKg, let f = workingFatPct, let t = tdee else { return nil }
+        return RecommendationsMath.calc(
+            weightKg: w, fatPct: f,
+            targetWeightKg: goalWeightKg, targetFatPct: Double(goalFatPct),
+            tdee: t, goalDate: effectiveGoalDate, now: Date()
+        )
+    }
+
+    // Piezas independientes del TDEE (para composición y tarjeta de objetivo).
+    private func round1(_ x: Double) -> Double { (x * 10).rounded() / 10 }
+    private var fatToLoseKg: Double? {
+        guard let w = currentWeightKg, let f = workingFatPct else { return nil }
+        return max(0, round1(w * f / 100 - goalWeightKg * Double(goalFatPct) / 100))
+    }
+    private var leanToGainKg: Double? {
+        guard let w = currentWeightKg, let f = workingFatPct else { return nil }
+        return max(0, round1(goalWeightKg * (1 - Double(goalFatPct) / 100) - w * (1 - f / 100)))
+    }
+    private var goalMode: RecompMode? {
+        guard let w = currentWeightKg else { return nil }
+        let d = goalWeightKg - w
+        return d > 0.5 ? .bulk : (d < -0.5 ? .cut : .recomp)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
+                header
+                compositionSummary
+                VStack(spacing: 10) {
+                    groupRow("target", "Objetivo y nutrición", goalRowSubtitle) { activeGroup = .goal }
+                    navRow("text.book.closed", "Contexto del Coach", "Tu perfil, hábitos y base científica") { ContextView() }
+                    navRow("leaf.fill", "Mi alimentación base", "Ingredientes, comidas y suplementos que quieres en tu dieta") { PantryView() }
+                    groupRow("bell.badge.fill", "Recordatorios", reminderRowSubtitle) { activeGroup = .reminders }
+                    groupRow("slider.horizontal.3", "Preferencias de la app", "Apariencia, acciones rápidas y sincronización") { activeGroup = .app }
+                    groupRow("key.fill", "API keys", "Gemini y USDA (análisis de comida y macros)") { activeGroup = .keys }
+                }
+            }
+            .frame(maxWidth: Metrics.contentMaxWidth)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, Metrics.hPadding)
+            .padding(.vertical, 20)
+        }
+        .screenBackground()
+        .sheet(item: $activeGroup) { groupSheet($0) }
+        .onAppear(perform: loadForm)
+    }
+
+    // MARK: - Filas de la lista principal
+
+    private func groupRow(_ icon: String, _ title: String, _ subtitle: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { rowCard(icon, title, subtitle) }.buttonStyle(.plain)
+    }
+    private func navRow<D: View>(_ icon: String, _ title: String, _ subtitle: String, @ViewBuilder destination: @escaping () -> D) -> some View {
+        NavigationLink { destination() } label: { rowCard(icon, title, subtitle) }.buttonStyle(.plain)
+    }
+    private func rowCard(_ icon: String, _ title: String, _ subtitle: String) -> some View {
+        Card {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.body(18))
+                    .foregroundStyle(Color.brand)
+                    .frame(width: 40, height: 40)
+                    .background(Color.brand.opacity(0.12), in: .rect(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.body(15, weight: .semibold)).foregroundStyle(Color.appForeground)
+                    Text(subtitle).font(.body(12)).foregroundStyle(Color.mutedForeground).lineLimit(2)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right").foregroundStyle(Color.mutedForeground)
+            }
+        }
+    }
+
+    private var goalRowSubtitle: String {
+        if let k = profile?.goalKcal, let p = profile?.goalProteinG {
+            return "\(Fmt.int(k)) kcal · \(p) g proteína al día"
+        }
+        return "Configura peso y grasa objetivo, medidas y recomendaciones"
+    }
+    private var reminderRowSubtitle: String {
+        let on = (settings.mealReminderEnabled ? 1 : 0) + (settings.mondayReminderEnabled ? 1 : 0)
+        return on == 0 ? "Desactivados" : "\(on) activo\(on == 1 ? "" : "s")"
+    }
+
+    // MARK: - Modales por grupo
+
+    @ViewBuilder
+    private func groupSheet(_ group: SettingsGroup) -> some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
+                    switch group {
+                    case .goal:
+                        goalDerivedGrid
+                        goalSection
+                        measurementsSection
+                        recommendationsSection
+                    case .reminders:
+                        remindersSection
+                    case .app:
+                        appearanceSection
+                        quickActionsSection
+                        syncSection
+                    case .keys:
+                        apiKeysSection
+                    }
+                }
+                .frame(maxWidth: Metrics.contentMaxWidth)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, Metrics.hPadding)
+                .padding(.vertical, 20)
+            }
+            .screenBackground()
+            .scrollDismissesKeyboard(.interactively)
+            .keyboardDoneToolbar()
+            .navigationTitle(group.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(group == .goal ? "Guardar" : "Listo") {
+                        if group == .goal { save() }
+                        activeGroup = nil
+                    }
+                    .fontWeight(.semibold)
+                }
+            }
+            .sheet(isPresented: $showGoalSheet) {
+                GoalSheet(currentWeightKg: currentWeightKg, currentFatPct: currentFatPct,
+                          goalWeightKg: $goalWeightKg, goalFatPct: $goalFatPct,
+                          goalDate: $goalDate, useOptimalDate: $useOptimalDate)
+            }
+            .sheet(item: $selectedRow) { row in
+                if let rec { RecommendationDetail(row: row, rec: rec, dailyEnergy: dailyEnergy) }
+            }
+            .sheet(isPresented: $showWaistLog) {
+                NavigationStack {
+                    WaistLogView()
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Listo") { showWaistLog = false }
+                            }
+                        }
+                }
+            }
+            .sheet(isPresented: $showBPLog) {
+                NavigationStack {
+                    BloodPressureLogView()
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Listo") { showBPLog = false }
+                            }
+                        }
+                }
+            }
+        }
+    }
+
+    // MARK: - Header
+
+    private var header: some View {
+        HStack {
+            Text("Ajustes")
+                .font(.display(34))
+                .foregroundStyle(Color.appForeground)
+            Spacer()
+            AppearanceButton()
+        }
+    }
+
+    // MARK: - §12.1 Composición
+
+    private var compositionSummary: some View {
+        HStack(spacing: 12) {
+            InfoCard(label: "Peso actual",
+                     value: currentWeightKg.map { "\(Fmt.decimal($0, places: 2)) kg" } ?? Fmt.dash,
+                     delta: weightDelta)
+            InfoCard(label: "Grasa actual",
+                     value: currentFatPct.map { "\(Fmt.decimal($0, places: 1))%" } ?? Fmt.dash,
+                     valueColor: .fat, delta: fatDelta)
+        }
+    }
+
+    /// Diferencia hasta el objetivo (dentro del modal de Objetivo).
+    private var goalDerivedGrid: some View {
+        HStack(spacing: 12) {
+            InfoCard(label: "Grasa a perder", value: fatToLoseKg.map { "\(Fmt.decimal($0, places: 1)) kg" } ?? Fmt.dash)
+            InfoCard(label: "Músculo a ganar", value: leanToGainKg.map { "\(Fmt.decimal($0, places: 1)) kg" } ?? Fmt.dash)
+        }
+    }
+
+    private var weightDelta: InfoCard.Delta? {
+        guard let w = currentWeightKg, let prev = previousWeighInWeight else { return nil }
+        let diff = w - prev
+        let approaches = abs(w - goalWeightKg) < abs(prev - goalWeightKg)
+        return .init(text: "\(Fmt.signed(diff, places: 1)) kg", value: diff, approaches: approaches)
+    }
+
+    private var fatDelta: InfoCard.Delta? {
+        guard let f = currentFatPct, let prev = previousWeighInFat else { return nil }
+        let diff = f - prev
+        let approaches = abs(f - Double(goalFatPct)) < abs(prev - Double(goalFatPct))
+        return .init(text: "\(Fmt.signed(diff, places: 1)) %", value: diff, approaches: approaches)
+    }
+
+    // MARK: - §12.2 Objetivo
+
+    private var goalSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeader("Objetivo") {
+                Button { showGoalSheet = true } label: {
+                    Label("Editar", systemImage: "pencil")
+                        .font(.body(13, weight: .medium))
+                        .foregroundStyle(Color.brandText)
+                }
+                .buttonStyle(.plain)
+            }
+            Button { showGoalSheet = true } label: {
+                Card {
+                    HStack(alignment: .top, spacing: 8) {
+                        goalCol("Peso obj.", "\(Fmt.decimal(goalWeightKg, places: 1)) kg",
+                                sub: currentWeightKg.map { "actual \(Fmt.decimal($0, places: 2))" } ?? "")
+                        goalCol("Grasa obj.", "\(goalFatPct)%",
+                                sub: currentFatPct.map { "actual \(Fmt.decimal($0, places: 1))%" } ?? "")
+                        goalCol("Fecha", fechaValue, sub: fechaSub)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var fechaValue: String {
+        goalMode == .recomp ? Fmt.dash : Fmt.shortDate(effectiveGoalDate)
+    }
+    private var fechaSub: String {
+        if goalMode == .recomp { return "recomp" }
+        return useOptimalDate ? "óptima" : "fijada"
+    }
+
+    private func goalCol(_ label: String, _ value: String, sub: String) -> some View {
+        VStack(spacing: 4) {
+            Text(label.uppercased())
+                .font(.body(10, weight: .medium))
+                .foregroundStyle(Color.mutedForeground)
+            Text(value)
+                .font(.display(18))
+                .monospacedDigit()
+                .foregroundStyle(Color.appForeground)
+            Text(sub)
+                .font(.body(10))
+                .foregroundStyle(Color.mutedForeground)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    // MARK: - §12.3 Recomendaciones
+
+    // MARK: - Medidas corporales (%grasa Navy, 2ª opinión de la BIA)
+
+    private var measurementsSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeader("Medidas corporales")
+            Card {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Segunda estimación de %grasa (Navy) e índices de riesgo. Mide el cuello bajo la nuez, la cintura en el ombligo y la cadera por su parte más ancha.")
+                        .font(.body(12)).foregroundStyle(Color.mutedForeground)
+                    measureField("Altura", text: $heightText, placeholder: "175")
+                    Divider().overlay(Color.hairline)
+                    measureField("Cuello", text: $neckText, placeholder: "38")
+                    Divider().overlay(Color.hairline)
+                    measureField("Cadera", text: $hipText, placeholder: "95")
+                    Divider().overlay(Color.hairline)
+                    // Cintura: se registra en Salud (mismo historial que el tile de Hoy).
+                    Button { showWaistLog = true } label: {
+                        HStack(spacing: 8) {
+                            Text("Cintura").font(.body(14)).foregroundStyle(Color.appForeground)
+                            Spacer()
+                            Text(latestWaistCm.map { "\(Fmt.decimal($0, places: 1)) cm" } ?? "sin registro")
+                                .font(.body(15)).monospacedDigit()
+                                .foregroundStyle(latestWaistCm == nil ? Color.mutedForeground : Color.appForeground)
+                            Image(systemName: "plus.circle.fill")
+                                .font(.body(20))
+                                .foregroundStyle(Color.brand)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    if let whtr = WaistToHeight.ratio(waistCm: latestWaistCm, heightCm: heightCmValue) {
+                        Divider().overlay(Color.hairline)
+                        whtrRow(whtr)
+                    }
+                    if let whr = WaistToHip.ratio(waistCm: latestWaistCm, hipCm: hipCmValue) {
+                        Divider().overlay(Color.hairline)
+                        whrRow(whr)
+                    }
+                    Divider().overlay(Color.hairline)
+                    // Tensión arterial: se registra en Salud (tensiómetro).
+                    Button { showBPLog = true } label: {
+                        HStack(spacing: 8) {
+                            Text("Tensión arterial").font(.body(14)).foregroundStyle(Color.appForeground)
+                            Spacer()
+                            if let bp = latestBP {
+                                let cat = BloodPressure.category(systolic: bp.systolic, diastolic: bp.diastolic)
+                                Text("\(bp.systolic)/\(bp.diastolic)").font(.body(15, weight: .medium)).monospacedDigit()
+                                    .foregroundStyle(BloodPressureLogView.color(cat))
+                            } else {
+                                Text("sin registro").font(.body(15)).foregroundStyle(Color.mutedForeground)
+                            }
+                            Image(systemName: "plus.circle.fill").font(.body(20)).foregroundStyle(Color.brand)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    Divider().overlay(Color.hairline)
+                    if let navy = navyFatPct {
+                        HStack {
+                            Text("%Grasa Navy").font(.body(14)).foregroundStyle(Color.appForeground)
+                            Spacer()
+                            Text("\(Fmt.decimal(navy, places: 1)) %")
+                                .font(.body(15, weight: .semibold)).monospacedDigit()
+                                .foregroundStyle(Color.brandText)
+                        }
+                        if let bia = currentFatPct, let work = workingFatPct {
+                            Text("Báscula (BIA): \(Fmt.decimal(bia, places: 1)) %. Para los cálculos uso la media de ambas: **\(Fmt.decimal(work, places: 1)) %**.")
+                                .font(.body(11)).foregroundStyle(Color.mutedForeground)
+                        }
+                    } else {
+                        Text("Añade altura, cuello y al menos un registro de cintura (botón +) para calcularlo.")
+                            .font(.body(11)).foregroundStyle(Color.mutedForeground)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Fila del ratio cintura/altura con color e interpretación (proxy de grasa
+    /// visceral; la métrica más relevante para un perfil skinny-fat).
+    @ViewBuilder
+    private func whtrRow(_ whtr: Double) -> some View {
+        let zone = WaistToHeight.zone(whtr)
+        let color: Color = switch zone {
+            case .healthy: .protein   // verde-azulado de la app
+            case .caution: .carbs     // ámbar
+            case .high: .destructive
+        }
+        let label: String = switch zone {
+            case .healthy: "buena zona"
+            case .caution: "vigilar"
+            case .high: "riesgo alto"
+        }
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text("Cintura / altura").font(.body(14)).foregroundStyle(Color.appForeground)
+                Spacer()
+                Text(Fmt.decimal(whtr, places: 2))
+                    .font(.body(15, weight: .semibold)).monospacedDigit()
+                    .foregroundStyle(color)
+                Text("· \(label)").font(.body(12)).foregroundStyle(color)
+            }
+            if let h = heightCmValue {
+                Text("Meta 0,45 (cintura ≈ \(Fmt.decimal(WaistToHeight.targetWaistCm(heightCm: h), places: 0)) cm) · alerta 0,50. Proxy de grasa abdominal.")
+                    .font(.body(11)).foregroundStyle(Color.mutedForeground)
+            }
+        }
+    }
+
+    /// Fila del índice cintura/cadera (patrón androide de grasa).
+    @ViewBuilder
+    private func whrRow(_ whr: Double) -> some View {
+        let zone = WaistToHip.zone(whr)
+        let color: Color = switch zone {
+            case .healthy: .protein
+            case .caution: .carbs
+            case .high: .destructive
+        }
+        let label: String = switch zone {
+            case .healthy: "buena zona"
+            case .caution: "riesgo aumentado"
+            case .high: "riesgo alto"
+        }
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text("Cintura / cadera").font(.body(14)).foregroundStyle(Color.appForeground)
+                Spacer()
+                Text(Fmt.decimal(whr, places: 2))
+                    .font(.body(15, weight: .semibold)).monospacedDigit()
+                    .foregroundStyle(color)
+                Text("· \(label)").font(.body(12)).foregroundStyle(color)
+            }
+            Text("Alerta en hombres ≥ 0,90. Refleja el patrón androide (grasa en la cintura).")
+                .font(.body(11)).foregroundStyle(Color.mutedForeground)
+        }
+    }
+
+    private func measureField(_ label: String, text: Binding<String>, placeholder: String) -> some View {
+        HStack {
+            Text(label).font(.body(14)).foregroundStyle(Color.appForeground)
+            Spacer()
+            TextField(placeholder, text: text)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .frame(width: 70)
+                .font(.body(15)).monospacedDigit()
+                .foregroundStyle(Color.appForeground)
+            Text("cm").font(.body(13)).foregroundStyle(Color.mutedForeground)
+        }
+    }
+
+    @ViewBuilder
+    private var recommendationsSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeader("Recomendaciones")
+            if let rec {
+                Text(recSubtitle)
+                    .font(.body(12))
+                    .foregroundStyle(Color.mutedForeground)
+
+                Card(padding: 0) {
+                    VStack(spacing: 0) {
+                        recRow(.bmr, "Metabolismo basal (BMR)", "Katch-McArdle · usando tu masa magra real", "\(Fmt.int(rec.bmr)) kcal")
+                        sep
+                        recRow(.tdee, "Gasto total diario (TDEE)",
+                               adaptive != nil ? "Estimado de tu ingesta y peso reales" : "Media de tus registros de actividad",
+                               "\(Fmt.int(rec.tdee)) kcal")
+                        sep
+                        recRow(.balance, "Balance diario", balanceSubtitle(rec), balanceDisplayValue(rec))
+                        sep
+                        recRow(.kcal, "Calorías objetivo/día", nil, "\(Fmt.int(appliedKcal ?? rec.recommendedKcal)) kcal", highlight: true)
+                        sep
+                        recRow(.protein, "Proteína objetivo/día", "2 g por kg de peso corporal", "\(appliedProtein ?? rec.recommendedProteinG) g", highlight: true)
+                        sep
+                        recRow(.time, "Tiempo estimado", "\(rec.daysToGoal) días hasta tu fecha límite",
+                               rec.weeksNeeded > 0 ? "\(rec.weeksNeeded) semanas" : Fmt.dash)
+                    }
+                }
+                if let a = adaptive {
+                    Text("Mantenimiento real ≈ \(Fmt.int(a.maintenanceKcal)) kcal, estimado de tu ingesta media (\(Fmt.int(a.avgIntakeKcal)) kcal) y tu peso (\(Fmt.signed(a.weeklyWeightChangeKg)) kg/sem).")
+                        .font(.body(12))
+                        .foregroundStyle(Color.brandText)
+                    if a.completeness < 0.8 {
+                        Text("Ojo: solo \(a.loggedDays) de ~\(Int((Double(a.loggedDays) / max(a.completeness, 0.01)).rounded())) días de la ventana tienen comidas. Si los días sin registrar fueron flojos, el mantenimiento sale alto — registra TODOS los días, también los malos.")
+                            .font(.body(12))
+                            .foregroundStyle(Color.destructive)
+                    }
+                    if let g = goalTarget {
+                        Text(g.reason)
+                            .font(.body(12))
+                            .foregroundStyle(g.waistTrimmed ? Color.destructive : Color.mutedForeground)
+                        surplusLine(g)
+                    }
+                } else {
+                    let logged = AdaptiveMaintenance.loggedDays(kcalByDay: foodTotals.kcalByDay)
+                    Text("TDEE provisional por sensores (puede quedarse corto). Para calcular tu gasto real necesito \(AdaptiveMaintenance.minLoggedDays) días DISTINTOS con comidas (cuenta días, no comidas): llevas \(logged)/\(AdaptiveMaintenance.minLoggedDays).")
+                        .font(.body(12))
+                        .foregroundStyle(Color.destructive)
+                }
+                Button { applyRecommendedGoal() } label: {
+                    Text("Actualizar objetivo a mi gasto real")
+                }
+                .buttonStyle(SecondaryButtonStyle())
+                if let saveMessage, saveMessage.hasPrefix("Objetivo actualizado") {
+                    Text(saveMessage)
+                        .font(.body(12))
+                        .foregroundStyle(Color.brandText)
+                }
+                Text("Toca cualquier fila para ver su fórmula con tus datos.")
+                    .font(.body(12))
+                    .foregroundStyle(Color.mutedForeground)
+            } else {
+                Text(recEmptyMessage)
+                    .font(.body(13))
+                    .foregroundStyle(Color.mutedForeground)
+            }
+        }
+    }
+
+    private var recEmptyMessage: String {
+        if currentWeightKg == nil || currentFatPct == nil {
+            return "Registra tu peso y % de grasa en Salud para calcular tus recomendaciones."
+        }
+        return "Necesito más datos para tu gasto real: registra tus comidas unos días y pésate con regularidad (o sincroniza tu actividad desde el iPhone)."
+    }
+
+    private var sep: some View { Divider().overlay(Color.hairline).padding(.leading, 16) }
+
+    /// % de superávit/déficit del objetivo respecto al mantenimiento real, con el
+    /// contexto del 15% recomendado para ganancia limpia.
+    @ViewBuilder
+    private func surplusLine(_ g: GoalTarget) -> some View {
+        let pctStr = String(format: "%+.0f%%", g.surplusPct)
+        switch g.mode {
+        case .bulk:
+            let within = g.surplusPct <= Double(Int(AdaptiveGoal.maxCleanSurplusPct * 100)) + 0.5
+            Text("Superávit: \(pctStr) sobre tu mantenimiento" +
+                 (within ? " · dentro del \(Int(AdaptiveGoal.maxCleanSurplusPct * 100))% para ganancia limpia ✓"
+                         : " · supera el \(Int(AdaptiveGoal.maxCleanSurplusPct * 100))% recomendado"))
+                .font(.body(12))
+                .foregroundStyle(within ? Color.brandText : Color.destructive)
+        case .cut:
+            Text("Déficit: \(pctStr) de tu mantenimiento")
+                .font(.body(12))
+                .foregroundStyle(Color.brandText)
+        case .recomp:
+            Text("Mantenimiento (0% de superávit)")
+                .font(.body(12))
+                .foregroundStyle(Color.mutedForeground)
+        }
+    }
+
+    private func balanceSubtitle(_ rec: Recommendations) -> String {
+        if let g = goalTarget {
+            switch g.mode {
+            case .bulk: return "Ritmo objetivo \(Fmt.signed(g.targetRateKgPerWeek)) kg/sem"
+            case .cut: return "Ritmo objetivo \(Fmt.signed(g.targetRateKgPerWeek)) kg/sem"
+            case .recomp: return "Mantenimiento + proteína alta"
+            }
+        }
+        switch rec.mode {
+        case .bulk: return "Superávit ligero para ganar músculo"
+        case .cut: return "Déficit · máx. 750 kcal/día"
+        case .recomp: return "Mantenimiento + proteína alta"
+        }
+    }
+    private func balanceDisplayValue(_ rec: Recommendations) -> String {
+        if let g = goalTarget {
+            return g.mode == .recomp ? "Mantenimiento" : Fmt.signedInt(g.balanceKcal) + " kcal"
+        }
+        switch rec.mode {
+        case .recomp: return "Mantenimiento"
+        default: return Fmt.signedInt(rec.energyDelta) + " kcal"
+        }
+    }
+
+    private func recRow(_ row: RecRow, _ title: String, _ sub: String?, _ value: String, highlight: Bool = false) -> some View {
+        Button { selectedRow = row } label: {
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 5) {
+                        Text(title)
+                            .font(.body(15, weight: highlight ? .semibold : .regular))
+                            .foregroundStyle(highlight ? Color.brandText : Color.appForeground)
+                        Image(systemName: "info.circle")
+                            .font(.body(12))
+                            .foregroundStyle(Color.mutedForeground)
+                    }
+                    if let sub {
+                        Text(sub).font(.body(12)).foregroundStyle(Color.mutedForeground)
+                    }
+                }
+                Spacer(minLength: 8)
+                Text(value)
+                    .font(.body(15, weight: highlight ? .bold : .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(highlight ? Color.brandText : Color.appForeground)
+            }
+            .padding(16)
+            .background(highlight ? Color.brand.opacity(0.08) : Color.clear)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var recSubtitle: String {
+        let tail = "se recalculan solas al sincronizar tras 7 días"
+        guard let updated = profile?.goalsUpdatedAt else {
+            return "Aún sin guardar · \(tail)"
+        }
+        let days = Calendar.current.dateComponents([.day], from: updated, to: Date()).day ?? 0
+        let rel = days <= 0 ? "hoy" : (days == 1 ? "ayer" : "hace \(days) días")
+        return "Actualizadas \(rel) · \(Fmt.shortDate(updated)) · \(tail)"
+    }
+
+
+    // MARK: - §12.6 API Keys
+
+    private var apiKeysSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader("API Keys")
+            keyField("Gemini API key", text: $geminiKey, key: .gemini, help: "Google AI Studio → aistudio.google.com")
+            keyField("USDA API key", text: $usdaKey, key: .usda, help: "api.data.gov")
+        }
+    }
+
+    private func keyField(_ label: String, text: Binding<String>, key: KeychainStore.Key, help: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.body(14, weight: .medium)).foregroundStyle(Color.appForeground)
+            SecureField("••••••••", text: text)
+                .textContentType(.password)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .padding(12)
+                .background(Color.card, in: .rect(cornerRadius: Radius.base))
+                .overlay(RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.hairline))
+                // Persistir al instante en Keychain (no requiere "Guardar ajustes").
+                .onChange(of: text.wrappedValue) { _, newValue in KeychainStore.set(newValue, for: key) }
+            Text(help).font(.body(11)).foregroundStyle(Color.mutedForeground)
+        }
+    }
+
+    // MARK: - Acciones rápidas (icono)
+
+    private var quickActionsSection: some View {
+        @Bindable var settings = settings
+        return VStack(alignment: .leading, spacing: 12) {
+            SectionHeader("Acciones rápidas")
+            Card {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Comidas del menú al mantener pulsado el icono")
+                        .font(.body(14, weight: .medium))
+                        .foregroundStyle(Color.appForeground)
+                    Picker("Modo", selection: $settings.quickActionMode) {
+                        ForEach(QuickActionMode.allCases) { m in Text(m.label).tag(m) }
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: settings.quickActionMode) { _, mode in
+                        QuickActionsUpdater.refresh(context: context, mode: mode)
+                    }
+                    Text("Mantén pulsado el icono de la app para registrar una comida guardada al instante (máx. 4). «Marcadas» usa las que señales con ⭐ en Comidas guardadas.")
+                        .font(.body(11))
+                        .foregroundStyle(Color.mutedForeground)
+                }
+            }
+        }
+    }
+
+    // MARK: - Sincronización con Salud
+
+    private var syncSection: some View {
+        @Bindable var settings = settings
+        return VStack(alignment: .leading, spacing: 12) {
+            SectionHeader("Sincronización")
+            Card {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Actualización automática")
+                        .font(.body(14, weight: .medium))
+                        .foregroundStyle(Color.appForeground)
+                    Picker("Intervalo", selection: $settings.syncInterval) {
+                        ForEach(SyncInterval.allCases) { i in Text(i.label).tag(i) }
+                    }
+                    .pickerStyle(.segmented)
+                    Text("Con la app abierta se refresca al intervalo elegido y siempre que vuelves a ella. También puedes **deslizar hacia abajo en Hoy** para forzar la sincronización. En segundo plano, Salud limita los avisos a ~1 vez por hora (energía y pasos).")
+                        .font(.body(11))
+                        .foregroundStyle(Color.mutedForeground)
+                }
+            }
+        }
+    }
+
+    // MARK: - Recordatorios
+
+    private var remindersSection: some View {
+        @Bindable var settings = settings
+        return VStack(alignment: .leading, spacing: 12) {
+            SectionHeader("Recordatorios")
+            Card {
+                VStack(alignment: .leading, spacing: 14) {
+                    Toggle(isOn: $settings.mealReminderEnabled) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Registrar comidas")
+                                .font(.body(14, weight: .medium))
+                                .foregroundStyle(Color.appForeground)
+                            Text("Aviso diario para que no se te olvide anotar nada.")
+                                .font(.body(11))
+                                .foregroundStyle(Color.mutedForeground)
+                        }
+                    }
+                    .tint(Color.brandText)
+                    if settings.mealReminderEnabled {
+                        DatePicker("Hora", selection: $settings.mealReminderTime, displayedComponents: .hourAndMinute)
+                            .font(.body(14))
+                            .foregroundStyle(Color.appForeground)
+                    }
+
+                    Divider().overlay(Color.hairline)
+
+                    Toggle(isOn: $settings.mondayReminderEnabled) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Pesaje y cintura (lunes)")
+                                .font(.body(14, weight: .medium))
+                                .foregroundStyle(Color.appForeground)
+                            Text("Cada lunes: pésate y mide tu cintura para recalibrar el objetivo.")
+                                .font(.body(11))
+                                .foregroundStyle(Color.mutedForeground)
+                        }
+                    }
+                    .tint(Color.brandText)
+                    if settings.mondayReminderEnabled {
+                        DatePicker("Hora", selection: $settings.mondayReminderTime, displayedComponents: .hourAndMinute)
+                            .font(.body(14))
+                            .foregroundStyle(Color.appForeground)
+                    }
+                }
+            }
+        }
+        .onChange(of: settings.mealReminderEnabled) { rescheduleReminders() }
+        .onChange(of: settings.mealReminderTime) { rescheduleReminders() }
+        .onChange(of: settings.mondayReminderEnabled) { rescheduleReminders() }
+        .onChange(of: settings.mondayReminderTime) { rescheduleReminders() }
+    }
+
+    private func rescheduleReminders() {
+        Task { await NotificationManager.reschedule(settings) }
+    }
+
+    // MARK: - §12.7 Apariencia
+
+    private var appearanceSection: some View {
+        @Bindable var settings = settings
+        return VStack(alignment: .leading, spacing: 12) {
+            SectionHeader("Apariencia")
+            Card {
+                Picker("Apariencia", selection: $settings.appearance) {
+                    ForEach(AppAppearance.allCases) { a in Text(a.label).tag(a) }
+                }
+                .pickerStyle(.segmented)
+            }
+        }
+    }
+
+    // MARK: - Carga / guardado
+
+    private func loadForm() {
+        guard !loaded else { return }
+        loaded = true
+        if let p = profile {
+            if let w = p.goalWeightKg { goalWeightKg = w }
+            if let f = p.goalBodyFatPct { goalFatPct = f }
+            if let d = p.goalDate { goalDate = d; useOptimalDate = false } else if p.goalsUpdatedAt != nil { useOptimalDate = true }
+            if let h = p.heightCm { heightText = String(format: "%g", h) }
+            if let n = p.neckCm { neckText = String(format: "%g", n) }
+            if let hip = p.hipCm { hipText = String(format: "%g", hip) }
+        }
+        geminiKey = KeychainStore.get(.gemini) ?? ""
+        usdaKey = KeychainStore.get(.usda) ?? ""
+    }
+
+    private func save() {
+        isSaving = true
+        saveMessage = nil
+        defer { isSaving = false }
+
+        let target = profile ?? {
+            let p = UserProfile(); context.insert(p); return p
+        }()
+        target.goalWeightKg = (goalWeightKg * 100).rounded() / 100
+        target.goalBodyFatPct = goalFatPct
+        target.goalDate = useOptimalDate ? nil : goalDate
+        target.heightCm = heightCmValue
+        target.neckCm = neckCmValue
+        target.hipCm = hipCmValue
+        // goalsUpdatedAt solo se toca al recalcular recomendaciones (§12.8), lo que
+        // requiere datos reales de peso/grasa/actividad.
+        if rec != nil, let kcal = appliedKcal, let protein = appliedProtein {
+            target.goalKcal = kcal
+            target.goalProteinG = protein
+            target.goalsUpdatedAt = Date()
+        }
+
+        KeychainStore.set(geminiKey, for: .gemini)
+        KeychainStore.set(usdaKey, for: .usda)
+
+        do {
+            try context.save()
+            saveMessage = "Guardado correctamente."
+            autoDismissSaveMessage()
+        } catch {
+            saveMessage = "No se pudo guardar: \(String(error.localizedDescription.prefix(220)))"
+        }
+    }
+
+    /// Oculta el mensaje de éxito tras ~2 s si no ha cambiado (los de error se quedan).
+    private func autoDismissSaveMessage() {
+        let msg = saveMessage
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            if saveMessage == msg { saveMessage = nil }
+        }
+    }
+
+    /// Aplica el objetivo recomendado (basado en tu gasto real) al perfil, sin tocar
+    /// preferencias ni keys. El anillo de Hoy pasa a reflejarlo.
+    private func applyRecommendedGoal() {
+        guard rec != nil, let kcal = appliedKcal, let protein = appliedProtein else { return }
+        let target = profile ?? {
+            let p = UserProfile(); context.insert(p); return p
+        }()
+        target.goalWeightKg = (goalWeightKg * 100).rounded() / 100
+        target.goalBodyFatPct = goalFatPct
+        target.goalDate = useOptimalDate ? nil : goalDate
+        target.heightCm = heightCmValue
+        target.neckCm = neckCmValue
+        target.hipCm = hipCmValue
+        target.goalKcal = kcal
+        target.goalProteinG = protein
+        target.goalsUpdatedAt = Date()
+        try? context.save()
+        saveMessage = "Objetivo actualizado: \(Fmt.int(kcal)) kcal · \(protein) g proteína."
+        autoDismissSaveMessage()
+    }
+
+    // MARK: - Helpers
+
+    private static var defaultGoalDate: Date {
+        var c = DateComponents(); c.year = 2026; c.month = 9; c.day = 18
+        return Calendar.current.date(from: c) ?? Date()
+    }
+
+    /// Energía diaria real (HealthKit) para la gráfica del TDEE. Vacío → estado vacío.
+    private var dailyEnergy: [DayEnergy] {
+        health.dailyEnergyLast(30).map { DayEnergy(date: $0.date, resting: $0.resting, active: $0.active) }
+    }
+}
+
+// MARK: - InfoCard (§12.1)
+
+struct InfoCard: View {
+    struct Delta {
+        var text: String
+        var value: Double
+        var approaches: Bool
+    }
+
+    let label: String
+    let value: String
+    var valueColor: Color = .appForeground
+    var delta: Delta?
+
+    var body: some View {
+        Card(padding: 14) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(label.uppercased())
+                    .font(.body(11, weight: .medium))
+                    .tracking(0.5)
+                    .foregroundStyle(Color.mutedForeground)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(value)
+                        .font(.display(22))
+                        .monospacedDigit()
+                        .foregroundStyle(valueColor)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                    if let delta {
+                        Text(deltaText(delta))
+                            .font(.body(12, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(deltaColor(delta))
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func deltaText(_ d: Delta) -> String {
+        abs(d.value) < 0.05 ? "±0" : d.text
+    }
+    private func deltaColor(_ d: Delta) -> Color {
+        abs(d.value) < 0.05 ? .mutedForeground : (d.approaches ? .brandText : .destructive)
+    }
+}
+
+#Preview {
+    let container = try! ModelContainer(
+        for: UserProfile.self, FoodLog.self, SavedMeal.self, PantryItem.self,
+        configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+    )
+    return NavigationStack { SettingsView() }
+        .environment(AppSettings())
+        .environment(HealthMetricsStore())
+        .environment(FoodTotalsStore(context: container.mainContext))
+        .modelContainer(container)
+}

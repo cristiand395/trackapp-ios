@@ -1,0 +1,653 @@
+//
+//  FoodPreviewView.swift
+//  TrackApp-IOS
+//
+//  Preview editable del borrador (§10.3): convergen aquí los 4 modos. Recalcula
+//  totales en vivo desde el desglose y persiste el FoodLog al guardar.
+//
+
+import SwiftUI
+import SwiftData
+
+struct FoodPreviewView: View {
+    @Bindable var draft: FoodDraft
+    let loggedAt: Date
+    /// Si se pasa, se EDITA este registro en vez de crear uno nuevo.
+    var editing: FoodLog? = nil
+    var onDiscard: () -> Void
+    var onSaved: () -> Void
+
+    @Environment(\.modelContext) private var context
+    @Environment(FoodTotalsStore.self) private var foodTotals
+
+    @State private var errorMessage: String?
+    @State private var isSaving = false
+    @State private var recalcing: Set<UUID> = []
+    @State private var showIngredientPicker = false
+    /// Copia del ítem al empezar a editar su peso: los macros se reescalan SIEMPRE
+    /// desde esta base (no en cadena por pulsación, que acumularía redondeos).
+    @State private var weightEditBase: [UUID: FoodBreakdownItem] = [:]
+
+    private var totals: FoodTotals { draft.totals }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            // 1. Nombre
+            TextField("Nombre de la comida", text: $draft.name)
+                .font(.body(16, weight: .semibold))
+                .textFieldStyle(.plain)
+                .padding(14)
+                .background(Color.card, in: .rect(cornerRadius: Radius.base))
+                .overlay(RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.hairline))
+
+            // 2. Selector de ración / gramos (solo si sigue anclado a un guardado)
+            if draft.isFromSaved {
+                if draft.savedKind == .supplement {
+                    gramsSelector
+                } else if draft.baseTotalWeightG != nil {
+                    mealGramsSelector   // comidas con peso: gramos exactos
+                } else {
+                    rationSelector      // comidas sin pesos: ración clásica
+                }
+            }
+
+            // 3. Totales
+            totalsGrid
+
+            // 3b. Avisos de datos sospechosos (match USDA erróneo, kcal a 0…)
+            sanityWarnings
+
+            // 3c. Nota del análisis (p. ej. divergencia con el total de la receta).
+            if let note = draft.analysisNote {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "info.circle.fill")
+                        .font(.body(14)).foregroundStyle(Color.brandText)
+                    Text(note).font(.body(12)).foregroundStyle(Color.mutedForeground)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.brand.opacity(0.08), in: .rect(cornerRadius: Radius.base))
+            }
+
+            // 4. Desglose
+            Text("Desglose")
+                .font(.body(12, weight: .semibold))
+                .tracking(1.2)
+                .foregroundStyle(Color.mutedForeground)
+
+            ForEach(draft.items) { item in
+                itemCard(item.id)
+            }
+
+            // 5. Añadir alimento: desde guardados ("armar plato") o manual.
+            HStack(spacing: 10) {
+                DashedEmptyBox(action: { showIngredientPicker = true }) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "star")
+                        Text("De guardados")
+                    }
+                    .font(.body(14, weight: .medium))
+                    .foregroundStyle(Color.brandText)
+                }
+                DashedEmptyBox(action: { draft.addEmptyItem() }) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "plus")
+                        Text("Manual")
+                    }
+                    .font(.body(14, weight: .medium))
+                    .foregroundStyle(Color.brandText)
+                }
+            }
+
+            // 6. Guardar como favorito
+            favoriteCard
+
+            // 7. Error
+            if let errorMessage {
+                Text(errorMessage)
+                    .font(.body(13))
+                    .foregroundStyle(Color.destructive)
+            }
+
+            // 8. Descartar / Guardar
+            HStack(spacing: 12) {
+                Button("Descartar", role: .cancel, action: onDiscard)
+                    .buttonStyle(SecondaryButtonStyle())
+                Button(action: save) {
+                    Text(isSaving ? "Guardando…" : "Guardar")
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(!draft.canSave || isSaving)
+            }
+        }
+        .sheet(isPresented: $showIngredientPicker) {
+            SavedIngredientPicker { meal in
+                draft.addIngredient(from: meal)
+                showIngredientPicker = false
+            }
+        }
+    }
+
+    // MARK: - Selectores
+
+    private var rationSelector: some View {
+        Picker("Ración", selection: Binding(get: { draft.ration }, set: { draft.applyRation($0) })) {
+            ForEach(FoodMath.rations, id: \.self) { r in
+                Text(r == 0.5 ? "×0.5" : (r == 1 ? "×1" : "×2")).tag(r)
+            }
+        }
+        .pickerStyle(.segmented)
+    }
+
+    private var gramsSelector: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                ForEach(FoodMath.gramPresets, id: \.self) { g in
+                    Button("\(g) g") { draft.applyGrams(g) }
+                        .buttonStyle(ChipButtonStyle(selected: draft.grams == g))
+                }
+                Spacer()
+                Text("\(draft.grams) g")
+                    .font(.body(15, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.brandText)
+            }
+            // Rueda de gramos (mismo patrón que peso/grasa en el objetivo).
+            Picker("Gramos", selection: Binding(get: { draft.grams }, set: { draft.applyGrams($0) })) {
+                ForEach(gramValues, id: \.self) { g in
+                    Text("\(g) g").tag(g)
+                }
+            }
+            .pickerStyle(.wheel)
+            .frame(height: 120)
+            .frame(maxWidth: .infinity)
+            .background(Color.card, in: .rect(cornerRadius: Radius.base))
+            .overlay(RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.hairline))
+            .clipped()
+        }
+    }
+
+    /// 1–500 g de 1 en 1; si la ración parseada supera 500, se incluye para que la
+    /// rueda no quede sin selección.
+    private var gramValues: [Int] {
+        draft.grams > 500 ? Array(1...500) + [draft.grams] : Array(1...500)
+    }
+
+    /// Selector de gramos para COMIDAS guardadas: los presets salen del peso total
+    /// de la base (½ / 1 / ×2 raciones) y la rueda permite gramos exactos.
+    private var mealGramsSelector: some View {
+        let baseW = draft.baseTotalWeightG ?? 100
+        let presets: [(String, Int)] = [
+            ("½ ración", max(1, Int((Double(baseW) * 0.5).rounded()))),
+            ("1 ración", baseW),
+            ("×2", baseW * 2)
+        ]
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                ForEach(presets, id: \.1) { p in
+                    Button(p.0) { draft.applyGrams(p.1) }
+                        .buttonStyle(ChipButtonStyle(selected: draft.grams == p.1))
+                }
+                Spacer()
+                Text("\(draft.grams) g")
+                    .font(.body(15, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.brandText)
+            }
+            Picker("Gramos", selection: Binding(get: { draft.grams }, set: { draft.applyGrams($0) })) {
+                ForEach(mealGramValues(baseW: baseW), id: \.self) { g in
+                    Text("\(g) g").tag(g)
+                }
+            }
+            .pickerStyle(.wheel)
+            .frame(height: 120)
+            .frame(maxWidth: .infinity)
+            .background(Color.card, in: .rect(cornerRadius: Radius.base))
+            .overlay(RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.hairline))
+            .clipped()
+            if let per100 = draft.baseKcalPer100 {
+                Text("≈ \(Fmt.int(per100)) kcal / 100 g · ración completa: \(Fmt.int(baseW)) g")
+                    .font(.body(11))
+                    .foregroundStyle(Color.mutedForeground)
+            }
+        }
+    }
+
+    /// Rueda de 5 en 5 hasta ~3 raciones (mín. 500 g de rango), incluyendo el valor
+    /// actual si cae fuera de la malla.
+    private func mealGramValues(baseW: Int) -> [Int] {
+        let top = max(500, baseW * 3)
+        var values = Array(stride(from: 5, through: top, by: 5))
+        if !values.contains(draft.grams), draft.grams > 0 {
+            values.append(draft.grams)
+            values.sort()
+        }
+        return values
+    }
+
+    // MARK: - Totales
+
+    private var totalsGrid: some View {
+        HStack(spacing: 10) {
+            totalCard("Kcal", value: Fmt.int(totals.kcal), color: .kcal)
+            totalCard("Prot", value: Fmt.decimal(totals.proteinG), color: .protein)
+            totalCard("Carbs", value: Fmt.decimal(totals.carbsG), color: .carbs)
+            totalCard("Grasa", value: Fmt.decimal(totals.fatG), color: .fat)
+        }
+    }
+
+    private func totalCard(_ label: String, value: String, color: Color) -> some View {
+        VStack(spacing: 4) {
+            Text(value)
+                .font(.display(18))
+                .monospacedDigit()
+                .foregroundStyle(color)
+            Text(label)
+                .font(.body(11))
+                .foregroundStyle(Color.mutedForeground)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .background(color.opacity(0.10), in: .rect(cornerRadius: Radius.base))
+    }
+
+    // MARK: - Avisos de coherencia (§10.4+)
+
+    @ViewBuilder
+    private var sanityWarnings: some View {
+        let warnings = FoodSanity.check(draft.items)
+        if !warnings.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(warnings) { w in
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: w.isCritical ? "exclamationmark.triangle.fill" : "questionmark.circle.fill")
+                            .font(.body(14))
+                            .foregroundStyle(w.isCritical ? Color.destructive : Color.carbs)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(w.itemName.capitalizedFirst)
+                                .font(.body(13, weight: .semibold))
+                                .foregroundStyle(Color.appForeground)
+                            Text(w.message)
+                                .font(.body(12))
+                                .foregroundStyle(Color.mutedForeground)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 4)
+                        if let item = draft.items.first(where: { $0.id == w.id }),
+                           item.weightG > 0, !item.name.isEmpty {
+                            Button { recalcItem(item) } label: {
+                                if recalcing.contains(w.id) {
+                                    ProgressView().controlSize(.small)
+                                } else {
+                                    Label("Recalcular", systemImage: "arrow.clockwise")
+                                        .font(.body(12, weight: .semibold))
+                                        .foregroundStyle(Color.brandText)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(recalcing.contains(w.id))
+                        }
+                    }
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.carbs.opacity(0.10), in: .rect(cornerRadius: Radius.base))
+            .overlay(RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.carbs.opacity(0.35)))
+        }
+    }
+
+    /// Re-consulta USDA para el ítem sospechoso y sustituye sus macros.
+    private func recalcItem(_ item: FoodBreakdownItem) {
+        guard !recalcing.contains(item.id) else { return }
+        recalcing.insert(item.id)
+        errorMessage = nil
+        Task {
+            if let updated = await NutritionRecalc.recalc(item), let i = itemIndex(item.id) {
+                weightEditBase[item.id] = nil // valores nuevos = nueva densidad de referencia
+                draft.updateItem(i) { $0 = updated }
+            } else {
+                errorMessage = "No se pudo recalcular «\(item.name)»: prueba a renombrarlo (en inglés funciona mejor) o corrige los valores a mano."
+            }
+            recalcing.remove(item.id)
+        }
+    }
+
+    // MARK: - Ítem del desglose
+
+    // Trabaja por `id` del ítem (no por índice) para ser robusto a borrados/reordenamientos.
+    private func itemCard(_ id: UUID) -> some View {
+        Card(padding: 12) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    TextField("Alimento", text: stringBinding(id, \.name))
+                        .font(.body(14))
+                        .foregroundStyle(Color.appForeground)
+                    Button {
+                        if let i = itemIndex(id) { draft.deleteItem(i) }
+                    } label: {
+                        Image(systemName: "trash")
+                            .foregroundStyle(Color.destructive)
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                HStack(spacing: 8) {
+                    LabeledIntField(label: "g", value: weightBinding(id))
+                    LabeledIntField(label: "kcal", value: intBinding(id, \.kcal))
+                    LabeledDecimalField(label: "P", value: doubleBinding(id, \.proteinG))
+                    LabeledDecimalField(label: "C", value: doubleBinding(id, \.carbsG))
+                    LabeledDecimalField(label: "G", value: doubleBinding(id, \.fatG))
+                }
+            }
+        }
+    }
+
+    private func itemIndex(_ id: UUID) -> Int? { draft.items.firstIndex { $0.id == id } }
+
+    /// Peso del ítem: al editarlo, kcal y macros se reescalan proporcionalmente
+    /// (misma densidad nutricional). Se escala desde la copia tomada al empezar la
+    /// edición; editar un macro a mano fija esa nueva densidad como referencia.
+    private func weightBinding(_ id: UUID) -> Binding<Int> {
+        Binding(
+            get: { draft.items.first { $0.id == id }?.weightG ?? 0 },
+            set: { newValue in
+                guard let i = itemIndex(id) else { return }
+                let newW = max(0, newValue)
+                let base = weightEditBase[id] ?? draft.items[i]
+                if weightEditBase[id] == nil { weightEditBase[id] = base }
+                draft.updateItem(i) {
+                    $0.weightG = newW
+                    guard base.weightG > 0 else { return } // sin peso base: no hay densidad
+                    let factor = Double(newW) / Double(base.weightG)
+                    $0.kcal = Int((Double(base.kcal) * factor).rounded())
+                    $0.proteinG = FoodMath.round1(base.proteinG * factor)
+                    $0.carbsG = FoodMath.round1(base.carbsG * factor)
+                    $0.fatG = FoodMath.round1(base.fatG * factor)
+                }
+            }
+        )
+    }
+
+    private func stringBinding(_ id: UUID, _ keyPath: WritableKeyPath<FoodBreakdownItem, String>) -> Binding<String> {
+        Binding(
+            get: { draft.items.first { $0.id == id }?[keyPath: keyPath] ?? "" },
+            set: { newVal in if let i = itemIndex(id) { draft.updateItem(i) { $0[keyPath: keyPath] = newVal } } }
+        )
+    }
+
+    private func intBinding(_ id: UUID, _ keyPath: WritableKeyPath<FoodBreakdownItem, Int>) -> Binding<Int> {
+        Binding(
+            get: { draft.items.first { $0.id == id }?[keyPath: keyPath] ?? 0 },
+            set: { newVal in
+                if let i = itemIndex(id) {
+                    weightEditBase[id] = nil // macro editado a mano: nueva densidad de referencia
+                    draft.updateItem(i) { $0[keyPath: keyPath] = max(0, newVal) }
+                }
+            }
+        )
+    }
+
+    private func doubleBinding(_ id: UUID, _ keyPath: WritableKeyPath<FoodBreakdownItem, Double>) -> Binding<Double> {
+        Binding(
+            get: { draft.items.first { $0.id == id }?[keyPath: keyPath] ?? 0 },
+            set: { newVal in
+                if let i = itemIndex(id) {
+                    weightEditBase[id] = nil // macro editado a mano: nueva densidad de referencia
+                    draft.updateItem(i) { $0[keyPath: keyPath] = max(0, FoodMath.round1(newVal)) }
+                }
+            }
+        )
+    }
+
+    // MARK: - Favorito
+
+    private var favoriteCard: some View {
+        Card(padding: 14) {
+            VStack(alignment: .leading, spacing: 10) {
+                Toggle(isOn: $draft.saveAsFavorite) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "star")
+                            .foregroundStyle(Color.carbs)
+                        Text("Guardar como favorito")
+                            .font(.body(14, weight: .medium))
+                    }
+                }
+                .tint(Color.brand)
+
+                if draft.saveAsFavorite {
+                    TextField("Nombre del favorito", text: $draft.favoriteName)
+                        .textFieldStyle(.plain)
+                        .padding(10)
+                        .background(Color.muted, in: .rect(cornerRadius: 10))
+                    Text("Si ya existe uno con ese nombre, se actualizará.")
+                        .font(.body(11))
+                        .foregroundStyle(Color.mutedForeground)
+                }
+            }
+        }
+    }
+
+    // MARK: - Guardar (§10.3)
+
+    private func save() {
+        errorMessage = nil
+        guard draft.canSave else { return }
+        isSaving = true
+        defer { isSaving = false }
+
+        let t = FoodMath.computeTotals(draft.items) // desde el breakdown, ignora pantalla
+        let desc = draft.name.isEmpty ? "Comida" : String(draft.name.prefix(1000))
+
+        let targetID: UUID
+        let targetLoggedAt: Date
+        if let editing {
+            // Editar el registro existente (no crear otro).
+            editing.foodDescription = desc
+            editing.kcal = t.kcal
+            editing.proteinG = t.proteinG
+            editing.carbsG = t.carbsG
+            editing.fatG = t.fatG
+            editing.breakdown = draft.items
+            targetID = editing.id
+            targetLoggedAt = editing.loggedAt
+        } else {
+            let log = FoodLog(
+                loggedAt: loggedAt,
+                foodDescription: desc,
+                kcal: t.kcal, proteinG: t.proteinG, carbsG: t.carbsG, fatG: t.fatG,
+                source: draft.source, breakdown: draft.items
+            )
+            context.insert(log)
+            targetID = log.id
+            targetLoggedAt = loggedAt
+
+            // Bump del guardado de origen (solo al crear).
+            if let originID = draft.originSavedMealID {
+                let descriptor = FetchDescriptor<SavedMeal>(predicate: #Predicate { $0.id == originID })
+                if let origin = try? context.fetch(descriptor).first {
+                    origin.timesUsed += 1
+                    origin.lastUsedAt = .now
+                }
+            }
+        }
+
+        // Upsert de favorito
+        if draft.saveAsFavorite {
+            let rawName = draft.favoriteName.isEmpty ? desc : draft.favoriteName
+            let favName = String(rawName.prefix(120)).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !favName.isEmpty else {
+                errorMessage = "Ponle un nombre"
+                context.rollback()
+                return
+            }
+            guard upsertFavorite(name: favName, totals: t, breakdown: draft.items) else {
+                context.rollback()
+                return
+            }
+        }
+
+        do {
+            try context.save()
+        } catch {
+            errorMessage = "No se pudo guardar: \(error.localizedDescription)"
+            return
+        }
+
+        // Escribir la nutrición en Salud (§13). Al editar, reemplaza las muestras previas.
+        let isEditing = editing != nil
+        Task {
+            if isEditing { await HealthKitService.shared.deleteNutrition(foodLogID: targetID) }
+            await HealthKitService.shared.saveNutrition(
+                foodLogID: targetID, loggedAt: targetLoggedAt, kcal: t.kcal,
+                proteinG: t.proteinG, carbsG: t.carbsG, fatG: t.fatG)
+            await foodTotals.refreshToday()
+            await foodTotals.refreshRecent(daysBack: 90)
+        }
+        onSaved()
+    }
+
+    /// Crea/actualiza el favorito. Los SUPLEMENTOS se guardan por contrato con
+    /// valores por 100 g: escribirles la porción actual (p. ej. la dosis de 30 g)
+    /// corrompería su base y cada re-guardado la encogería más. false = error puesto.
+    private func upsertFavorite(name: String, totals t: FoodTotals, breakdown: [FoodBreakdownItem]) -> Bool {
+        let descriptor = FetchDescriptor<SavedMeal>(predicate: #Predicate { $0.name == name })
+        let existing = try? context.fetch(descriptor).first
+
+        // ¿El favorito es (o sería) un suplemento? Solo si el borrador sigue anclado
+        // a su base por-100g podemos guardarlo sin corromperlo.
+        if existing?.kind == .supplement || draft.savedKind == .supplement {
+            guard draft.savedKind == .supplement, let base = draft.savedBase, let ref = base.first else {
+                errorMessage = "«\(name)» es un suplemento (valores por 100 g). Edítalo desde Comidas guardadas o usa otro nombre."
+                return false
+            }
+            let baseTotals = FoodMath.computeTotals(base)
+            if let existing {
+                existing.kcal = baseTotals.kcal
+                existing.proteinG = baseTotals.proteinG
+                existing.carbsG = baseTotals.carbsG
+                existing.fatG = baseTotals.fatG
+                existing.breakdown = [ref]
+            } else {
+                context.insert(SavedMeal(name: name, kind: .supplement, kcal: baseTotals.kcal,
+                                         proteinG: baseTotals.proteinG, carbsG: baseTotals.carbsG,
+                                         fatG: baseTotals.fatG, breakdown: [ref]))
+            }
+            return true
+        }
+
+        if let existing {
+            // Actualizar solo kcal/macros/breakdown; preservar kind/timesUsed/lastUsedAt.
+            existing.kcal = t.kcal
+            existing.proteinG = t.proteinG
+            existing.carbsG = t.carbsG
+            existing.fatG = t.fatG
+            existing.breakdown = breakdown
+        } else {
+            context.insert(SavedMeal(name: name, kind: .meal, kcal: t.kcal,
+                                     proteinG: t.proteinG, carbsG: t.carbsG, fatG: t.fatG,
+                                     breakdown: breakdown))
+        }
+        return true
+    }
+}
+
+// MARK: - Picker de ingredientes guardados ("armar plato")
+
+struct SavedIngredientPicker: View {
+    var onPick: (SavedMeal) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @Query(sort: [
+        SortDescriptor(\SavedMeal.timesUsed, order: .reverse),
+        SortDescriptor(\SavedMeal.name)
+    ]) private var meals: [SavedMeal]
+    @State private var search = ""
+
+    private var filtered: [SavedMeal] {
+        let q = search.trimmingCharacters(in: .whitespaces)
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+        guard !q.isEmpty else { return meals }
+        return meals.filter {
+            $0.name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current).contains(q)
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    TextField("Buscar guardado…", text: $search)
+                        .font(.body(15))
+                        .padding(12)
+                        .background(Color.card, in: .rect(cornerRadius: Radius.base))
+                        .overlay(RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.hairline))
+
+                    if meals.isEmpty {
+                        Text("Aún no tienes comidas guardadas. Guarda alguna con ⭐ al registrar y aparecerá aquí.")
+                            .font(.body(13)).foregroundStyle(Color.mutedForeground)
+                    } else {
+                        Card(padding: 0) {
+                            VStack(spacing: 0) {
+                                ForEach(Array(filtered.prefix(30).enumerated()), id: \.element.id) { index, meal in
+                                    if index > 0 { Divider().overlay(Color.hairline).padding(.leading, 16) }
+                                    row(meal)
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, Metrics.hPadding)
+                .padding(.vertical, 16)
+            }
+            .background(Color.appBackground)
+            .navigationTitle("Añadir de guardados")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func row(_ meal: SavedMeal) -> some View {
+        let baseW = (meal.breakdown ?? []).reduce(0) { $0 + $1.weightG }
+        return Button { onPick(meal) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: meal.kind == .supplement ? "pills.fill" : "fork.knife")
+                    .font(.body(14))
+                    .foregroundStyle(Color.brand)
+                    .frame(width: 34, height: 34)
+                    .background(Color.brand.opacity(0.12), in: .rect(cornerRadius: 10))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(meal.name.capitalizedFirst)
+                        .font(.body(14, weight: .medium))
+                        .foregroundStyle(Color.appForeground)
+                        .lineLimit(1)
+                    Text(subtitle(meal, baseW: baseW))
+                        .font(.body(11)).monospacedDigit()
+                        .foregroundStyle(Color.mutedForeground)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "plus.circle.fill")
+                    .font(.body(20))
+                    .foregroundStyle(Color.brand)
+            }
+            .padding(12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func subtitle(_ meal: SavedMeal, baseW: Int) -> String {
+        if meal.kind == .supplement {
+            return "\(meal.kcal) kcal / 100 g · P \(Fmt.decimal(meal.proteinG))g"
+        }
+        if baseW > 0 {
+            let per100 = Int((Double(meal.kcal) * 100 / Double(baseW)).rounded())
+            return "ración \(baseW) g · ≈ \(per100) kcal / 100 g"
+        }
+        return "\(meal.kcal) kcal por ración (sin peso de referencia)"
+    }
+}

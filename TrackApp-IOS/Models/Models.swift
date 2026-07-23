@@ -1,0 +1,225 @@
+//
+//  Models.swift
+//  TrackApp-IOS
+//
+//  Modelo de datos SwiftData (§4).
+//
+
+import Foundation
+import SwiftData
+
+// MARK: - Enums de dominio
+
+enum FoodSource: String, Codable, CaseIterable {
+    case text, photo, manual, saved, barcode
+}
+
+enum SavedMealKind: String, Codable, CaseIterable {
+    case meal, supplement
+}
+
+// MARK: - Tipos embebidos (§4.4)
+
+struct FoodBreakdownItem: Codable, Hashable, Identifiable {
+    var id = UUID()          // solo local, para ForEach
+    var name: String         // queda en inglés (search_query de USDA — comportamiento web preservado)
+    var weightG: Int
+    var kcal: Int
+    var proteinG: Double     // 1 decimal
+    var carbsG: Double
+    var fatG: Double
+
+    init(id: UUID = UUID(), name: String, weightG: Int, kcal: Int,
+         proteinG: Double, carbsG: Double, fatG: Double) {
+        self.id = id
+        self.name = name
+        self.weightG = weightG
+        self.kcal = kcal
+        self.proteinG = proteinG
+        self.carbsG = carbsG
+        self.fatG = fatG
+    }
+}
+
+// MARK: - UserProfile (singleton, §4.1)
+
+@Model
+final class UserProfile {
+    var goalKcal: Int?
+    var goalProteinG: Int?
+    var goalBodyFatPct: Int?
+    var goalWeightKg: Double?
+    /// nil = "auto": la fecha óptima se re-deriva del peso actual en cada cálculo.
+    var goalDate: Date?
+    var goalsUpdatedAt: Date?
+    /// Datos antropométricos para el %grasa por método Navy (cruce con la BIA).
+    var heightCm: Double?
+    var neckCm: Double?
+    /// Cadera (cm) para el índice cintura/cadera (patrón androide de grasa).
+    var hipCm: Double?
+    var preferredFoods: String?
+    var avoidedFoods: String?
+    var personalContext: String?
+    var scienceContext: String?
+    var createdAt: Date
+
+    init(createdAt: Date = .now) {
+        self.createdAt = createdAt
+    }
+}
+
+// MARK: - FoodLog (§4.2)
+
+@Model
+final class FoodLog {
+    var id: UUID
+    #Index<FoodLog>([\.loggedAt])
+    var loggedAt: Date
+    var foodDescription: String
+    var kcal: Int
+    var proteinG: Double
+    var carbsG: Double
+    var fatG: Double
+    var sourceRaw: String
+    var breakdown: [FoodBreakdownItem]?
+    var createdAt: Date
+
+    var source: FoodSource {
+        get { FoodSource(rawValue: sourceRaw) ?? .manual }
+        set { sourceRaw = newValue.rawValue }
+    }
+
+    init(id: UUID = UUID(), loggedAt: Date, foodDescription: String,
+         kcal: Int, proteinG: Double, carbsG: Double, fatG: Double,
+         source: FoodSource, breakdown: [FoodBreakdownItem]? = nil,
+         createdAt: Date = .now) {
+        self.id = id
+        self.loggedAt = loggedAt
+        self.foodDescription = foodDescription
+        self.kcal = kcal
+        self.proteinG = proteinG
+        self.carbsG = carbsG
+        self.fatG = fatG
+        self.sourceRaw = source.rawValue
+        self.breakdown = breakdown
+        self.createdAt = createdAt
+    }
+}
+
+// MARK: - Plan semanal de comidas
+
+/// Ítem planificado (Codable: el plan se guarda serializado, no como tablas).
+struct PlannedItem: Codable, Hashable {
+    var name: String
+    var grams: Int
+    var kcal: Int
+    var proteinG: Double
+    var carbsG: Double
+    var fatG: Double
+}
+
+struct PlannedMeal: Codable, Hashable, Identifiable {
+    var id: String
+    var slot: String
+    var title: String
+    var items: [PlannedItem]
+    var kcal: Int { items.reduce(0) { $0 + $1.kcal } }
+    var proteinG: Double { (items.reduce(0) { $0 + $1.proteinG } * 10).rounded() / 10 }
+}
+
+struct ShoppingSection: Codable, Hashable {
+    var category: String
+    var entries: [String]
+}
+
+@Model
+final class WeekPlan {
+    var id: UUID
+    var createdAt: Date
+    var targetKcal: Int
+    var targetProteinG: Int
+    var mealsData: Data
+    var scheduleData: Data
+    var shoppingData: Data
+    var note: String?
+
+    var meals: [PlannedMeal] {
+        (try? JSONDecoder().decode([PlannedMeal].self, from: mealsData)) ?? []
+    }
+    var schedule: [String: [String]] {
+        (try? JSONDecoder().decode([String: [String]].self, from: scheduleData)) ?? [:]
+    }
+    var shopping: [ShoppingSection] {
+        (try? JSONDecoder().decode([ShoppingSection].self, from: shoppingData)) ?? []
+    }
+
+    init(id: UUID = UUID(), createdAt: Date = .now, targetKcal: Int, targetProteinG: Int,
+         meals: [PlannedMeal], schedule: [String: [String]], shopping: [ShoppingSection],
+         note: String? = nil) {
+        self.id = id
+        self.createdAt = createdAt
+        self.targetKcal = targetKcal
+        self.targetProteinG = targetProteinG
+        self.mealsData = (try? JSONEncoder().encode(meals)) ?? Data()
+        self.scheduleData = (try? JSONEncoder().encode(schedule)) ?? Data()
+        self.shoppingData = (try? JSONEncoder().encode(shopping)) ?? Data()
+        self.note = note
+    }
+}
+
+// MARK: - PantryItem (despensa: lo que el usuario tiene en casa)
+
+@Model
+final class PantryItem {
+    @Attribute(.unique) var name: String
+    var createdAt: Date
+
+    init(name: String, createdAt: Date = .now) {
+        self.name = name
+        self.createdAt = createdAt
+    }
+}
+
+// MARK: - SavedMeal (§4.3)
+
+@Model
+final class SavedMeal {
+    var id: UUID
+    @Attribute(.unique) var name: String
+    var kindRaw: String
+    var kcal: Int
+    var proteinG: Double
+    var carbsG: Double
+    var fatG: Double
+    var breakdown: [FoodBreakdownItem]?
+    var timesUsed: Int
+    var lastUsedAt: Date?
+    var createdAt: Date
+    /// Marcada por el usuario para las acciones rápidas del icono (§ Quick Actions).
+    var isQuickAction: Bool = false
+    /// Marcada como parte de "Mi alimentación base" (cuenta para recetas y compra).
+    var isStaple: Bool = false
+
+    var kind: SavedMealKind {
+        get { SavedMealKind(rawValue: kindRaw) ?? .meal }
+        set { kindRaw = newValue.rawValue }
+    }
+
+    init(id: UUID = UUID(), name: String, kind: SavedMealKind = .meal,
+         kcal: Int, proteinG: Double, carbsG: Double, fatG: Double,
+         breakdown: [FoodBreakdownItem]? = nil, timesUsed: Int = 0,
+         lastUsedAt: Date? = nil, createdAt: Date = .now, isQuickAction: Bool = false) {
+        self.id = id
+        self.name = name
+        self.kindRaw = kind.rawValue
+        self.kcal = kcal
+        self.proteinG = proteinG
+        self.carbsG = carbsG
+        self.fatG = fatG
+        self.breakdown = breakdown
+        self.timesUsed = timesUsed
+        self.lastUsedAt = lastUsedAt
+        self.createdAt = createdAt
+        self.isQuickAction = isQuickAction
+    }
+}

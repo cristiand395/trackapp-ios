@@ -1,0 +1,52 @@
+#!/bin/bash
+# Recompila e instala TrackApp en el iPhone por Wi-Fi/USB (firma automática con tu Apple ID).
+# Úsalo cuando la app caduque (~cada 7 días con cuenta gratuita) o tras cambiar código.
+#   ./reinstall.sh
+set -e
+set -o pipefail   # si xcodebuild falla, aborta (sin esto, el grep del pipe tapaba el fallo y se instalaba un binario viejo)
+cd "$(dirname "$0")"
+
+DEVICE="YOUR-DEVICE-UDID"   # my-iphone
+BUNDLE="dev.cristiandavila.track.TrackApp-IOS"
+
+# Fuerza un perfil de firma NUEVO (reinicia de verdad los 7 días de la cuenta gratuita).
+# Xcode reutiliza el perfil vigente si existe; al borrar el de esta app, -allowProvisioningUpdates
+# genera uno fresco. Solo afecta al Mac: la app ya instalada en el iPhone conserva el suyo.
+echo "▸ Renovando perfil de firma…"
+for PROV_DIR in \
+  "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
+  "$HOME/Library/MobileDevice/Provisioning Profiles"; do
+  [ -d "$PROV_DIR" ] || continue
+  for f in "$PROV_DIR"/*.mobileprovision "$PROV_DIR"/*.provisionprofile; do
+    [ -e "$f" ] || continue
+    if security cms -D -i "$f" 2>/dev/null | grep -q "$BUNDLE"; then rm -f "$f" && echo "  · perfil anterior borrado"; fi
+  done
+done
+
+echo "▸ Compilando (Release)…"
+# Reintento: tras purgar el perfil, la 1ª compilación a veces falla mientras Xcode
+# regenera el perfil ("No profiles found"); el 2º intento ya lo encuentra.
+build_once() {
+  xcodebuild -project TrackApp-IOS.xcodeproj -scheme TrackApp-IOS \
+    -destination "platform=iOS,id=$DEVICE" -configuration Release \
+    -allowProvisioningUpdates build 2>&1
+}
+OUT="$(build_once || true)"
+if ! echo "$OUT" | grep -q "BUILD SUCCEEDED"; then
+  echo "  · reintentando compilación (regenerando perfil)…"
+  sleep 3
+  OUT="$(build_once || true)"
+fi
+echo "$OUT" | grep -E "BUILD SUCCEEDED|BUILD FAILED|error:" | tail -3
+echo "$OUT" | grep -q "BUILD SUCCEEDED" || { echo "✗ La compilación falló (revisa la sesión de Apple ID en Xcode › Settings › Accounts)"; exit 1; }
+
+APP=$(find ~/Library/Developer/Xcode/DerivedData -name "TrackApp-IOS.app" -path "*Release-iphoneos*" 2>/dev/null | grep -v Index.noindex | head -1)
+if [ -z "$APP" ]; then echo "✗ No se encontró la app compilada"; exit 1; fi
+
+echo "▸ Instalando en el iPhone…"
+xcrun devicectl device install app --device "$DEVICE" "$APP" 2>&1 | grep -E "App installed|Error" || true
+
+echo "▸ Abriendo… (desbloquea el iPhone si falla)"
+xcrun devicectl device process launch --device "$DEVICE" "$BUNDLE" 2>&1 | grep -iE "Launched|Error|Locked" || true
+
+echo "✓ Listo."

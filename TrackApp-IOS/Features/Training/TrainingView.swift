@@ -1,0 +1,394 @@
+//
+//  TrainingView.swift
+//  TrackApp-IOS
+//
+//  Pestaña "Entreno": pasos, registro de sesión (resumen por texto con IA, manual
+//  o repetir última), historial y banco de ejercicios propio.
+//
+
+import SwiftUI
+import SwiftData
+
+struct TrainingView: View {
+    @Environment(\.modelContext) private var context
+    @Environment(HealthMetricsStore.self) private var health
+
+    @Query(sort: \Workout.date, order: .reverse) private var workouts: [Workout]
+    @Query private var exercises: [GymExercise]
+
+    @State private var summaryText = ""
+    @State private var isAnalyzing = false
+    @State private var errorMessage: String?
+    @State private var draft: WorkoutDraft?
+    @State private var selectedWorkout: Workout?
+
+    /// Objetivo de pasos para la recomposición (palanca NEAT).
+    private let stepsTarget = 8000
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
+                header
+                stepsCard
+
+                SectionHeader("Registrar sesión")
+                summaryCard
+                actionButtons
+
+                if let errorMessage {
+                    Text(errorMessage)
+                        .font(.body(13))
+                        .foregroundStyle(Color.destructive)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(Color.destructive.opacity(0.10), in: .rect(cornerRadius: Radius.base))
+                }
+
+                if !workouts.isEmpty {
+                    SectionHeader("Historial")
+                    historyList
+                }
+
+                SectionHeader("Mi banco")
+                bankLink
+            }
+            .frame(maxWidth: Metrics.contentMaxWidth)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .padding(.horizontal, Metrics.hPadding)
+            .padding(.vertical, 20)
+        }
+        .screenBackground()
+        .scrollDismissesKeyboard(.interactively)
+        .keyboardDoneToolbar()
+        .sheet(item: $draft) { d in
+            WorkoutPreviewSheet(draft: d,
+                                onSaved: {
+                                    draft = nil
+                                    summaryText = ""
+                                },
+                                onDiscard: { draft = nil })
+        }
+        .sheet(item: $selectedWorkout) { w in
+            WorkoutDetailSheet(workout: w,
+                               onRepeat: {
+                                   selectedWorkout = nil
+                                   draft = WorkoutDraft.repeating(w, context: context)
+                               },
+                               onDeleted: { selectedWorkout = nil })
+        }
+    }
+
+    // MARK: - Header + pasos
+
+    private var header: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("ENTRENO")
+                    .font(.body(12, weight: .medium)).tracking(1.2)
+                    .foregroundStyle(Color.mutedForeground)
+                Text("Fuerza y movimiento")
+                    .font(.display(30))
+                    .foregroundStyle(Color.appForeground)
+            }
+            Spacer()
+        }
+    }
+
+    private var stepsCard: some View {
+        let today = health.stepsToday() ?? 0
+        let avg = health.avgSteps7d()
+        let progress = min(1, Double(today) / Double(stepsTarget))
+        return Card {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Label("Pasos hoy", systemImage: "figure.walk")
+                        .font(.body(13, weight: .medium))
+                        .foregroundStyle(Color.mutedForeground)
+                    Spacer()
+                    if let avg {
+                        Text("media 7d: \(Fmt.int(avg))")
+                            .font(.body(12)).foregroundStyle(Color.mutedForeground)
+                    }
+                }
+                HStack(alignment: .lastTextBaseline, spacing: 6) {
+                    Text(Fmt.int(today))
+                        .font(.display(28)).monospacedDigit()
+                        .foregroundStyle(progress >= 1 ? Color.protein : Color.appForeground)
+                    Text("/ \(Fmt.int(stepsTarget))")
+                        .font(.body(14)).foregroundStyle(Color.mutedForeground)
+                }
+                ProgressView(value: progress)
+                    .tint(progress >= 1 ? Color.protein : Color.brand)
+                Text("El NEAT (pasos) es tu palanca nº1 para que lo que ganes sea magro.")
+                    .font(.body(11)).foregroundStyle(Color.mutedForeground)
+            }
+        }
+    }
+
+    // MARK: - Registro
+
+    private var summaryCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 10) {
+                ZStack(alignment: .topLeading) {
+                    if summaryText.isEmpty {
+                        Text("Ej: press banca 4x10 con 40kg, jalón 3x12 con 50, fondos en anillas 4x8, colgadas 3 de 30 seg…")
+                            .font(.body(14))
+                            .foregroundStyle(Color.mutedForeground)
+                            .padding(.horizontal, 5).padding(.vertical, 8)
+                    }
+                    TextEditor(text: $summaryText)
+                        .font(.body(14))
+                        .frame(minHeight: 84)
+                        .scrollContentBackground(.hidden)
+                }
+                Button(action: analyzeSummary) {
+                    Label(isAnalyzing ? "Analizando…" : "Analizar con IA", systemImage: "sparkles")
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(isAnalyzing || summaryText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Text("Escribe (o dicta 🎙️) tu resumen al terminar: la IA lo estructura y cruza con tu banco.")
+                    .font(.body(11)).foregroundStyle(Color.mutedForeground)
+            }
+        }
+    }
+
+    private var actionButtons: some View {
+        HStack(spacing: 10) {
+            Button {
+                draft = WorkoutDraft(name: "Entreno", kind: .fuerza)
+            } label: {
+                Label("Manual", systemImage: "plus")
+            }
+            .buttonStyle(SecondaryButtonStyle())
+
+            if let last = workouts.first {
+                Button {
+                    draft = WorkoutDraft.repeating(last, context: context)
+                } label: {
+                    Label("Repetir último", systemImage: "arrow.counterclockwise")
+                }
+                .buttonStyle(SecondaryButtonStyle())
+            }
+        }
+    }
+
+    private func analyzeSummary() {
+        errorMessage = nil
+        guard let gemini = GeminiClient.fromKeychain() else {
+            errorMessage = "Configura tu API key de Gemini en Ajustes."
+            return
+        }
+        let text = summaryText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        isAnalyzing = true
+        let known = exercises.map { ex in
+            ex.aliases.isEmpty ? ex.name : "\(ex.name) — \(ex.aliases.joined(separator: ", "))"
+        }
+        Task {
+            do {
+                let parse = try await gemini.parseWorkout(text: text, knownExercises: known)
+                draft = WorkoutDraft.fromParse(parse, context: context)
+            } catch {
+                errorMessage = (error as? GeminiError)?.errorDescription
+                    ?? "No se pudo analizar: \(String(error.localizedDescription.prefix(180)))"
+            }
+            isAnalyzing = false
+        }
+    }
+
+    // MARK: - Historial
+
+    private var historyList: some View {
+        Card(padding: 0) {
+            VStack(spacing: 0) {
+                ForEach(Array(workouts.prefix(12).enumerated()), id: \.element.id) { index, w in
+                    if index > 0 { Divider().overlay(Color.hairline).padding(.leading, 16) }
+                    Button { selectedWorkout = w } label: {
+                        workoutRow(w)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private func workoutRow(_ w: Workout) -> some View {
+        let workSets = w.sets.filter { !$0.isWarmup }.count
+        return HStack(spacing: 12) {
+            Image(systemName: iconFor(w.kind))
+                .font(.body(16))
+                .foregroundStyle(Color.brand)
+                .frame(width: 36, height: 36)
+                .background(Color.brand.opacity(0.12), in: .rect(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(w.name).font(.body(14, weight: .medium)).foregroundStyle(Color.appForeground)
+                Text(subtitleFor(w, workSets: workSets))
+                    .font(.body(12)).foregroundStyle(Color.mutedForeground)
+            }
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.right").font(.body(12)).foregroundStyle(Color.mutedForeground)
+        }
+        .padding(14)
+        .contentShape(Rectangle())
+    }
+
+    private func iconFor(_ kind: WorkoutKind) -> String {
+        switch kind {
+        case .fuerza: "dumbbell.fill"
+        case .calistenia: "figure.play"
+        case .movilidad: "figure.flexibility"
+        case .mixto: "square.grid.2x2"
+        }
+    }
+
+    private func subtitleFor(_ w: Workout, workSets: Int) -> String {
+        var parts: [String] = [Fmt.shortDate(w.date), w.kind.label]
+        if workSets > 0 { parts.append("\(workSets) series") }
+        if let d = w.durationMin { parts.append("\(d) min") }
+        return parts.joined(separator: " · ")
+    }
+
+    // MARK: - Banco
+
+    private var bankLink: some View {
+        NavigationLink {
+            ExerciseBankView()
+        } label: {
+            Card {
+                HStack(spacing: 12) {
+                    Image(systemName: "books.vertical.fill")
+                        .font(.body(18))
+                        .foregroundStyle(Color.brand)
+                        .frame(width: 40, height: 40)
+                        .background(Color.brand.opacity(0.12), in: .rect(cornerRadius: 12))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Banco de ejercicios").font(.body(15, weight: .semibold))
+                            .foregroundStyle(Color.appForeground)
+                        Text(exercises.isEmpty
+                             ? "Vacío: crea ejercicios y la IA los reconoce"
+                             : "\(exercises.count) ejercicio\(exercises.count == 1 ? "" : "s") con alias y músculos")
+                            .font(.body(12)).foregroundStyle(Color.mutedForeground)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").foregroundStyle(Color.mutedForeground)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Detalle de sesión guardada
+
+struct WorkoutDetailSheet: View {
+    let workout: Workout
+    var onRepeat: () -> Void
+    var onDeleted: () -> Void
+
+    @Environment(\.modelContext) private var context
+    @State private var confirmDelete = false
+
+    /// Series agrupadas por ejercicio en orden.
+    private var groups: [(name: String, sets: [WorkoutSetEntry])] {
+        var out: [(String, [WorkoutSetEntry])] = []
+        for s in workout.sets.sorted(by: { $0.order < $1.order }) {
+            if let i = out.firstIndex(where: { $0.0 == s.exerciseName }) {
+                out[i].1.append(s)
+            } else {
+                out.append((s.exerciseName, [s]))
+            }
+        }
+        return out
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("\(Fmt.shortDate(workout.date)) · \(workout.kind.label)" +
+                         (workout.durationMin.map { " · \($0) min" } ?? ""))
+                        .font(.body(13)).foregroundStyle(Color.mutedForeground)
+
+                    if workout.kind == .movilidad && groups.isEmpty {
+                        mobilitySummary
+                    }
+
+                    ForEach(groups, id: \.name) { group in
+                        exerciseCard(group)
+                    }
+
+                    if let notes = workout.notes, !notes.isEmpty {
+                        Text(notes).font(.body(13)).foregroundStyle(Color.mutedForeground)
+                    }
+
+                    HStack(spacing: 10) {
+                        Button { onRepeat() } label: {
+                            Label("Repetir hoy", systemImage: "arrow.counterclockwise")
+                        }
+                        .buttonStyle(PrimaryButtonStyle())
+                        Button(role: .destructive) { confirmDelete = true } label: {
+                            Image(systemName: "trash")
+                        }
+                        .buttonStyle(SecondaryButtonStyle())
+                    }
+                }
+                .padding(.horizontal, Metrics.hPadding)
+                .padding(.vertical, 16)
+            }
+            .background(Color.appBackground)
+            .navigationTitle(workout.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Listo") { onDeleted() } }
+            }
+            .confirmationDialog("¿Borrar esta sesión?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("Borrar", role: .destructive) {
+                    context.delete(workout)
+                    try? context.save()
+                    onDeleted()
+                }
+                Button("Cancelar", role: .cancel) {}
+            }
+        }
+    }
+
+    private var mobilitySummary: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 8) {
+                if !workout.areas.isEmpty {
+                    Text("Zonas: \(workout.areas.joined(separator: ", "))")
+                        .font(.body(14)).foregroundStyle(Color.appForeground)
+                }
+                if let i = workout.intensity {
+                    Text("Intensidad: \(i)").font(.body(13)).foregroundStyle(Color.mutedForeground)
+                }
+            }
+        }
+    }
+
+    private func exerciseCard(_ group: (name: String, sets: [WorkoutSetEntry])) -> some View {
+        Card(padding: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(group.name).font(.body(14, weight: .semibold)).foregroundStyle(Color.appForeground)
+                ForEach(group.sets) { s in
+                    HStack(spacing: 8) {
+                        if s.isWarmup {
+                            Text("CAL").font(.body(9, weight: .bold)).foregroundStyle(Color.carbs)
+                        }
+                        Text(setLine(s)).font(.body(13)).monospacedDigit()
+                            .foregroundStyle(s.isWarmup ? Color.mutedForeground : Color.appForeground)
+                    }
+                }
+            }
+        }
+    }
+
+    private func setLine(_ s: WorkoutSetEntry) -> String {
+        var parts: [String] = []
+        if let w = s.weightKg, w > 0 { parts.append("\(Fmt.decimal(w)) kg") }
+        if let r = s.reps { parts.append("\(r) reps") }
+        if let h = s.holdSeconds { parts.append("\(h) seg") }
+        return parts.isEmpty ? "—" : parts.joined(separator: " × ")
+    }
+}

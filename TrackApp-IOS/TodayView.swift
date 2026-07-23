@@ -1,0 +1,264 @@
+//
+//  TodayView.swift
+//  TrackApp-IOS
+//
+//  Pantalla "Hoy" (§9): columna única scrolleable con header, energía (ring +
+//  balance 7 días), peso/composición, macros, actividad y comidas del día.
+//
+//  NOTA: mientras el pipeline de HealthKit/dominio no rellena todos los agregados
+//  (peso/grasa, macros comidas), se usan valores de muestra como *fallback* para
+//  que la pantalla se vea poblada. La estructura ya consume los stores reales.
+//
+
+import SwiftUI
+import SwiftData
+
+struct TodayView: View {
+    @Environment(HealthMetricsStore.self) private var health
+    @Environment(FoodTotalsStore.self) private var foodTotals
+    @Environment(AppRouter.self) private var router
+    @Environment(AppSettings.self) private var settings
+
+    @Query private var profiles: [UserProfile]
+    @Query private var todaysMeals: [FoodLog]
+
+    @State private var showGoalSheet = false
+    @State private var showWaistLog = false
+
+    init() {
+        let (start, end) = Self.todayBounds()
+        _todaysMeals = Query(
+            filter: #Predicate<FoodLog> { $0.loggedAt >= start && $0.loggedAt < end }
+        )
+    }
+
+    // MARK: - Datos derivados
+
+    private var profile: UserProfile? { profiles.first }
+
+    /// Objetivo base del perfil (nil si el usuario aún no lo ha configurado).
+    private var baseGoalKcal: Int? { profile?.goalKcal }
+    private var goalProteinG: Int? { profile?.goalProteinG }
+
+    private var eatenKcal: Int { todaysMeals.reduce(0) { $0 + $1.kcal } }
+
+    private var eatenMacros: (p: Int, c: Int, f: Int) {
+        let p = todaysMeals.reduce(0.0) { $0 + $1.proteinG }
+        let c = todaysMeals.reduce(0.0) { $0 + $1.carbsG }
+        let f = todaysMeals.reduce(0.0) { $0 + $1.fatG }
+        return (Int(p.rounded()), Int(c.rounded()), Int(f.rounded()))
+    }
+
+    private var adjustedGoal: Int? { health.adjustedGoalToday(baseGoalKcal: baseGoalKcal) }
+    private var activityBonus: Int {
+        guard let base = baseGoalKcal, let adj = adjustedGoal else { return 0 }
+        return max(0, adj - base)
+    }
+    private var remaining: Int? { adjustedGoal.map { $0 - eatenKcal } }
+
+    /// Aviso bajo el anillo cuando te pasas del objetivo. Si tu peso baja pese a
+    /// "pasarte", no sugiere caminar (sería contradictorio): avisa de que el objetivo
+    /// puede estar bajo. Si de verdad estás en exceso, sugiere pasos para compensar.
+    private var energyHint: EnergyHint? {
+        guard let rem = remaining, rem < 0 else { return nil }
+        let weightChange = health.weighIns.count >= WeightTrendMath.minPoints
+            ? health.compositionTrend().weightChangeKg : nil
+        // Si el peso baja de forma apreciable, el "de más" es engañoso → objetivo bajo.
+        if let change = weightChange, change < -0.2 {
+            let ready = AdaptiveMaintenance.estimate(kcalByDay: foodTotals.kcalByDay, weighIns: health.weighIns) != nil
+            let text: String
+            if ready {
+                text = "Bajas de peso aunque comes de más: actualiza tu objetivo a tu gasto real en Ajustes › Recomendaciones."
+            } else {
+                let logged = AdaptiveMaintenance.loggedDays(kcalByDay: foodTotals.kcalByDay)
+                let left = max(0, AdaptiveMaintenance.minLoggedDays - logged)
+                text = "Bajas de peso aunque comes de más. Registra \(left) día\(left == 1 ? "" : "s") distinto\(left == 1 ? "" : "s") más con comidas (\(logged)/\(AdaptiveMaintenance.minLoggedDays)) para recalibrar tu objetivo."
+            }
+            return EnergyHint(icon: "exclamationmark.triangle.fill", text: text, isWarning: true)
+        }
+        let weight = health.latestWeighIn?.weightKg ?? 70
+        let (steps, minutes) = ActivityBurn.estimate(excessKcal: -rem, weightKg: weight)
+        guard steps > 0 else { return nil }
+        return EnergyHint(icon: "figure.walk", text: "≈ \(Fmt.int(steps)) pasos (~\(minutes) min) para compensar")
+    }
+
+    private var weeklyBalance: WeekBalance {
+        health.weeklyBalance(baseGoalKcal: baseGoalKcal, kcalByDay: foodTotals.kcalByDay)
+    }
+
+    // Actividad real de HealthKit; sin dato → "—" (sin fallback de muestra).
+    private var steps: Int? { health.stepsToday() }
+    private var activeKcal: Int? { health.activeKcalToday() }
+    private var sleepMinutes: Int? { health.sleepMinutesToday() }
+
+    private var macros: TodayMacros {
+        let goalFatG = baseGoalKcal.map { Int((Double($0) * 0.25 / 9).rounded()) }
+        let goalCarbsG: Int? = {
+            guard let base = baseGoalKcal, let p = goalProteinG, let f = goalFatG else { return nil }
+            return Int(((Double(base) - Double(p) * 4 - Double(f) * 9) / 4).rounded())
+        }()
+        var m = TodayMacros()
+        m.protein = .init(eaten: eatenMacros.p, goal: goalProteinG)
+        m.carbs = .init(eaten: eatenMacros.c, goal: goalCarbsG)
+        m.fat = .init(eaten: eatenMacros.f, goal: goalFatG)
+        return m
+    }
+
+    /// Tendencia de composición real (HealthKit). Sin pesajes → estado vacío.
+    private var compositionTrend: CompositionTrend { health.compositionTrend() }
+
+    // MARK: - Body
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
+                header
+
+                if let flash = settings.goalFlash {
+                    Button { settings.goalFlash = nil } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "sparkles")
+                            Text(flash).font(.body(13, weight: .medium))
+                            Spacer(minLength: 4)
+                            Image(systemName: "xmark").font(.body(11))
+                        }
+                        .foregroundStyle(Color.brandText)
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.brand.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                // ENERGÍA
+                SectionHeader("Energía")
+                EnergyCard(
+                    eatenKcal: eatenKcal,
+                    baseGoalKcal: baseGoalKcal,
+                    adjustedGoalKcal: adjustedGoal,
+                    activityBonus: activityBonus,
+                    remaining: remaining,
+                    balance: weeklyBalance,
+                    hint: energyHint,
+                    onTapGoal: { showGoalSheet = true },
+                    onConfigureGoal: { router.go(to: .settings) }
+                )
+                WeightCompositionTile(
+                    trend: compositionTrend,
+                    waist: WaistTrendMath.compute(samples: health.waistSamples),
+                    onAdjust: { router.go(to: .settings) },
+                    onLogWaist: { showWaistLog = true })
+
+                // MACROS
+                SectionHeader("Macros")
+                MacrosSection(macros: macros)
+
+                // ACTIVIDAD
+                SectionHeader("Actividad")
+                ActivitySection(steps: steps, activeKcal: activeKcal, sleepMinutes: sleepMinutes)
+
+                // DESCANSO (sueño como factor de composición)
+                SectionHeader("Descanso")
+                RestSection(insight: health.sleepInsight())
+
+                // RECUPERACIÓN (pulso en reposo + HRV vs línea base)
+                SectionHeader("Recuperación")
+                RecoverySection(insight: health.recoveryInsight())
+
+                // COMIDAS
+                SectionHeader("Comidas") {
+                    Button { router.go(to: .food) } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "plus")
+                            Text("Añadir")
+                        }
+                        .font(.body(14, weight: .medium))
+                        .foregroundStyle(Color.brandText)
+                    }
+                    .buttonStyle(.plain)
+                }
+                MealsSection()
+            }
+            .frame(maxWidth: Metrics.contentMaxWidth)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .padding(.horizontal, Metrics.hPadding)
+            .padding(.vertical, 20)
+        }
+        .screenBackground()
+        .refreshable { await forceSync() }
+        .sheet(isPresented: $showWaistLog) {
+            NavigationStack {
+                WaistLogView()
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Listo") { showWaistLog = false } } }
+            }
+        }
+        .sheet(isPresented: $showGoalSheet) {
+            TodayGoalSheet(
+                baseGoalKcal: baseGoalKcal ?? 0,
+                activityBonus: activityBonus,
+                activeKcalToday: health.activeKcalToday(),
+                avgActiveKcal: health.avgActiveKcalExcludingToday(),
+                eatenKcal: eatenKcal
+            )
+        }
+    }
+
+    /// "hace un momento" para refrescos recientes; relativo para el resto.
+    private func updatedText(_ date: Date) -> String {
+        -date.timeIntervalSinceNow < 60 ? "hace un momento" : Fmt.relative(date)
+    }
+
+    /// Fuerza sincronización con Salud + recálculo de comidas (pull-to-refresh).
+    private func forceSync() async {
+        await health.refresh()
+        await foodTotals.refreshToday()
+        await foodTotals.refreshRecent(daysBack: 90)
+    }
+
+    // MARK: - Header (§9.1)
+
+    private var header: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(Fmt.longDate(Date()).uppercased())
+                    .font(.body(12, weight: .medium))
+                    .tracking(1.2)
+                    .foregroundStyle(Color.mutedForeground)
+                Text("Hoy")
+                    .font(.display(34))
+                    .foregroundStyle(Color.appForeground)
+                if let last = health.lastRefreshedAt {
+                    Text("Actualizado \(updatedText(last))")
+                        .font(.body(12))
+                        .foregroundStyle(Color.mutedForeground)
+                }
+            }
+            Spacer()
+            HStack(spacing: 10) {
+                AppearanceButton()
+                AvatarButton()
+            }
+        }
+    }
+
+    private static func todayBounds() -> (Date, Date) {
+        var cal = Calendar.current
+        cal.timeZone = .current
+        let start = cal.startOfDay(for: Date())
+        let end = cal.date(byAdding: .day, value: 1, to: start) ?? start
+        return (start, end)
+    }
+}
+
+#Preview {
+    let container = try! ModelContainer(
+        for: UserProfile.self, FoodLog.self, SavedMeal.self,
+        configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+    )
+    return TodayView()
+        .environment(HealthMetricsStore())
+        .environment(FoodTotalsStore(context: container.mainContext))
+        .environment(AppRouter())
+        .environment(AppSettings())
+        .modelContainer(container)
+}
