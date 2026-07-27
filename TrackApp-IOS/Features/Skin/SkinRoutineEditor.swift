@@ -2,8 +2,9 @@
 //  SkinRoutineEditor.swift
 //  TrackApp-IOS
 //
-//  Editor de la rutina de piel: pasos AM/PM (producto, activo, cadencia), añadir,
-//  activar/desactivar, borrar. Fuente de verdad de la rutina del dermatólogo.
+//  Mi rutina: pasos EN ORDEN de aplicación por zona (Rostro / Cuerpo) y momento
+//  (mañana / noche / semanal). Al tocar un paso se abre su detalle con las opciones
+//  de producto priorizadas (marca + modelo) y las notas de uso/seguridad.
 //
 
 import SwiftUI
@@ -12,16 +13,31 @@ import SwiftData
 struct SkinRoutineEditor: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \SkinRoutineStep.order) private var steps: [SkinRoutineStep]
-    @State private var editing: SkinRoutineStep?
+    @State private var zone: SkinZone = .face
+    @State private var selected: SkinRoutineStep?
+
+    private func stepsFor(_ time: RoutineTime) -> [SkinRoutineStep] {
+        steps.filter { $0.zone == zone && $0.time == time }.sorted { $0.order < $1.order }
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Tu rutina la marca tu dermatólogo. Aquí solo la reflejas para el seguimiento; los cambios de tratamiento consúltalos con él.")
+                Picker("Zona", selection: $zone) {
+                    ForEach(SkinZone.allCases) { z in Text(z.label).tag(z) }
+                }
+                .pickerStyle(.segmented)
+
+                Text(zone == .face
+                     ? "Tu rutina en orden de aplicación. Toca un paso para ver sus opciones de producto (marca y modelo) y las notas."
+                     : "Cuerpo: pauta propia. El SPF en lo expuesto es lo que de verdad aclara brazos y piernas.")
                     .font(.body(12)).foregroundStyle(Color.mutedForeground)
 
+                if zone == .face { irritationRule }
+
                 ForEach(RoutineTime.allCases) { time in
-                    section(time)
+                    let items = stepsFor(time)
+                    if !items.isEmpty { section(time: time, items: items) }
                 }
             }
             .frame(maxWidth: Metrics.contentMaxWidth)
@@ -32,70 +48,83 @@ struct SkinRoutineEditor: View {
         .background(Color.appBackground)
         .navigationTitle("Mi rutina")
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $editing) { step in
-            SkinStepEditor(step: step, onDone: { editing = nil })
+        .sheet(item: $selected) { step in
+            SkinStepDetail(step: step, onDone: { selected = nil })
         }
     }
 
-    private func section(_ time: RoutineTime) -> some View {
-        let items = steps.filter { $0.time == time }
-        return VStack(alignment: .leading, spacing: 8) {
+    /// La regla que evita la sobre-exfoliación (su mayor riesgo).
+    private var irritationRule: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.body(13)).foregroundStyle(Color.carbs)
+            Text("**Máximo 1 exfoliante activo por noche.** Retinoide, tónico AHA y Exfoliante no se combinan: la irritación genera más manchas.")
+                .font(.body(11)).foregroundStyle(Color.mutedForeground)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.carbs.opacity(0.10), in: .rect(cornerRadius: 12))
+    }
+
+    private func section(time: RoutineTime, items: [SkinRoutineStep]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
             Label(time.label, systemImage: time.icon)
                 .font(.body(13, weight: .semibold)).foregroundStyle(Color.mutedForeground)
             Card(padding: 0) {
                 VStack(spacing: 0) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, step in
                         if index > 0 { Divider().overlay(Color.hairline).padding(.leading, 16) }
-                        row(step)
+                        row(step, number: index + 1)
                     }
-                    Divider().overlay(Color.hairline).padding(.leading, 16)
-                    Button { addStep(time) } label: {
-                        Label("Añadir paso", systemImage: "plus")
-                            .font(.body(13, weight: .medium)).foregroundStyle(Color.brandText)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(14)
-                    }
-                    .buttonStyle(.plain)
                 }
             }
         }
     }
 
-    private func row(_ step: SkinRoutineStep) -> some View {
-        Button { editing = step } label: {
-            HStack(spacing: 10) {
+    private func row(_ step: SkinRoutineStep, number: Int) -> some View {
+        Button { selected = step } label: {
+            HStack(spacing: 12) {
+                Text("\(number)")
+                    .font(.body(13, weight: .bold)).monospacedDigit()
+                    .foregroundStyle(Color.primaryForeground)
+                    .frame(width: 24, height: 24)
+                    .background(step.enabled ? Color.brand : Color.mutedForeground, in: .circle)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(step.product).font(.body(14, weight: .medium))
+                    Text(step.stepName)
+                        .font(.body(13, weight: .semibold))
                         .foregroundStyle(step.enabled ? Color.appForeground : Color.mutedForeground)
-                        .lineLimit(1)
-                    Text([step.activeIngredient, step.cadence.label, step.spotOnly ? "solo lesiones" : nil]
-                        .compactMap { $0 }.joined(separator: " · "))
-                        .font(.body(11)).foregroundStyle(Color.mutedForeground)
+                    Text(step.product)
+                        .font(.body(12)).foregroundStyle(Color.brandText).lineLimit(1)
+                    HStack(spacing: 6) {
+                        if step.cadence != .daily {
+                            Text(step.cadence.label).font(.body(10))
+                                .padding(.horizontal, 5).padding(.vertical, 1)
+                                .background(Color.muted, in: .capsule)
+                                .foregroundStyle(Color.mutedForeground)
+                        }
+                        if step.spotOnly {
+                            Text("solo lesiones").font(.body(10)).foregroundStyle(Color.mutedForeground)
+                        }
+                        if step.note != nil {
+                            Image(systemName: "info.circle").font(.body(10)).foregroundStyle(Color.mutedForeground)
+                        }
+                    }
                 }
                 Spacer(minLength: 8)
-                Toggle("", isOn: Binding(get: { step.enabled }, set: { step.enabled = $0; try? context.save() }))
-                    .labelsHidden().tint(Color.brand)
-                Button { context.delete(step); try? context.save() } label: {
-                    Image(systemName: "trash").font(.body(13)).foregroundStyle(Color.destructive)
-                }
-                .buttonStyle(.plain)
+                Text("\(step.options.count)")
+                    .font(.body(11)).foregroundStyle(Color.mutedForeground)
+                Image(systemName: "chevron.right").font(.body(12)).foregroundStyle(Color.mutedForeground)
             }
             .padding(14)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
-
-    private func addStep(_ time: RoutineTime) {
-        let order = (steps.filter { $0.time == time }.map(\.order).max() ?? -1) + 1
-        let step = SkinRoutineStep(time: time, order: order, product: "Nuevo paso")
-        context.insert(step)
-        try? context.save()
-        editing = step
-    }
 }
 
-struct SkinStepEditor: View {
+// MARK: - Detalle del paso: opciones priorizadas + notas
+
+struct SkinStepDetail: View {
     @Bindable var step: SkinRoutineStep
     var onDone: () -> Void
     @Environment(\.modelContext) private var context
@@ -103,43 +132,123 @@ struct SkinStepEditor: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    field("Producto") { TextField("Producto", text: $step.product).font(.body(15, weight: .medium)) }
-                    field("Activo (opcional)") {
-                        TextField("ej: tretinoína", text: Binding(
-                            get: { step.activeIngredient ?? "" },
-                            set: { step.activeIngredient = $0.isEmpty ? nil : $0 })).font(.body(14))
+                VStack(alignment: .leading, spacing: 16) {
+                    // Cabecera
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(step.stepName).font(.display(24)).foregroundStyle(Color.appForeground)
+                        HStack(spacing: 6) {
+                            Label(step.time.label, systemImage: step.time.icon)
+                            Text("·")
+                            Text(step.cadence.label)
+                            if step.spotOnly { Text("· solo lesiones") }
+                        }
+                        .font(.body(12)).foregroundStyle(Color.mutedForeground)
                     }
-                    Picker("Momento", selection: Binding(get: { step.time }, set: { step.time = $0 })) {
-                        ForEach(RoutineTime.allCases) { t in Text(t.label).tag(t) }
-                    }.pickerStyle(.segmented)
-                    Picker("Cadencia", selection: Binding(get: { step.cadence }, set: { step.cadence = $0 })) {
-                        ForEach(RoutineCadence.allCases) { c in Text(c.label).tag(c) }
-                    }.pickerStyle(.menu)
-                    Toggle("Solo en las lesiones", isOn: Binding(get: { step.spotOnly }, set: { step.spotOnly = $0 }))
+
+                    if let note = step.note {
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: "info.circle.fill")
+                                .font(.body(14)).foregroundStyle(Color.brandText)
+                            Text(note).font(.body(12)).foregroundStyle(Color.appForeground)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.brand.opacity(0.08), in: .rect(cornerRadius: Radius.base))
+                    }
+
+                    Text("OPCIONES (toca para elegir la que usas)")
+                        .font(.body(11, weight: .semibold)).tracking(0.8)
+                        .foregroundStyle(Color.mutedForeground)
+
+                    ForEach(step.options) { option in
+                        optionCard(option)
+                    }
+
+                    Toggle("Paso activo en mi rutina", isOn: Binding(
+                        get: { step.enabled }, set: { step.enabled = $0; try? context.save() }))
                         .tint(Color.brand)
+                        .font(.body(14))
+                        .padding(.top, 4)
                 }
-                .padding(.horizontal, Metrics.hPadding).padding(.vertical, 16)
+                .padding(.horizontal, Metrics.hPadding)
+                .padding(.vertical, 16)
             }
             .background(Color.appBackground)
-            .scrollDismissesKeyboard(.interactively)
-            .keyboardDoneToolbar()
             .navigationTitle("Paso de rutina")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Listo") { try? context.save(); onDone() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Listo") { try? context.save(); onDone() }
+                }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
     }
 
-    private func field<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title.uppercased()).font(.body(11, weight: .semibold)).tracking(0.8).foregroundStyle(Color.mutedForeground)
-            content()
-                .padding(12)
-                .background(Color.card, in: .rect(cornerRadius: Radius.base))
-                .overlay(RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.hairline))
+    private func optionCard(_ option: ProductOption) -> some View {
+        let isChosen = step.product == option.name || option.name.contains(step.product) || step.product.contains(option.name)
+        let discarded = (option.note?.contains("❌") ?? false) || (option.note?.contains("⛔") ?? false)
+        return Button {
+            guard !discarded else { return }
+            step.product = option.name
+            if let a = option.actives { step.activeIngredient = a }
+            try? context.save()
+        } label: {
+            Card(padding: 12) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 8) {
+                        // Prioridad
+                        Text(priorityLabel(option.priority))
+                            .font(.body(9, weight: .bold)).tracking(0.4)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(priorityColor(option.priority).opacity(0.18), in: .capsule)
+                            .foregroundStyle(priorityColor(option.priority))
+                        if !option.owned {
+                            Text("COMPRAR").font(.body(9, weight: .bold))
+                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .background(Color.carbs.opacity(0.18), in: .capsule)
+                                .foregroundStyle(Color.carbs)
+                        }
+                        Spacer()
+                        if isChosen && !discarded {
+                            Label("En uso", systemImage: "checkmark.circle.fill")
+                                .font(.body(11, weight: .semibold)).foregroundStyle(Color.protein)
+                        }
+                    }
+                    Text(option.name)
+                        .font(.body(14, weight: .semibold))
+                        .foregroundStyle(discarded ? Color.mutedForeground : Color.appForeground)
+                        .strikethrough(discarded)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let actives = option.actives {
+                        Text(actives).font(.body(11)).foregroundStyle(Color.mutedForeground)
+                    }
+                    if let note = option.note {
+                        Text(note).font(.body(11))
+                            .foregroundStyle(discarded ? Color.destructive : Color.mutedForeground)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func priorityLabel(_ p: Int) -> String {
+        switch p {
+        case 1: "⭐ 1ª OPCIÓN"
+        case 2: "2ª OPCIÓN"
+        case 3: "3ª OPCIÓN"
+        default: "RESERVA"
+        }
+    }
+    private func priorityColor(_ p: Int) -> Color {
+        switch p {
+        case 1: .brandText
+        case 2: .protein
+        default: .mutedForeground
         }
     }
 }

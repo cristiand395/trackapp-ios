@@ -369,8 +369,17 @@ struct CoachView: View {
     }
 
     private func routineSummary() -> String {
-        skinSteps.filter { $0.enabled }.map { s in
-            "\(s.time.label): \(s.product)\(s.activeIngredient.map { " (\($0))" } ?? "") — \(s.cadence.label)\(s.spotOnly ? ", solo lesiones" : "")"
+        let sorted = skinSteps.filter { $0.enabled }.sorted {
+            ($0.zone.rawValue, $0.time.rawValue, $0.order) < ($1.zone.rawValue, $1.time.rawValue, $1.order)
+        }
+        return sorted.map { s in
+            var line = "[\(s.zone.label) · \(s.time.label)] \(s.order + 1). \(s.stepName): \(s.product)"
+            if let a = s.activeIngredient { line += " (\(a))" }
+            line += " — \(s.cadence.label)\(s.spotOnly ? ", solo lesiones" : "")"
+            let alts = s.options.filter { $0.priority > 1 }.map(\.name)
+            if !alts.isEmpty { line += " · alternativas: \(alts.joined(separator: ", "))" }
+            if let n = s.note { line += "\n   nota: \(n)" }
+            return line
         }.joined(separator: "\n")
     }
 

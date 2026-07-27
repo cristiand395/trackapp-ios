@@ -18,8 +18,12 @@ struct SkinView: View {
 
     @State private var today: SkinDayLog?
 
-    private var amSteps: [SkinRoutineStep] { steps.filter { $0.time == .am && $0.enabled } }
-    private var pmSteps: [SkinRoutineStep] { steps.filter { $0.time == .pm && $0.enabled } }
+    private var amSteps: [SkinRoutineStep] {
+        steps.filter { $0.zone == .face && $0.time == .am && $0.enabled }.sorted { $0.order < $1.order }
+    }
+    private var pmSteps: [SkinRoutineStep] {
+        steps.filter { $0.zone == .face && $0.time == .pm && $0.enabled }.sorted { $0.order < $1.order }
+    }
 
     var body: some View {
         ScrollView {
@@ -178,7 +182,7 @@ struct SkinView: View {
             }
             .tint(Color.brand)
             if !steps.isEmpty {
-                Text(steps.map { $0.product.components(separatedBy: " (").first ?? $0.product }.joined(separator: " → "))
+                Text(steps.map(\.stepName).joined(separator: " → "))
                     .font(.body(11)).foregroundStyle(Color.mutedForeground)
             }
         }
@@ -338,7 +342,14 @@ struct SkinView: View {
     // MARK: - Estado + bindings
 
     private func setup() {
-        if steps.isEmpty {
+        // Los pasos sin `stepName` son del esquema antiguo (rutina genérica):
+        // se reemplazan por la rutina real con productos y notas.
+        let outdated = steps.filter { $0.stepName.isEmpty }
+        if !outdated.isEmpty {
+            for s in outdated { context.delete(s) }
+            try? context.save()
+        }
+        if steps.allSatisfy({ $0.stepName.isEmpty }) {
             for s in SkinRoutineStep.seed() { context.insert(s) }
             try? context.save()
         }
