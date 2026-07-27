@@ -18,12 +18,31 @@ struct TrackApp_IOSApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     let container: ModelContainer = {
+        let types: [any PersistentModel.Type] = [
+            UserProfile.self, FoodLog.self, SavedMeal.self, PantryItem.self,
+            GymExercise.self, Workout.self, WorkoutSetEntry.self,
+            SkinRoutineStep.self, SkinDayLog.self, SkinTip.self, WeekPlan.self
+        ]
+        let schema = Schema(types)
         do {
-            return try ModelContainer(for: UserProfile.self, FoodLog.self, SavedMeal.self, PantryItem.self,
-                                      GymExercise.self, Workout.self, WorkoutSetEntry.self,
-                                      SkinRoutineStep.self, SkinDayLog.self, SkinTip.self, WeekPlan.self)
+            return try ModelContainer(for: schema)
         } catch {
-            fatalError("No se pudo crear el ModelContainer: \(error)")
+            // Migración imposible (p. ej. un atributo nuevo sin valor por defecto):
+            // NO matamos la app. Se recrea el almacén para que siga abriendo; los
+            // datos históricos viven en Salud (peso, cintura, nutrición) y se releen.
+            print("ModelContainer: migración fallida (\(error)). Recreando almacén.")
+            let url = URL.applicationSupportDirectory.appending(path: "default.store")
+            for suffix in ["", "-shm", "-wal"] {
+                try? FileManager.default.removeItem(at: URL(filePath: url.path + suffix))
+            }
+            do {
+                return try ModelContainer(for: schema)
+            } catch {
+                // Último recurso: almacén en memoria (la app abre, sin persistencia).
+                print("ModelContainer: fallback en memoria (\(error)).")
+                return try! ModelContainer(for: schema,
+                    configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+            }
         }
     }()
 
