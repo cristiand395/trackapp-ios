@@ -42,11 +42,12 @@ struct TodayView: View {
 
     private var eatenKcal: Int { todaysMeals.reduce(0) { $0 + $1.kcal } }
 
-    private var eatenMacros: (p: Int, c: Int, f: Int) {
+    private var eatenMacros: (p: Int, c: Int, f: Int, fib: Int) {
         let p = todaysMeals.reduce(0.0) { $0 + $1.proteinG }
         let c = todaysMeals.reduce(0.0) { $0 + $1.carbsG }
         let f = todaysMeals.reduce(0.0) { $0 + $1.fatG }
-        return (Int(p.rounded()), Int(c.rounded()), Int(f.rounded()))
+        let fib = todaysMeals.reduce(0.0) { $0 + $1.fiberG }
+        return (Int(p.rounded()), Int(c.rounded()), Int(f.rounded()), Int(fib.rounded()))
     }
 
     private var adjustedGoal: Int? { health.adjustedGoalToday(baseGoalKcal: baseGoalKcal) }
@@ -101,6 +102,8 @@ struct TodayView: View {
         m.protein = .init(eaten: eatenMacros.p, goal: goalProteinG)
         m.carbs = .init(eaten: eatenMacros.c, goal: goalCarbsG)
         m.fat = .init(eaten: eatenMacros.f, goal: goalFatG)
+        m.fiber = .init(eaten: eatenMacros.fib,
+                        goal: baseGoalKcal.map { NutritionTargets.fiber(forKcal: $0) })
         return m
     }
 

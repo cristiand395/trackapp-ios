@@ -22,6 +22,7 @@ struct GoalTarget {
     var observedRateKgPerWeek: Double?
     var waistTrimmed: Bool            // el guardarraíl de cintura recortó kcal
     var reason: String                // explicación legible del ajuste
+    var fiberG: Int                   // objetivo de fibra del día
 
     /// Balance como % del mantenimiento (superávit + / déficit −).
     var surplusPct: Double {
@@ -137,7 +138,8 @@ enum AdaptiveGoal {
             targetRateKgPerWeek: (targetRate * 100).rounded() / 100,
             observedRateKgPerWeek: observedRateKgPerWeek,
             waistTrimmed: waistTrimmed,
-            reason: head + tail
+            reason: head + tail,
+            fiberG: NutritionTargets.fiber(forKcal: kcal)
         )
     }
 }

@@ -12,6 +12,7 @@ enum CoachPrompt {
     /// System prompt del chat (§11.2 + macros ingeridos hoy).
     static func system(health: HealthMetricsStore, eatenKcalToday: Int,
                        eatenProteinToday: Int, eatenCarbsToday: Int, eatenFatToday: Int,
+                       eatenFiberToday: Int = 0,
                        pantry: [String], staples: [SavedMeal], profile: UserProfile?) -> String {
         let weighIn = health.latestWeighIn
         let peso = weighIn.map { "\(Fmt.decimal($0.weightKg, places: 1)) kg" } ?? "sin datos"
@@ -43,6 +44,8 @@ enum CoachPrompt {
         let protIngerida = hasMeals ? "\(eatenProteinToday) g" : "sin registro"
         let carbsIngeridos = hasMeals ? "\(eatenCarbsToday) g" : "sin registro"
         let grasaIngerida = hasMeals ? "\(eatenFatToday) g" : "sin registro"
+        let objFibra = profile?.goalKcal.map { NutritionTargets.fiber(forKcal: $0) } ?? NutritionTargets.minFiberG
+        let fibraIngerida = hasMeals ? "\(eatenFiberToday) g de \(objFibra) g objetivo" : "sin registro"
         let pasos = health.avgSteps7d().map { Fmt.int($0) } ?? "sin datos"
         let activas = health.avgActiveKcal7d().map { Fmt.int($0) } ?? "sin datos"
         let evitar = profile?.avoidedFoods?.trimmed.nonEmpty ?? "sin indicar"
@@ -75,6 +78,7 @@ enum CoachPrompt {
         - Proteína ingerida hoy: \(protIngerida)
         - Carbohidratos ingeridos hoy: \(carbsIngeridos)
         - Grasa ingerida hoy: \(grasaIngerida)
+        - Fibra hoy: \(fibraIngerida) — palanca para grasa visceral, sensibilidad a la insulina y menos brotes de acné
         - Media pasos/día (7d): \(pasos)
         - Media kcal activas/día (7d): \(activas)
         - Alimentos a evitar: \(evitar)

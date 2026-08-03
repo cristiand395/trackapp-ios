@@ -29,10 +29,11 @@ final class HealthKitService {
     private var dietaryProteinType: HKQuantityType { HKQuantityType(.dietaryProtein) }
     private var dietaryCarbsType: HKQuantityType { HKQuantityType(.dietaryCarbohydrates) }
     private var dietaryFatType: HKQuantityType { HKQuantityType(.dietaryFatTotal) }
+    private var dietaryFiberType: HKQuantityType { HKQuantityType(.dietaryFiber) }
 
     func requestAuthorization() async throws {
         guard HKHealthStore.isHealthDataAvailable() else { return }
-        let toShare: Set<HKSampleType> = [dietaryEnergyType, dietaryProteinType, dietaryCarbsType, dietaryFatType,
+        let toShare: Set<HKSampleType> = [dietaryEnergyType, dietaryProteinType, dietaryCarbsType, dietaryFatType, dietaryFiberType,
                                           waistType, systolicType, diastolicType]
         let toRead: Set<HKObjectType> = [activeEnergyType, basalEnergyType, stepsType, sleepType,
                                          restingHRType, hrvType,
@@ -62,10 +63,10 @@ final class HealthKitService {
     /// Guarda kcal/proteína/carbs/grasa de una comida en Salud, etiquetadas con el
     /// id del FoodLog (para poder borrarlas luego). Silencioso si no hay permiso.
     func saveNutrition(foodLogID: UUID, loggedAt: Date, kcal: Int,
-                       proteinG: Double, carbsG: Double, fatG: Double) async {
+                       proteinG: Double, carbsG: Double, fatG: Double, fiberG: Double = 0) async {
         await nutritionQueue.run { [self] in
             await performSaveNutrition(foodLogID: foodLogID, loggedAt: loggedAt, kcal: kcal,
-                                       proteinG: proteinG, carbsG: carbsG, fatG: fatG)
+                                       proteinG: proteinG, carbsG: carbsG, fatG: fatG, fiberG: fiberG)
         }
     }
 
@@ -77,7 +78,7 @@ final class HealthKitService {
     }
 
     private func performSaveNutrition(foodLogID: UUID, loggedAt: Date, kcal: Int,
-                                      proteinG: Double, carbsG: Double, fatG: Double) async {
+                                      proteinG: Double, carbsG: Double, fatG: Double, fiberG: Double) async {
         guard HKHealthStore.isHealthDataAvailable() else { return }
         let metadata = [HKMetadataKeyExternalUUID: foodLogID.uuidString]
 
@@ -90,7 +91,8 @@ final class HealthKitService {
             sample(dietaryEnergyType, .kilocalorie(), Double(kcal)),
             sample(dietaryProteinType, .gram(), proteinG),
             sample(dietaryCarbsType, .gram(), carbsG),
-            sample(dietaryFatType, .gram(), fatG)
+            sample(dietaryFatType, .gram(), fatG),
+            sample(dietaryFiberType, .gram(), fiberG)
         ].compactMap { $0 }
         guard !samples.isEmpty else { return }
         do { try await healthStore.save(samples) }
@@ -101,7 +103,7 @@ final class HealthKitService {
         guard HKHealthStore.isHealthDataAvailable() else { return }
         let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID,
                                                     allowedValues: [foodLogID.uuidString])
-        for type in [dietaryEnergyType, dietaryProteinType, dietaryCarbsType, dietaryFatType] {
+        for type in [dietaryEnergyType, dietaryProteinType, dietaryCarbsType, dietaryFatType, dietaryFiberType] {
             do { try await healthStore.deleteObjects(of: type, predicate: predicate) }
             catch { /* sin permiso o sin muestras: ignorar */ }
         }

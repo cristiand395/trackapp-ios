@@ -335,6 +335,7 @@ struct CoachView: View {
                 eatenProteinToday: foodTotals.eatenProteinToday,
                 eatenCarbsToday: foodTotals.eatenCarbsToday,
                 eatenFatToday: foodTotals.eatenFatToday,
+                eatenFiberToday: foodTotals.eatenFiberToday,
                 pantry: pantryItems.map(\.name),
                 staples: savedMeals.filter { $0.isStaple },
                 profile: profile)

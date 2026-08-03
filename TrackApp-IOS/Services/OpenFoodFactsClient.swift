@@ -15,6 +15,7 @@ struct FoodProduct: Sendable {
     var protein100: Double
     var carbs100: Double
     var fat100: Double
+    var fiber100: Double
     var servingGrams: Double?
 }
 
@@ -47,6 +48,7 @@ enum OpenFoodFactsClient {
             let protein = n.proteins100 ?? 0
             let carbs = n.carbohydrates100 ?? 0
             let fat = n.fat100 ?? 0
+            let fiber = n.fiber100 ?? 0
             var kcal = n.energyKcal100 ?? 0
             if kcal <= 0, let kj = n.energyKJ100, kj > 0 { kcal = kj / 4.184 }
             if kcal <= 0 { kcal = 4 * protein + 4 * carbs + 9 * fat }
@@ -57,6 +59,7 @@ enum OpenFoodFactsClient {
                 protein100: protein,
                 carbs100: carbs,
                 fat100: fat,
+                fiber100: fiber,
                 servingGrams: parseGrams(p.serving_size)
             )
         } catch {
@@ -105,6 +108,7 @@ enum OpenFoodFactsClient {
         let proteins100: Double?
         let carbohydrates100: Double?
         let fat100: Double?
+        let fiber100: Double?
 
         enum CodingKeys: String, CodingKey {
             case energyKcal100 = "energy-kcal_100g"
@@ -112,6 +116,7 @@ enum OpenFoodFactsClient {
             case proteins100 = "proteins_100g"
             case carbohydrates100 = "carbohydrates_100g"
             case fat100 = "fat_100g"
+            case fiber100 = "fiber_100g"
         }
 
         // Los valores _100g suelen ser numéricos pero a veces vienen como string.
@@ -122,6 +127,7 @@ enum OpenFoodFactsClient {
             proteins100 = Nutriments.number(c, .proteins100)
             carbohydrates100 = Nutriments.number(c, .carbohydrates100)
             fat100 = Nutriments.number(c, .fat100)
+            fiber100 = Nutriments.number(c, .fiber100)
         }
 
         private static func number(_ c: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys) -> Double? {

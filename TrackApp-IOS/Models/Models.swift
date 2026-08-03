@@ -28,9 +28,12 @@ struct FoodBreakdownItem: Codable, Hashable, Identifiable {
     var proteinG: Double     // 1 decimal
     var carbsG: Double
     var fatG: Double
+    /// Fibra (g). Viene de la misma consulta que los macros; los desgloses
+    /// antiguos (sin el campo) decodifican a 0.
+    var fiberG: Double = 0
 
     init(id: UUID = UUID(), name: String, weightG: Int, kcal: Int,
-         proteinG: Double, carbsG: Double, fatG: Double) {
+         proteinG: Double, carbsG: Double, fatG: Double, fiberG: Double = 0) {
         self.id = id
         self.name = name
         self.weightG = weightG
@@ -38,6 +41,21 @@ struct FoodBreakdownItem: Codable, Hashable, Identifiable {
         self.proteinG = proteinG
         self.carbsG = carbsG
         self.fatG = fatG
+        self.fiberG = fiberG
+    }
+
+    // Los registros guardados antes de existir `fiberG` no traen la clave.
+    enum CodingKeys: String, CodingKey { case id, name, weightG, kcal, proteinG, carbsG, fatG, fiberG }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = (try? c.decode(UUID.self, forKey: .id)) ?? UUID()
+        name = (try? c.decode(String.self, forKey: .name)) ?? ""
+        weightG = (try? c.decode(Int.self, forKey: .weightG)) ?? 0
+        kcal = (try? c.decode(Int.self, forKey: .kcal)) ?? 0
+        proteinG = (try? c.decode(Double.self, forKey: .proteinG)) ?? 0
+        carbsG = (try? c.decode(Double.self, forKey: .carbsG)) ?? 0
+        fatG = (try? c.decode(Double.self, forKey: .fatG)) ?? 0
+        fiberG = (try? c.decode(Double.self, forKey: .fiberG)) ?? 0
     }
 }
 
@@ -80,6 +98,7 @@ final class FoodLog {
     var proteinG: Double
     var carbsG: Double
     var fatG: Double
+    var fiberG: Double = 0   // default literal: migración en sitio de registros previos
     var sourceRaw: String
     var breakdown: [FoodBreakdownItem]?
     var createdAt: Date
@@ -90,7 +109,7 @@ final class FoodLog {
     }
 
     init(id: UUID = UUID(), loggedAt: Date, foodDescription: String,
-         kcal: Int, proteinG: Double, carbsG: Double, fatG: Double,
+         kcal: Int, proteinG: Double, carbsG: Double, fatG: Double, fiberG: Double = 0,
          source: FoodSource, breakdown: [FoodBreakdownItem]? = nil,
          createdAt: Date = .now) {
         self.id = id
@@ -100,6 +119,7 @@ final class FoodLog {
         self.proteinG = proteinG
         self.carbsG = carbsG
         self.fatG = fatG
+        self.fiberG = fiberG
         self.sourceRaw = source.rawValue
         self.breakdown = breakdown
         self.createdAt = createdAt
@@ -191,6 +211,7 @@ final class SavedMeal {
     var proteinG: Double
     var carbsG: Double
     var fatG: Double
+    var fiberG: Double = 0   // default literal: migración en sitio
     var breakdown: [FoodBreakdownItem]?
     var timesUsed: Int
     var lastUsedAt: Date?
@@ -206,7 +227,7 @@ final class SavedMeal {
     }
 
     init(id: UUID = UUID(), name: String, kind: SavedMealKind = .meal,
-         kcal: Int, proteinG: Double, carbsG: Double, fatG: Double,
+         kcal: Int, proteinG: Double, carbsG: Double, fatG: Double, fiberG: Double = 0,
          breakdown: [FoodBreakdownItem]? = nil, timesUsed: Int = 0,
          lastUsedAt: Date? = nil, createdAt: Date = .now, isQuickAction: Bool = false) {
         self.id = id
@@ -216,6 +237,7 @@ final class SavedMeal {
         self.proteinG = proteinG
         self.carbsG = carbsG
         self.fatG = fatG
+        self.fiberG = fiberG
         self.breakdown = breakdown
         self.timesUsed = timesUsed
         self.lastUsedAt = lastUsedAt

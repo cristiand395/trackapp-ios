@@ -105,7 +105,7 @@ final class FoodDraft: Identifiable {
 
     func addEmptyItem() {
         detachIfNeeded()
-        items.append(FoodBreakdownItem(name: "", weightG: 0, kcal: 0, proteinG: 0, carbsG: 0, fatG: 0))
+        items.append(FoodBreakdownItem(name: "", weightG: 0, kcal: 0, proteinG: 0, carbsG: 0, fatG: 0, fiberG: 0))
     }
 
     /// Añade una comida/suplemento guardado como INGREDIENTE del plato ("armar
@@ -138,7 +138,8 @@ final class FoodDraft: Identifiable {
             kcal: Int((Double(meal.kcal) * factor).rounded()),
             proteinG: FoodMath.round1(meal.proteinG * factor),
             carbsG: FoodMath.round1(meal.carbsG * factor),
-            fatG: FoodMath.round1(meal.fatG * factor))
+            fatG: FoodMath.round1(meal.fatG * factor),
+            fiberG: FoodMath.round1(meal.fiberG * factor))
     }
 
     func deleteItem(_ index: Int) {
@@ -156,7 +157,8 @@ final class FoodDraft: Identifiable {
         } else {
             // Sintetizar 1 ítem con weightG = 0 desde los macros (§10.2).
             base = [FoodBreakdownItem(name: meal.name, weightG: 0, kcal: meal.kcal,
-                                      proteinG: meal.proteinG, carbsG: meal.carbsG, fatG: meal.fatG)]
+                                      proteinG: meal.proteinG, carbsG: meal.carbsG, fatG: meal.fatG,
+                                      fiberG: meal.fiberG)]
         }
         let draft = FoodDraft(name: meal.name, items: base, source: .saved,
                               savedBase: base, savedKind: .meal, originSavedMealID: meal.id)
@@ -173,7 +175,8 @@ final class FoodDraft: Identifiable {
             kcal: Int(product.kcal100.rounded()),
             proteinG: FoodMath.round1(product.protein100),
             carbsG: FoodMath.round1(product.carbs100),
-            fatG: FoodMath.round1(product.fat100)
+            fatG: FoodMath.round1(product.fat100),
+            fiberG: FoodMath.round1(product.fiber100)
         )]
         // Clamp ANTES de escalar: una ración sub-gramo ("0.33 l" mal parseada)
         // pondría factor 0 y dejaría el desglose a ceros con la UI mostrando 1 g.
@@ -193,7 +196,8 @@ final class FoodDraft: Identifiable {
             items = bd
         } else {
             items = [FoodBreakdownItem(name: log.foodDescription, weightG: 0, kcal: log.kcal,
-                                       proteinG: log.proteinG, carbsG: log.carbsG, fatG: log.fatG)]
+                                       proteinG: log.proteinG, carbsG: log.carbsG, fatG: log.fatG,
+                                       fiberG: log.fiberG)]
         }
         let draft = FoodDraft(name: log.foodDescription, items: items, source: log.source,
                               savedBase: items, savedKind: .meal)
@@ -208,7 +212,8 @@ final class FoodDraft: Identifiable {
             base = [first]
         } else {
             base = [FoodBreakdownItem(name: meal.name, weightG: 100, kcal: meal.kcal,
-                                      proteinG: meal.proteinG, carbsG: meal.carbsG, fatG: meal.fatG)]
+                                      proteinG: meal.proteinG, carbsG: meal.carbsG, fatG: meal.fatG,
+                                      fiberG: meal.fiberG)]
         }
         let d = FoodDraft(name: meal.name, items: base, source: .saved,
                           savedBase: base, savedKind: .supplement, originSavedMealID: meal.id)
@@ -226,7 +231,7 @@ enum NutritionRecalc {
         // Agua/hielo/café solo…: lo correcto es 0, sin consultar USDA.
         if ZeroCalorieFoods.matches(item.name) {
             var zeroed = item
-            zeroed.kcal = 0; zeroed.proteinG = 0; zeroed.carbsG = 0; zeroed.fatG = 0
+            zeroed.kcal = 0; zeroed.proteinG = 0; zeroed.carbsG = 0; zeroed.fatG = 0; zeroed.fiberG = 0
             return zeroed
         }
         guard item.weightG > 0,
@@ -239,6 +244,7 @@ enum NutritionRecalc {
         updated.proteinG = FoodMath.round1(n.proteinG * ratio)
         updated.carbsG = FoodMath.round1(n.carbsG * ratio)
         updated.fatG = FoodMath.round1(n.fatG * ratio)
+        updated.fiberG = FoodMath.round1(n.fiberG * ratio)
         return updated
     }
 }
@@ -288,6 +294,7 @@ enum MealAnalyzer {
             var p = item.protein_g
             var c = item.carbs_g
             var f = item.fat_g
+            var fib: Double? = nil
             if kcal == nil || p == nil || c == nil || f == nil,
                !ZeroCalorieFoods.matches(item.search_query),
                let n = await usda?.nutrition(for: item.search_query) {
@@ -296,6 +303,7 @@ enum MealAnalyzer {
                 if c == nil { c = n.carbsG * ratio }
                 if f == nil { f = n.fatG * ratio }
                 if kcal == nil { kcal = n.kcal * ratio }
+                fib = n.fiberG * ratio
             }
             // Último recurso: derivar kcal de los macros declarados (4/4/9).
             if kcal == nil, (p ?? 0) + (c ?? 0) + (f ?? 0) > 0 {
@@ -306,7 +314,8 @@ enum MealAnalyzer {
                 kcal: Int((kcal ?? 0).rounded()),
                 proteinG: FoodMath.round1(p ?? 0),
                 carbsG: FoodMath.round1(c ?? 0),
-                fatG: FoodMath.round1(f ?? 0)))
+                fatG: FoodMath.round1(f ?? 0),
+                fiberG: FoodMath.round1(fib ?? 0)))
         }
 
         let draft = FoodDraft(name: parse.name, items: items, source: .text)
@@ -347,14 +356,14 @@ enum MealAnalyzer {
                 group.addTask {
                     guard !query.isEmpty else {
                         return (index, FoodBreakdownItem(name: "Alimento", weightG: Int(weight.rounded()),
-                                                         kcal: 0, proteinG: 0, carbsG: 0, fatG: 0))
+                                                         kcal: 0, proteinG: 0, carbsG: 0, fatG: 0, fiberG: 0))
                     }
                     // Agua/hielo…: 0 kcal por definición; buscarlos en USDA da falsos
                     // positivos ("water" → "water spinach").
                     if ZeroCalorieFoods.matches(query) {
                         return (index, FoodBreakdownItem(
                             name: query, weightG: Int(weight.rounded()),
-                            kcal: 0, proteinG: 0, carbsG: 0, fatG: 0))
+                            kcal: 0, proteinG: 0, carbsG: 0, fatG: 0, fiberG: 0))
                     }
                     let nutrition = await usda?.nutrition(for: query)
                     let ratio = weight / 100
@@ -364,7 +373,8 @@ enum MealAnalyzer {
                         kcal: Int(((nutrition?.kcal ?? 0) * ratio).rounded()),
                         proteinG: FoodMath.round1((nutrition?.proteinG ?? 0) * ratio),
                         carbsG: FoodMath.round1((nutrition?.carbsG ?? 0) * ratio),
-                        fatG: FoodMath.round1((nutrition?.fatG ?? 0) * ratio)
+                        fatG: FoodMath.round1((nutrition?.fatG ?? 0) * ratio),
+                        fiberG: FoodMath.round1((nutrition?.fiberG ?? 0) * ratio)
                     )
                     return (index, bd)
                 }

@@ -10,6 +10,7 @@ final class FoodTotalsStore {
     var eatenProteinToday: Int = 0
     var eatenCarbsToday: Int = 0
     var eatenFatToday: Int = 0
+    var eatenFiberToday: Int = 0
     var kcalByDay: [String: Int] = [:] // key YYYY-MM-DD -> total kcal (solo días con comidas)
 
     init(context: ModelContext) {
@@ -26,12 +27,14 @@ final class FoodTotalsStore {
             self.eatenProteinToday = Int(items.reduce(0.0) { $0 + $1.proteinG }.rounded())
             self.eatenCarbsToday = Int(items.reduce(0.0) { $0 + $1.carbsG }.rounded())
             self.eatenFatToday = Int(items.reduce(0.0) { $0 + $1.fatG }.rounded())
+            self.eatenFiberToday = Int(items.reduce(0.0) { $0 + $1.fiberG }.rounded())
         } catch {
             print("Food fetch error: \(error)")
             self.eatenKcalToday = 0
             self.eatenProteinToday = 0
             self.eatenCarbsToday = 0
             self.eatenFatToday = 0
+            self.eatenFiberToday = 0
         }
     }
 

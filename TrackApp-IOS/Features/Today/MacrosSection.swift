@@ -12,10 +12,14 @@ struct MacrosSection: View {
     let macros: TodayMacros
 
     var body: some View {
-        HStack(spacing: 12) {
-            MacroCard(label: "Proteína", color: .protein, macro: macros.protein)
-            MacroCard(label: "Carbohidratos", color: .carbs, macro: macros.carbs)
-            MacroCard(label: "Grasas", color: .fat, macro: macros.fat)
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                MacroCard(label: "Proteína", color: .protein, macro: macros.protein)
+                MacroCard(label: "Carbohidratos", color: .carbs, macro: macros.carbs)
+                MacroCard(label: "Grasas", color: .fat, macro: macros.fat)
+            }
+            // Fibra: objetivo de salud (30-40 g/día), no un macro energético.
+            MacroCard(label: "Fibra", color: .brand, macro: macros.fiber, overIsGood: true)
         }
     }
 }
@@ -24,13 +28,20 @@ private struct MacroCard: View {
     let label: String
     let color: Color
     let macro: MacroProgress
+    /// En fibra, pasarse es BUENO (no se marca en rojo como los macros).
+    var overIsGood: Bool = false
 
     @State private var animatedFraction: Double = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isOver: Bool {
-        guard let goal = macro.goal, goal > 0 else { return false }
+        guard !overIsGood, let goal = macro.goal, goal > 0 else { return false }
         return macro.eaten > goal
+    }
+    /// Objetivo de fibra alcanzado.
+    private var isGoalMet: Bool {
+        guard overIsGood, let goal = macro.goal, goal > 0 else { return false }
+        return macro.eaten >= goal
     }
 
     private var fraction: Double {
@@ -54,7 +65,7 @@ private struct MacroCard: View {
                     if let goal = macro.goal {
                         Text("\(macro.eaten)")
                             .font(.body(15, weight: .semibold))
-                            .foregroundStyle(isOver ? Color.destructive : Color.appForeground)
+                            .foregroundStyle(isOver ? Color.destructive : (isGoalMet ? Color.protein : Color.appForeground))
                         Text(" / \(goal)g")
                             .font(.body(13))
                             .foregroundStyle(Color.mutedForeground)

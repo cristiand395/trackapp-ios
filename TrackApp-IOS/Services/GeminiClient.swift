@@ -190,6 +190,7 @@ struct GeminiClient {
             let protein_g: Double?
             let carbs_g: Double?
             let fat_g: Double?
+            let fiber_g: Double?
         }
         let name: String
         let total_kcal_stated: Double?  // total que la receta declara, si lo dice
@@ -202,7 +203,7 @@ struct GeminiClient {
         let prompt = """
         You are a nutrition expert. The text below is a recipe that ALREADY STATES nutrition values for its ingredients. Extract the ingredients PRESERVING the stated numbers — do NOT re-estimate anything that is stated.
         Return ONLY valid JSON:
-        {"name":"nombre corto de la receta en español","total_kcal_stated":1365,"items":[{"name":"Arroz blanco (seco)","search_query":"white rice dry","weight_g":150,"kcal":540,"protein_g":null,"carbs_g":120,"fat_g":null}]}
+        {"name":"nombre corto de la receta en español","total_kcal_stated":1365,"items":[{"name":"Arroz blanco (seco)","search_query":"white rice dry","weight_g":150,"kcal":540,"protein_g":null,"carbs_g":120,"fat_g":null,"fiber_g":null}]}
 
         Rules:
         - One item per ingredient, with its weight in grams (convert units: "1 lata de atún" ≈ 100 g drained, "1 plátano grande" ≈ 120 g).
@@ -232,6 +233,7 @@ struct GeminiClient {
         let protein100: Double
         let carbs100: Double
         let fat100: Double
+        let fiber100: Double
         let servingG: Double?
     }
 
@@ -241,13 +243,14 @@ struct GeminiClient {
         let prompt = """
         You are reading a NUTRITION FACTS table (tabla nutricional) from a photo. Extract the printed values EXACTLY — do NOT estimate or invent anything.
         Return ONLY valid JSON:
-        {"name":"nombre corto del producto en español (máx 40 caracteres)","kcal_100g":0,"protein_100g":0,"carbs_100g":0,"fat_100g":0,"serving_g":null}
+        {"name":"nombre corto del producto en español (máx 40 caracteres)","kcal_100g":0,"protein_100g":0,"carbs_100g":0,"fat_100g":0,"fiber_100g":0,"serving_g":null}
 
         Rules:
         - Prefer the per-100g (or per-100ml) column if present; copy its values exactly.
         - If only per-serving values are printed, convert to per-100g using the serving size.
         - kcal_100g: use kcal; if the label only shows kJ, divide by 4.184.
         - protein/carbs/fat: TOTAL values ("hidratos de carbono" totales, "grasas" totales — not just sugars/saturated).
+        - fiber_100g: "fibra alimentaria" if printed; 0 if the label doesn't list it.
         - serving_g: serving size in grams or ml if printed ("ración de 30 g" → 30), else null.
         - If the photo is NOT a nutrition table, return exactly {"error":"not_a_label"}.
         """
@@ -268,6 +271,7 @@ struct GeminiClient {
             let protein_100g: Double?
             let carbs_100g: Double?
             let fat_100g: Double?
+            let fiber_100g: Double?
             let serving_g: Double?
             let error: String?
         }
@@ -285,6 +289,7 @@ struct GeminiClient {
             protein100: max(0, raw.protein_100g ?? 0),
             carbs100: max(0, raw.carbs_100g ?? 0),
             fat100: max(0, raw.fat_100g ?? 0),
+            fiber100: max(0, raw.fiber_100g ?? 0),
             servingG: raw.serving_g.flatMap { $0 > 0 ? $0 : nil }
         )
     }

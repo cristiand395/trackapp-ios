@@ -14,6 +14,7 @@ struct USDANutrition: Sendable {
     var proteinG: Double
     var carbsG: Double
     var fatG: Double
+    var fiberG: Double = 0
 }
 
 actor USDAClient {
@@ -85,15 +86,16 @@ actor USDAClient {
                 }
                 return 0
             }
-            // 1003 proteína · 1004 grasa · 1005 carbs (por 100 g).
+            // 1003 proteína · 1004 grasa · 1005 carbs · 1079 fibra (por 100 g).
             let protein = value(1003)
             let carbs = value(1005)
             let fat = value(1004)
+            let fiber = value(1079)
             // Energía: 1008 (kcal clásico) → 2048 (Atwater específico) → 2047 (Atwater general).
             // Si USDA no la trae, se deriva de los macros (4/4/9) para no dejarla en 0.
             var kcal = value(1008, 2048, 2047)
             if kcal == 0 { kcal = 4 * protein + 4 * carbs + 9 * fat }
-            return .value(USDANutrition(kcal: kcal, proteinG: protein, carbsG: carbs, fatG: fat))
+            return .value(USDANutrition(kcal: kcal, proteinG: protein, carbsG: carbs, fatG: fat, fiberG: fiber))
         } catch {
             return .transportError
         }

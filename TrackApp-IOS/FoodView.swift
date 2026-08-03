@@ -418,6 +418,7 @@ struct FoodView: View {
                     name: label.name,
                     kcal100: label.kcal100, protein100: label.protein100,
                     carbs100: label.carbs100, fat100: label.fat100,
+                    fiber100: label.fiber100,
                     servingGrams: label.servingG)
                 draft = FoodDraft.fromProduct(product)
             } catch { handle(error) }

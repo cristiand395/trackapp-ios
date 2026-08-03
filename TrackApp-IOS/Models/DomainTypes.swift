@@ -95,4 +95,5 @@ struct TodayMacros {
     var protein = MacroProgress()
     var carbs = MacroProgress()
     var fat = MacroProgress()
+    var fiber = MacroProgress()
 }

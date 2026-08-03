@@ -234,6 +234,7 @@ struct FoodPreviewView: View {
             totalCard("Prot", value: Fmt.decimal(totals.proteinG), color: .protein)
             totalCard("Carbs", value: Fmt.decimal(totals.carbsG), color: .carbs)
             totalCard("Grasa", value: Fmt.decimal(totals.fatG), color: .fat)
+            totalCard("Fibra", value: Fmt.decimal(totals.fiberG), color: .protein)
         }
     }
 
@@ -339,6 +340,7 @@ struct FoodPreviewView: View {
                     LabeledDecimalField(label: "P", value: doubleBinding(id, \.proteinG))
                     LabeledDecimalField(label: "C", value: doubleBinding(id, \.carbsG))
                     LabeledDecimalField(label: "G", value: doubleBinding(id, \.fatG))
+            LabeledDecimalField(label: "Fib", value: doubleBinding(id, \.fiberG))
                 }
             }
         }
@@ -365,6 +367,7 @@ struct FoodPreviewView: View {
                     $0.proteinG = FoodMath.round1(base.proteinG * factor)
                     $0.carbsG = FoodMath.round1(base.carbsG * factor)
                     $0.fatG = FoodMath.round1(base.fatG * factor)
+                    $0.fiberG = FoodMath.round1(base.fiberG * factor)
                 }
             }
         )
@@ -449,6 +452,7 @@ struct FoodPreviewView: View {
             editing.proteinG = t.proteinG
             editing.carbsG = t.carbsG
             editing.fatG = t.fatG
+            editing.fiberG = t.fiberG
             editing.breakdown = draft.items
             targetID = editing.id
             targetLoggedAt = editing.loggedAt
@@ -456,7 +460,7 @@ struct FoodPreviewView: View {
             let log = FoodLog(
                 loggedAt: loggedAt,
                 foodDescription: desc,
-                kcal: t.kcal, proteinG: t.proteinG, carbsG: t.carbsG, fatG: t.fatG,
+                kcal: t.kcal, proteinG: t.proteinG, carbsG: t.carbsG, fatG: t.fatG, fiberG: t.fiberG,
                 source: draft.source, breakdown: draft.items
             )
             context.insert(log)
@@ -501,7 +505,7 @@ struct FoodPreviewView: View {
             if isEditing { await HealthKitService.shared.deleteNutrition(foodLogID: targetID) }
             await HealthKitService.shared.saveNutrition(
                 foodLogID: targetID, loggedAt: targetLoggedAt, kcal: t.kcal,
-                proteinG: t.proteinG, carbsG: t.carbsG, fatG: t.fatG)
+                proteinG: t.proteinG, carbsG: t.carbsG, fatG: t.fatG, fiberG: t.fiberG)
             await foodTotals.refreshToday()
             await foodTotals.refreshRecent(daysBack: 90)
         }
@@ -532,7 +536,7 @@ struct FoodPreviewView: View {
             } else {
                 context.insert(SavedMeal(name: name, kind: .supplement, kcal: baseTotals.kcal,
                                          proteinG: baseTotals.proteinG, carbsG: baseTotals.carbsG,
-                                         fatG: baseTotals.fatG, breakdown: [ref]))
+                                         fatG: baseTotals.fatG, fiberG: baseTotals.fiberG, breakdown: [ref]))
             }
             return true
         }
@@ -543,11 +547,12 @@ struct FoodPreviewView: View {
             existing.proteinG = t.proteinG
             existing.carbsG = t.carbsG
             existing.fatG = t.fatG
+            existing.fiberG = t.fiberG
             existing.breakdown = breakdown
         } else {
             context.insert(SavedMeal(name: name, kind: .meal, kcal: t.kcal,
                                      proteinG: t.proteinG, carbsG: t.carbsG, fatG: t.fatG,
-                                     breakdown: breakdown))
+                                     fiberG: t.fiberG, breakdown: breakdown))
         }
         return true
     }
