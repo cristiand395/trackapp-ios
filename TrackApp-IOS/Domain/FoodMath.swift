@@ -54,6 +54,63 @@ enum FoodMath {
         }
     }
 
+    /// Ajusta un desglose para que sume EXACTAMENTE los totales indicados,
+    /// repartiendo cada nutriente en proporción a lo que ya aportaba cada ítem (o al
+    /// peso, si ese nutriente estaba a 0 en todos). Así, al corregir los totales de
+    /// un guardado a mano, el desglose sigue siendo coherente y no se pierde el
+    /// detalle de ingredientes (que alimenta la lista de la compra).
+    static func syncBreakdown(_ items: [FoodBreakdownItem], to target: FoodTotals) -> [FoodBreakdownItem] {
+        guard !items.isEmpty else { return items }
+        let current = computeTotals(items)
+        let weights = items.map { max(0, Double($0.weightG)) }
+        let weightSum = weights.reduce(0, +)
+
+        /// Reparte `newTotal` entre los ítems según sus valores actuales.
+        func share(_ values: [Double], _ oldTotal: Double, _ newTotal: Double) -> [Double] {
+            if oldTotal > 0 { return values.map { $0 * newTotal / oldTotal } }
+            // Sin base previa (p. ej. fibra a 0): repartir por peso, o a partes iguales.
+            if weightSum > 0 { return weights.map { newTotal * $0 / weightSum } }
+            return values.map { _ in newTotal / Double(items.count) }
+        }
+
+        let kcals = share(items.map { Double($0.kcal) }, Double(current.kcal), Double(target.kcal))
+        let prots = share(items.map(\.proteinG), current.proteinG, target.proteinG)
+        let carbs = share(items.map(\.carbsG), current.carbsG, target.carbsG)
+        let fats  = share(items.map(\.fatG), current.fatG, target.fatG)
+        let fibs  = share(items.map(\.fiberG), current.fiberG, target.fiberG)
+
+        var out = items
+        for i in out.indices {
+            out[i].kcal = Int(kcals[i].rounded())
+            out[i].proteinG = round1(prots[i])
+            out[i].carbsG = round1(carbs[i])
+            out[i].fatG = round1(fats[i])
+            out[i].fiberG = round1(fibs[i])
+        }
+        // El redondeo por ítem puede desviar 1-2 kcal: se corrige en el mayor.
+        let drift = target.kcal - computeTotals(out).kcal
+        if drift != 0, let biggest = out.indices.max(by: { out[$0].kcal < out[$1].kcal }) {
+            out[biggest].kcal = max(0, out[biggest].kcal + drift)
+        }
+        return out
+    }
+
+    /// Reparte un peso total nuevo entre los ítems, conservando sus proporciones.
+    static func redistributeWeight(_ items: [FoodBreakdownItem], totalG: Int) -> [FoodBreakdownItem] {
+        guard !items.isEmpty, totalG > 0 else { return items }
+        let currentTotal = items.reduce(0) { $0 + $1.weightG }
+        var out = items
+        if currentTotal > 0 {
+            for i in out.indices {
+                out[i].weightG = Int((Double(out[i].weightG) * Double(totalG) / Double(currentTotal)).rounded())
+            }
+        } else {
+            let each = totalG / items.count
+            for i in out.indices { out[i].weightG = each }
+        }
+        return out
+    }
+
     /// Raciones disponibles (§6.6).
     static let rations: [Double] = [0.5, 1, 2]
     /// Presets de gramos para suplementos.

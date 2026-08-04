@@ -34,6 +34,7 @@ struct SavedMealsManagerView: View {
     @State private var renameText = ""
     @State private var pendingDelete: SavedMeal?
     @State private var recalcingID: UUID?
+    @State private var editingMeal: SavedMeal?
     @State private var isRecalcingAll = false
     @State private var recalcProgress: (done: Int, total: Int) = (0, 0)
     @FocusState private var renameFocused: Bool
@@ -72,6 +73,9 @@ struct SavedMealsManagerView: View {
         .keyboardDoneToolbar()
         .navigationTitle("Comidas guardadas")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $editingMeal) { meal in
+            SavedMealEditor(meal: meal, onDone: { editingMeal = nil })
+        }
         .confirmationDialog(
             pendingDelete.map { "¿Borrar «\($0.name)»?" } ?? "",
             isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
@@ -204,14 +208,26 @@ struct SavedMealsManagerView: View {
                 }.buttonStyle(.plain)
             } else {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(meal.name.capitalizedFirst)
-                        .font(.body(14, weight: .medium))
-                        .foregroundStyle(Color.appForeground)
-                        .lineLimit(1)
-                    Text(macroLine(meal) + (perHundred ? " / 100g" : ""))
-                        .font(.body(12))
-                        .monospacedDigit()
-                        .foregroundStyle(Color.mutedForeground)
+                    // Tocar nombre/macros abre el editor de valores.
+                    Button { editingMeal = meal } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 5) {
+                                Text(meal.name.capitalizedFirst)
+                                    .font(.body(14, weight: .medium))
+                                    .foregroundStyle(Color.appForeground)
+                                    .lineLimit(1)
+                                Image(systemName: "square.and.pencil")
+                                    .font(.body(10)).foregroundStyle(Color.mutedForeground)
+                            }
+                            Text(macroLine(meal) + (perHundred ? " / 100g" : ""))
+                                .font(.body(12))
+                                .monospacedDigit()
+                                .foregroundStyle(Color.mutedForeground)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                     if let warning = sanityMessage(meal) {
                         HStack(spacing: 5) {
                             Image(systemName: "exclamationmark.triangle.fill")
