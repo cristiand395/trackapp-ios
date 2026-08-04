@@ -35,8 +35,7 @@ struct SavedMealsManagerView: View {
     @State private var pendingDelete: SavedMeal?
     @State private var recalcingID: UUID?
     @State private var editingMeal: SavedMeal?
-    @State private var isRecalcingAll = false
-    @State private var recalcProgress: (done: Int, total: Int) = (0, 0)
+    @State private var pendingRecalc: SavedMeal?
     @FocusState private var renameFocused: Bool
 
     private var meals: [SavedMeal] { allMeals.filter { $0.kind == .meal } }
@@ -46,8 +45,6 @@ struct SavedMealsManagerView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 creationForm
-
-                bulkRecalcBanner
 
                 if allMeals.isEmpty {
                     Text("Aún no tienes comidas guardadas.")
@@ -75,6 +72,19 @@ struct SavedMealsManagerView: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editingMeal) { meal in
             SavedMealEditor(meal: meal, onDone: { editingMeal = nil })
+        }
+        .confirmationDialog(
+            pendingRecalc.map { "¿Recalcular «\($0.name)» con USDA?" } ?? "",
+            isPresented: Binding(get: { pendingRecalc != nil }, set: { if !$0 { pendingRecalc = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("Sobrescribir con USDA", role: .destructive) {
+                if let m = pendingRecalc { recalcMeal(m) }
+                pendingRecalc = nil
+            }
+            Button("Cancelar", role: .cancel) { pendingRecalc = nil }
+        } message: {
+            Text("Se REEMPLAZARÁN kcal, macros y fibra por los valores estimados de USDA. Si los introdujiste tú desde la tabla nutricional del producto, los tuyos son más exactos: cancela y edítalos a mano.")
         }
         .confirmationDialog(
             pendingDelete.map { "¿Borrar «\($0.name)»?" } ?? "",
@@ -242,18 +252,19 @@ struct SavedMealsManagerView: View {
                     // Recalcular SIEMPRE disponible (los guardados antiguos no tienen
                     // fibra: se rellena al volver a consultar USDA).
                     if !(meal.breakdown ?? []).isEmpty {
-                        Button { recalcMeal(meal) } label: {
+                        Button { pendingRecalc = meal } label: {
                             if recalcingID == meal.id {
                                 ProgressView().controlSize(.small)
                             } else {
-                                Label(meal.fiberG == 0 ? "Recalcular (sin fibra)" : "Recalcular con USDA",
-                                      systemImage: "arrow.clockwise")
-                                    .font(.body(12, weight: .semibold))
-                                    .foregroundStyle(meal.fiberG == 0 ? Color.carbs : Color.brandText)
+                                // Acción destructiva: presentación discreta y con
+                                // confirmación (sobrescribe valores introducidos a mano).
+                                Label("Recalcular con USDA", systemImage: "arrow.clockwise")
+                                    .font(.body(11))
+                                    .foregroundStyle(Color.mutedForeground)
                             }
                         }
                         .buttonStyle(.plain)
-                        .disabled(recalcingID != nil || isRecalcingAll)
+                        .disabled(recalcingID != nil)
                     }
                 }
                 Spacer(minLength: 8)
@@ -280,60 +291,20 @@ struct SavedMealsManagerView: View {
         QuickActionsUpdater.refresh(context: context, mode: settings.quickActionMode)
     }
 
-    private func macroLine(_ meal: SavedMeal) -> String {
-        "\(meal.kcal) kcal · P \(Fmt.decimal(meal.proteinG))g · C \(Fmt.decimal(meal.carbsG))g · G \(Fmt.decimal(meal.fatG))g · Fib \(Fmt.decimal(meal.fiberG))g"
-    }
-
-    // MARK: - Recalcular en lote
-
-    /// Guardados con desglose cuya fibra sigue a 0 (creados antes de registrarla).
-    private var mealsMissingFiber: [SavedMeal] {
-        allMeals.filter { !($0.breakdown ?? []).isEmpty && $0.fiberG == 0 }
-    }
-
-    @ViewBuilder
-    private var bulkRecalcBanner: some View {
-        let pending = mealsMissingFiber.count
-        if pending > 0 || isRecalcingAll {
-            Card {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "arrow.clockwise.circle.fill")
-                            .font(.body(16)).foregroundStyle(Color.brand)
-                        Text(isRecalcingAll
-                             ? "Actualizando \(recalcProgress.done)/\(recalcProgress.total)…"
-                             : "\(pending) guardado\(pending == 1 ? "" : "s") sin fibra")
-                            .font(.body(14, weight: .semibold))
-                            .foregroundStyle(Color.appForeground)
-                    }
-                    Text("Se guardaron antes de registrar la fibra. Vuelve a consultar USDA para rellenarla (y de paso corregir cualquier valor obsoleto).")
-                        .font(.body(11)).foregroundStyle(Color.mutedForeground)
-                    if isRecalcingAll {
-                        ProgressView(value: Double(recalcProgress.done),
-                                     total: Double(max(1, recalcProgress.total)))
-                            .tint(Color.brand)
-                    } else {
-                        Button(action: recalcAll) {
-                            Label("Actualizar todos con USDA", systemImage: "arrow.clockwise")
-                        }
-                        .buttonStyle(PrimaryButtonStyle())
-                    }
-                }
-            }
-        }
-    }
-
-    // MARK: - Datos sospechosos + recálculo
+    // MARK: - Datos sospechosos + recálculo (por alimento, nunca en lote)
 
     /// Primer aviso de coherencia del guardado (nil = todo bien).
     private func sanityMessage(_ meal: SavedMeal) -> String? {
         let items = meal.breakdown ?? [FoodBreakdownItem(
             name: meal.name, weightG: 0, kcal: meal.kcal,
-            proteinG: meal.proteinG, carbsG: meal.carbsG, fatG: meal.fatG)]
+            proteinG: meal.proteinG, carbsG: meal.carbsG, fatG: meal.fatG,
+            fiberG: meal.fiberG)]
         return FoodSanity.check(items).first?.message
     }
 
-    /// Re-consulta USDA para cada ítem del desglose y actualiza el guardado.
+    /// Re-consulta USDA y SOBRESCRIBE los valores. Solo desde el diálogo de
+    /// confirmación: los valores que el usuario copió de una tabla nutricional son
+    /// más exactos que la estimación de USDA.
     private func recalcMeal(_ meal: SavedMeal) {
         guard recalcingID == nil else { return }
         recalcingID = meal.id
@@ -363,41 +334,11 @@ struct SavedMealsManagerView: View {
         }
     }
 
-    /// Recalcula TODOS los guardados con desglose (para rellenar datos que antes no
-    /// existían, como la fibra). Secuencial: la caché de USDA evita repetir consultas.
-    private func recalcAll() {
-        guard !isRecalcingAll else { return }
-        isRecalcingAll = true
-        let targets = allMeals.filter { !($0.breakdown ?? []).isEmpty }
-        recalcProgress = (0, targets.count)
-        Task {
-            var updated = 0
-            for meal in targets {
-                var items = meal.breakdown ?? []
-                var changed = false
-                for i in items.indices {
-                    if let new = await NutritionRecalc.recalc(items[i]) {
-                        items[i] = new
-                        changed = true
-                    }
-                }
-                if changed {
-                    let t = FoodMath.computeTotals(items)
-                    meal.kcal = t.kcal
-                    meal.proteinG = t.proteinG
-                    meal.carbsG = t.carbsG
-                    meal.fatG = t.fatG
-                    meal.fiberG = t.fiberG
-                    meal.breakdown = items
-                    updated += 1
-                }
-                recalcProgress.done += 1
-            }
-            try? context.save()
-            isRecalcingAll = false
-            flashMessage("Actualizados \(updated) de \(targets.count) guardados con los datos más recientes (incluida la fibra).")
-        }
+    private func macroLine(_ meal: SavedMeal) -> String {
+        "\(meal.kcal) kcal · P \(Fmt.decimal(meal.proteinG))g · C \(Fmt.decimal(meal.carbsG))g · G \(Fmt.decimal(meal.fatG))g · Fib \(Fmt.decimal(meal.fiberG))g"
     }
+
+
 
     private func flashMessage(_ message: String) {
         successMessage = message
