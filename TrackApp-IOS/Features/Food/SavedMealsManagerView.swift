@@ -26,6 +26,7 @@ struct SavedMealsManagerView: View {
     @State private var proteinG: Double = 0
     @State private var carbsG: Double = 0
     @State private var fatG: Double = 0
+    @State private var fiberG: Double = 0
     @State private var successMessage: String?
 
     // Rename / delete / recalc
@@ -33,6 +34,8 @@ struct SavedMealsManagerView: View {
     @State private var renameText = ""
     @State private var pendingDelete: SavedMeal?
     @State private var recalcingID: UUID?
+    @State private var isRecalcingAll = false
+    @State private var recalcProgress: (done: Int, total: Int) = (0, 0)
     @FocusState private var renameFocused: Bool
 
     private var meals: [SavedMeal] { allMeals.filter { $0.kind == .meal } }
@@ -42,6 +45,8 @@ struct SavedMealsManagerView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 creationForm
+
+                bulkRecalcBanner
 
                 if allMeals.isEmpty {
                     Text("Aún no tienes comidas guardadas.")
@@ -105,6 +110,7 @@ struct SavedMealsManagerView: View {
                     LabeledDecimalField(label: "P", value: $proteinG)
                     LabeledDecimalField(label: "C", value: $carbsG)
                     LabeledDecimalField(label: "G", value: $fatG)
+                    LabeledDecimalField(label: "Fib", value: $fiberG)
                 }
 
                 Button(kind == .supplement ? "Guardar suplemento" : "Guardar comida", action: saveManual)
@@ -127,7 +133,8 @@ struct SavedMealsManagerView: View {
         let breakdown = [FoodBreakdownItem(name: trimmed, weightG: w, kcal: kcal,
                                            proteinG: FoodMath.round1(proteinG),
                                            carbsG: FoodMath.round1(carbsG),
-                                           fatG: FoodMath.round1(fatG))]
+                                           fatG: FoodMath.round1(fatG),
+                                           fiberG: FoodMath.round1(fiberG))]
         // Upsert por nombre — solo dentro del MISMO tipo: convertir una comida en
         // suplemento (o al revés) destruiría su historial y sus valores base.
         let descriptor = FetchDescriptor<SavedMeal>(predicate: #Predicate { $0.name == trimmed })
@@ -140,12 +147,14 @@ struct SavedMealsManagerView: View {
             existing.proteinG = FoodMath.round1(proteinG)
             existing.carbsG = FoodMath.round1(carbsG)
             existing.fatG = FoodMath.round1(fatG)
+            existing.fiberG = FoodMath.round1(fiberG)
             existing.breakdown = breakdown
         } else {
             context.insert(SavedMeal(name: trimmed, kind: kind, kcal: kcal,
                                      proteinG: FoodMath.round1(proteinG),
                                      carbsG: FoodMath.round1(carbsG),
-                                     fatG: FoodMath.round1(fatG), breakdown: breakdown))
+                                     fatG: FoodMath.round1(fatG),
+                                     fiberG: FoodMath.round1(fiberG), breakdown: breakdown))
         }
         try? context.save()
         let message = "\(kind == .supplement ? "Suplemento" : "Comida") guardado «\(trimmed)»"
@@ -155,7 +164,7 @@ struct SavedMealsManagerView: View {
             if successMessage == message { successMessage = nil }
         }
         // Reset del form
-        name = ""; kcal = 0; proteinG = 0; carbsG = 0; fatG = 0; weightG = 100
+        name = ""; kcal = 0; proteinG = 0; carbsG = 0; fatG = 0; fiberG = 0; weightG = 100
     }
 
     // MARK: - Listas
@@ -213,17 +222,22 @@ struct SavedMealsManagerView: View {
                                 .foregroundStyle(Color.mutedForeground)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
+                    }
+                    // Recalcular SIEMPRE disponible (los guardados antiguos no tienen
+                    // fibra: se rellena al volver a consultar USDA).
+                    if !(meal.breakdown ?? []).isEmpty {
                         Button { recalcMeal(meal) } label: {
                             if recalcingID == meal.id {
                                 ProgressView().controlSize(.small)
                             } else {
-                                Label("Recalcular con USDA", systemImage: "arrow.clockwise")
+                                Label(meal.fiberG == 0 ? "Recalcular (sin fibra)" : "Recalcular con USDA",
+                                      systemImage: "arrow.clockwise")
                                     .font(.body(12, weight: .semibold))
-                                    .foregroundStyle(Color.brandText)
+                                    .foregroundStyle(meal.fiberG == 0 ? Color.carbs : Color.brandText)
                             }
                         }
                         .buttonStyle(.plain)
-                        .disabled(recalcingID != nil)
+                        .disabled(recalcingID != nil || isRecalcingAll)
                     }
                 }
                 Spacer(minLength: 8)
@@ -251,7 +265,46 @@ struct SavedMealsManagerView: View {
     }
 
     private func macroLine(_ meal: SavedMeal) -> String {
-        "\(meal.kcal) kcal · P \(Fmt.decimal(meal.proteinG))g · C \(Fmt.decimal(meal.carbsG))g · G \(Fmt.decimal(meal.fatG))g"
+        "\(meal.kcal) kcal · P \(Fmt.decimal(meal.proteinG))g · C \(Fmt.decimal(meal.carbsG))g · G \(Fmt.decimal(meal.fatG))g · Fib \(Fmt.decimal(meal.fiberG))g"
+    }
+
+    // MARK: - Recalcular en lote
+
+    /// Guardados con desglose cuya fibra sigue a 0 (creados antes de registrarla).
+    private var mealsMissingFiber: [SavedMeal] {
+        allMeals.filter { !($0.breakdown ?? []).isEmpty && $0.fiberG == 0 }
+    }
+
+    @ViewBuilder
+    private var bulkRecalcBanner: some View {
+        let pending = mealsMissingFiber.count
+        if pending > 0 || isRecalcingAll {
+            Card {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "arrow.clockwise.circle.fill")
+                            .font(.body(16)).foregroundStyle(Color.brand)
+                        Text(isRecalcingAll
+                             ? "Actualizando \(recalcProgress.done)/\(recalcProgress.total)…"
+                             : "\(pending) guardado\(pending == 1 ? "" : "s") sin fibra")
+                            .font(.body(14, weight: .semibold))
+                            .foregroundStyle(Color.appForeground)
+                    }
+                    Text("Se guardaron antes de registrar la fibra. Vuelve a consultar USDA para rellenarla (y de paso corregir cualquier valor obsoleto).")
+                        .font(.body(11)).foregroundStyle(Color.mutedForeground)
+                    if isRecalcingAll {
+                        ProgressView(value: Double(recalcProgress.done),
+                                     total: Double(max(1, recalcProgress.total)))
+                            .tint(Color.brand)
+                    } else {
+                        Button(action: recalcAll) {
+                            Label("Actualizar todos con USDA", systemImage: "arrow.clockwise")
+                        }
+                        .buttonStyle(PrimaryButtonStyle())
+                    }
+                }
+            }
+        }
     }
 
     // MARK: - Datos sospechosos + recálculo
@@ -283,13 +336,50 @@ struct SavedMealsManagerView: View {
                 meal.proteinG = t.proteinG
                 meal.carbsG = t.carbsG
                 meal.fatG = t.fatG
+                meal.fiberG = t.fiberG
                 meal.breakdown = items
                 try? context.save()
-                flashMessage("«\(meal.name.capitalizedFirst)» recalculado: \(t.kcal) kcal.")
+                flashMessage("«\(meal.name.capitalizedFirst)» recalculado: \(t.kcal) kcal · \(Fmt.decimal(t.fiberG)) g fibra.")
             } else {
                 flashMessage("No se pudo recalcular «\(meal.name)»: renombra sus alimentos (en inglés funciona mejor) o edítalo a mano.")
             }
             recalcingID = nil
+        }
+    }
+
+    /// Recalcula TODOS los guardados con desglose (para rellenar datos que antes no
+    /// existían, como la fibra). Secuencial: la caché de USDA evita repetir consultas.
+    private func recalcAll() {
+        guard !isRecalcingAll else { return }
+        isRecalcingAll = true
+        let targets = allMeals.filter { !($0.breakdown ?? []).isEmpty }
+        recalcProgress = (0, targets.count)
+        Task {
+            var updated = 0
+            for meal in targets {
+                var items = meal.breakdown ?? []
+                var changed = false
+                for i in items.indices {
+                    if let new = await NutritionRecalc.recalc(items[i]) {
+                        items[i] = new
+                        changed = true
+                    }
+                }
+                if changed {
+                    let t = FoodMath.computeTotals(items)
+                    meal.kcal = t.kcal
+                    meal.proteinG = t.proteinG
+                    meal.carbsG = t.carbsG
+                    meal.fatG = t.fatG
+                    meal.fiberG = t.fiberG
+                    meal.breakdown = items
+                    updated += 1
+                }
+                recalcProgress.done += 1
+            }
+            try? context.save()
+            isRecalcingAll = false
+            flashMessage("Actualizados \(updated) de \(targets.count) guardados con los datos más recientes (incluida la fibra).")
         }
     }
 
