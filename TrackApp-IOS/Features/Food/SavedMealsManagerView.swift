@@ -9,6 +9,19 @@
 import SwiftUI
 import SwiftData
 
+/// Criterio de ordenación de la lista de guardados (se recuerda entre sesiones).
+enum SavedMealSort: String, CaseIterable, Identifiable {
+    case mostUsed, alphabetical, newest
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .mostUsed: "Más usados"
+        case .alphabetical: "A-Z"
+        case .newest: "Recientes"
+        }
+    }
+}
+
 struct SavedMealsManagerView: View {
     @Environment(\.modelContext) private var context
     @Environment(AppSettings.self) private var settings
@@ -36,15 +49,37 @@ struct SavedMealsManagerView: View {
     @State private var recalcingID: UUID?
     @State private var editingMeal: SavedMeal?
     @State private var pendingRecalc: SavedMeal?
+    @AppStorage("savedMealSort") private var sortRaw = SavedMealSort.mostUsed.rawValue
     @FocusState private var renameFocused: Bool
 
-    private var meals: [SavedMeal] { allMeals.filter { $0.kind == .meal } }
-    private var supplements: [SavedMeal] { allMeals.filter { $0.kind == .supplement } }
+    private var sort: SavedMealSort { SavedMealSort(rawValue: sortRaw) ?? .mostUsed }
+
+    /// El @Query ya viene por "más usados"; los otros criterios se aplican aquí.
+    private func sorted(_ items: [SavedMeal]) -> [SavedMeal] {
+        switch sort {
+        case .mostUsed: return items
+        case .alphabetical:
+            return items.sorted {
+                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+            }
+        case .newest: return items.sorted { $0.createdAt > $1.createdAt }
+        }
+    }
+
+    private var meals: [SavedMeal] { sorted(allMeals.filter { $0.kind == .meal }) }
+    private var supplements: [SavedMeal] { sorted(allMeals.filter { $0.kind == .supplement }) }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 creationForm
+
+                if !allMeals.isEmpty {
+                    Picker("Orden", selection: $sortRaw) {
+                        ForEach(SavedMealSort.allCases) { s in Text(s.label).tag(s.rawValue) }
+                    }
+                    .pickerStyle(.segmented)
+                }
 
                 if allMeals.isEmpty {
                     Text("Aún no tienes comidas guardadas.")
