@@ -18,6 +18,7 @@ struct DayMetrics: Identifiable, Hashable {
     var restingHR: Int?         // pulso en reposo (BPM)
     var hrvMs: Double?          // variabilidad de FC (SDNN, ms)
     var sleepMinutes: Int?
+    var sleepSegments: Int?   // tramos en que se partió la noche
     var weightKg: Double?
     var bodyFatPct: Double?
 

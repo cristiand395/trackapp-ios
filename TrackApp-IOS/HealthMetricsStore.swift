@@ -57,6 +57,7 @@ final class HealthMetricsStore {
                 d.restingKcal = m.resting
                 d.steps = m.steps
                 d.sleepMinutes = m.sleepMinutes
+                d.sleepSegments = m.sleepSegments
                 d.restingHR = m.restingHR
                 d.hrvMs = m.hrvMs
                 newDays[key] = d
@@ -96,6 +97,8 @@ final class HealthMetricsStore {
     func activeKcalToday() -> Int? { days[todayKey()]?.activeKcal }
     func stepsToday() -> Int? { days[todayKey()]?.steps }
     func sleepMinutesToday() -> Int? { days[todayKey()]?.sleepMinutes }
+    /// Tramos en que se partió el sueño de hoy (>1 = noche interrumpida y retomada).
+    func sleepSegmentsToday() -> Int? { days[todayKey()]?.sleepSegments }
 
     // MARK: - Energy goal helpers (§6.2)
     func avgActiveKcalExcludingToday() -> Int? {

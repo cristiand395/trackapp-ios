@@ -227,7 +227,11 @@ final class HealthKitService {
     }
 
     /// Métrica diaria agregada de HealthKit.
-    struct DailyMetric { var active: Int; var resting: Int; var steps: Int; var sleepMinutes: Int; var restingHR: Int?; var hrvMs: Double? }
+    /// Sueño de una noche: minutos totales y en cuántos tramos se durmieron
+    /// (una noche partida y retomada suma, y se puede mostrar "N tramos").
+    struct SleepDay: Sendable { var minutes: Int; var segments: Int }
+
+    struct DailyMetric { var active: Int; var resting: Int; var steps: Int; var sleepMinutes: Int; var sleepSegments: Int; var restingHR: Int?; var hrvMs: Double? }
 
     // Composite: map YYYY-MM-DD -> DailyMetric
     func fetchDailyMetrics(daysBack: Int = 90) async throws -> [String: DailyMetric] {
@@ -242,7 +246,9 @@ final class HealthKitService {
         for k in keys {
             let e = energyMap[k] ?? (active: 0, resting: 0)
             out[k] = DailyMetric(active: e.active, resting: e.resting,
-                                 steps: stepsMap[k] ?? 0, sleepMinutes: sleepMap[k] ?? 0,
+                                 steps: stepsMap[k] ?? 0,
+                                 sleepMinutes: sleepMap[k]?.minutes ?? 0,
+                                 sleepSegments: sleepMap[k]?.segments ?? 0,
                                  restingHR: hrMap[k].map { Int($0.rounded()) },
                                  hrvMs: hrvMap[k].map { ($0 * 10).rounded() / 10 })
         }
@@ -282,7 +288,7 @@ final class HealthKitService {
     }
 
     // Sleep minutes attributed to the day of endDate
-    func fetchSleepMinutes(daysBack: Int = 90) async throws -> [String: Int] {
+    func fetchSleepMinutes(daysBack: Int = 90) async throws -> [String: SleepDay] {
         let now = Date()
         var calendar = Calendar.current
         calendar.timeZone = .current
@@ -300,32 +306,38 @@ final class HealthKitService {
                 let asleepValues = Set(HKCategoryValueSleepAnalysis.allAsleepValues.map { $0.rawValue })
                 let inBedValue = HKCategoryValueSleepAnalysis.inBed.rawValue
 
-                // Fusiona intervalos solapados y atribuye minutos al día del endDate.
-                func minutesByDay(_ samples: [HKCategorySample]) -> [String: Int] {
-                    let intervals = samples.map { ($0.startDate, $0.endDate) }.sorted { $0.0 < $1.0 }
-                    var merged: [(Date, Date)] = []
-                    for interval in intervals {
-                        if let last = merged.last, interval.0 <= last.1 {
-                            merged[merged.count - 1].1 = max(last.1, interval.1)
-                        } else {
-                            merged.append(interval)
-                        }
+                // TODOS los tramos cuentan, venga de la fuente que venga: "dormido"
+                // (reloj) y "en la cama" (Mi Fitness) van al mismo saco. Antes se
+                // descartaba el "en la cama" entero de un día si existía cualquier
+                // tramo de "dormido": con dos fuentes registrando a la vez, una noche
+                // completa se quedaba en las pocas horas de la fuente parcial.
+                let intervals = categorySamples
+                    .filter { asleepValues.contains($0.value) || $0.value == inBedValue }
+                    .map { (start: $0.startDate, end: $0.endDate) }
+                    .sorted { $0.start < $1.start }
+
+                // Se fusionan los solapes (lo que registran dos dispositivos a la vez
+                // no se cuenta dos veces) y se SUMAN los tramos separados: una noche
+                // interrumpida y retomada es la suma de lo dormido, no el último trozo.
+                var merged: [(start: Date, end: Date)] = []
+                for interval in intervals {
+                    if let last = merged.last, interval.start <= last.end {
+                        merged[merged.count - 1].end = max(last.end, interval.end)
+                    } else {
+                        merged.append(interval)
                     }
-                    var out: [String: Int] = [:]
-                    for (start, end) in merged {
-                        let minutes = Int((end.timeIntervalSince(start) / 60.0).rounded())
-                        out[Self.dayKey(end, calendar: calendar), default: 0] += minutes
-                    }
-                    return out
                 }
 
-                let asleepByDay = minutesByDay(categorySamples.filter { asleepValues.contains($0.value) })
-                // Fallback: "en cama" solo para días SIN etapas de sueño (no doble-cuenta).
-                let inBedByDay = minutesByDay(categorySamples.filter { $0.value == inBedValue })
-
-                var out = asleepByDay
-                for (day, minutes) in inBedByDay where out[day] == nil {
-                    out[day] = minutes
+                var out: [String: SleepDay] = [:]
+                for (start, end) in merged {
+                    let minutes = Int((end.timeIntervalSince(start) / 60.0).rounded())
+                    // Micro-despertares troceados en minutos sueltos: ruido, no sueño.
+                    guard minutes >= 5 else { continue }
+                    let key = Self.dayKey(end, calendar: calendar)
+                    var day = out[key] ?? SleepDay(minutes: 0, segments: 0)
+                    day.minutes += minutes
+                    day.segments += 1
+                    out[key] = day
                 }
                 continuation.resume(returning: out)
             }

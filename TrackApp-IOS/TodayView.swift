@@ -91,6 +91,7 @@ struct TodayView: View {
     private var steps: Int? { health.stepsToday() }
     private var activeKcal: Int? { health.activeKcalToday() }
     private var sleepMinutes: Int? { health.sleepMinutesToday() }
+    private var sleepSegments: Int? { health.sleepSegmentsToday() }
 
     private var macros: TodayMacros {
         let goalFatG = baseGoalKcal.map { Int((Double($0) * 0.25 / 9).rounded()) }
@@ -158,7 +159,7 @@ struct TodayView: View {
 
                 // ACTIVIDAD
                 SectionHeader("Actividad")
-                ActivitySection(steps: steps, activeKcal: activeKcal, sleepMinutes: sleepMinutes)
+                ActivitySection(steps: steps, activeKcal: activeKcal, sleepMinutes: sleepMinutes, sleepSegments: sleepSegments)
 
                 // DESCANSO (sueño como factor de composición)
                 SectionHeader("Descanso")
