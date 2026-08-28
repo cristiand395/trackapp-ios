@@ -19,6 +19,7 @@ enum ShoppingPlanSolver {
         let kcal: Int
         let proteinG: Double
         /// Tope de raciones/día, si el usuario puso un límite de gramos.
+        var fatG: Double = 0
         var cap: Double = ShoppingPlanSolver.maxServings
     }
 
@@ -26,11 +27,16 @@ enum ShoppingPlanSolver {
         var servings: [UUID: Double]
         var kcal: Double
         var proteinG: Double
-        /// El reparto se quedó corto o se pasó de largo (>12% en kcal): la
-        /// selección no da para el objetivo por mucho que se ajusten raciones.
+        /// El reparto no llega a ±5% del objetivo: con estos alimentos y estos
+        /// topes no se puede cuadrar por mucho que se muevan las raciones.
         var kcalOffTarget: Bool
         /// La proteína no llega al objetivo con esta selección.
         var proteinShort: Bool
+        /// La grasa queda por debajo del suelo saludable.
+        var fatShort: Bool
+        /// Gramos de grasa del reparto y suelo con el que se compara.
+        var fatG: Double
+        var fatFloorG: Double
     }
 
     static let step = 0.5
@@ -38,29 +44,35 @@ enum ShoppingPlanSolver {
     static let maxServings = 5.0
     /// Cuánto pesa que las raciones se parezcan entre sí frente a clavar el objetivo.
     static let balanceWeight = 0.015
+    static let kcalWeight = 3.0
+    static let fatWeight = 0.3
+    /// Suelo de grasa como fracción de las kcal objetivo.
+    static let minFatShareOfKcal = 0.20
 
     /// Reparto que minimiza el error relativo combinado de kcal y proteína.
     static func distribute(foods: [Food], targetKcal: Int, targetProteinG: Int) -> Result {
         guard !foods.isEmpty else {
-            return Result(servings: [:], kcal: 0, proteinG: 0, kcalOffTarget: false, proteinShort: false)
+            return Result(servings: [:], kcal: 0, proteinG: 0, kcalOffTarget: false,
+                          proteinShort: false, fatShort: false, fatG: 0, fatFloorG: 0)
         }
         let tKcal = max(1, Double(targetKcal))
         let tProt = max(1, Double(targetProteinG))
 
-        func totals(_ s: [UUID: Double]) -> (kcal: Double, prot: Double) {
-            foods.reduce(into: (0.0, 0.0)) { acc, f in
+        func totals(_ s: [UUID: Double]) -> (kcal: Double, prot: Double, fat: Double) {
+            foods.reduce(into: (0.0, 0.0, 0.0)) { acc, f in
                 let n = s[f.id] ?? 0
                 acc.0 += Double(f.kcal) * n
                 acc.1 += f.proteinG * n
+                acc.2 += f.fatG * n
             }
         }
         func cost(_ s: [UUID: Double]) -> Double {
             let t = totals(s)
             let kErr = (t.kcal - tKcal) / tKcal
             let pErr = (t.prot - tProt) / tProt
-            // Quedarse corto de proteína pesa el doble que pasarse: en recomposición
-            // el exceso de proteína es inofensivo, la falta no.
-            let pWeight = pErr < 0 ? 1.6 : 0.5
+            // La proteína es un MÍNIMO, no una diana: pasarse es inofensivo y
+            // penalizarlo frenaba la subida de kcal en cuanto se alcanzaba.
+            let pWeight = pErr < 0 ? 2.0 : 0.05
             // Empuje suave hacia raciones normales: sin esto el reparto cierra el
             // hueco cargando 4,5 raciones de arroz y media de yogur. Cuadra en el
             // papel, pero no es un plato que nadie se coma. Calibrado a 0,015:
@@ -69,7 +81,14 @@ enum ShoppingPlanSolver {
                 let d = (s[f.id] ?? 1) - 1
                 return acc + d * d
             } / Double(foods.count)
-            return kErr * kErr + pWeight * pErr * pErr + balanceWeight * spread
+            // Suelo de grasa: sin esto el reparto llega a las kcal a base de
+            // carbohidrato y deja la grasa en el 14% (salud hormonal, saciedad).
+            let fatMinG = minFatShareOfKcal * tKcal / 9
+            let fShort = min(0, (t.fat - fatMinG) / fatMinG)
+            return kcalWeight * kErr * kErr
+                 + pWeight * pErr * pErr
+                 + fatWeight * fShort * fShort
+                 + balanceWeight * spread
         }
 
         // Arranque: una ración, o el tope si es más bajo.
@@ -98,8 +117,11 @@ enum ShoppingPlanSolver {
         }
 
         let t = totals(servings)
+        let fatFloor = minFatShareOfKcal * tKcal / 9
         return Result(servings: servings, kcal: t.kcal, proteinG: t.prot,
-                      kcalOffTarget: abs(t.kcal - tKcal) / tKcal > 0.12,
-                      proteinShort: t.prot < tProt * 0.9)
+                      kcalOffTarget: abs(t.kcal - tKcal) / tKcal > 0.05,
+                      proteinShort: t.prot < tProt * 0.95,
+                      fatShort: t.fat < fatFloor,
+                      fatG: t.fat, fatFloorG: fatFloor)
     }
 }

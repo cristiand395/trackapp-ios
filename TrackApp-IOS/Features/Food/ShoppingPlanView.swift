@@ -47,6 +47,7 @@ struct ShoppingPlanView: View {
             return ShoppingPlanSolver.Food(id: meal.id,
                                            kcal: Int((Double(meal.kcal) * f).rounded()),
                                            proteinG: meal.proteinG * f,
+                                           fatG: meal.fatG * f,
                                            cap: cap(for: meal))
         }
         return ShoppingPlanSolver.distribute(foods: foods, targetKcal: t.kcal, targetProteinG: t.proteinG)
@@ -311,9 +312,14 @@ struct ShoppingPlanView: View {
         let fiber = items.reduce(0.0) { $0 + $1.fiberG * $1.servingsPerDay }
         let t = target
         let pct = t.kcal > 0 ? Int((kcal * 100 / Double(t.kcal)).rounded()) : 0
-        let short = kcal < Double(t.kcal) * 0.88
-        let over = kcal > Double(t.kcal) * 1.12
-        let proteinShort = protein < Double(t.proteinG) * 0.9
+        let short = kcal < Double(t.kcal) * 0.95
+        let over = kcal > Double(t.kcal) * 1.05
+        let proteinShort = protein < Double(t.proteinG) * 0.95
+        let fatFloor = ShoppingPlanSolver.minFatShareOfKcal * Double(t.kcal) / 9
+        let fatShort = fat < fatFloor
+        let capped = savedMeals.filter { selectedFoods.contains($0.id) }
+            .filter { isCapped($0, servings: servingsByFood[$0.id] ?? 0) }
+        let gap = Int((kcal - Double(t.kcal)).rounded())
         return VStack(alignment: .leading, spacing: 10) {
             Card {
                 VStack(alignment: .leading, spacing: 8) {
@@ -335,21 +341,21 @@ struct ShoppingPlanView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            if short || over || proteinShort {
-                let msg = short
-                    ? "Con estos alimentos no se llega al objetivo aunque se suban las raciones. Añade algo más calórico o cuenta con completar el día fuera del plan."
-                    : (over
-                       ? "Estos alimentos se pasan del objetivo incluso en la ración mínima. Quita alguno o baja las raciones a mano."
-                       : "Las kcal cuadran, pero la proteína se queda corta. Añade alguna fuente proteica a la selección.")
-                HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.body(13)).foregroundStyle(Color.carbs)
-                    Text(msg).font(.body(11)).foregroundStyle(Color.mutedForeground)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.carbs.opacity(0.10), in: .rect(cornerRadius: Radius.base))
+            if short || over {
+                // Un tope propio y "no hay comida suficiente" se leen igual en el
+                // número: hay que decir cuál de las dos cosas está pasando.
+                let cause = capped.isEmpty
+                    ? (short
+                       ? "Con estos alimentos no se llega aunque se suban las raciones: añade algo más calórico o cuenta con completar el día fuera del plan."
+                       : "Estos alimentos se pasan incluso en la ración mínima: quita alguno o ajusta las raciones a mano.")
+                    : "Te frena el tope de \(capped.map { $0.name.capitalizedFirst }.joined(separator: ", ")). Súbelo o añade otro alimento."
+                warning("\(Fmt.signedInt(gap)) kcal respecto a tu objetivo. " + cause)
+            }
+            if proteinShort {
+                warning("La proteína se queda en \(Fmt.decimal(protein)) g de los \(t.proteinG) g que buscas. Añade una fuente proteica a la selección.")
+            }
+            if fatShort {
+                warning("La grasa se queda en \(Fmt.decimal(fat)) g (mínimo recomendable ≈ \(Fmt.int(Int(fatFloor.rounded()))) g, el 20% de tus kcal). Añade aceite de oliva, aguacate, huevos o frutos secos.")
             }
         }
     }
@@ -384,6 +390,18 @@ struct ShoppingPlanView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    private func warning(_ text: String) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.body(13)).foregroundStyle(Color.carbs)
+            Text(text).font(.body(11)).foregroundStyle(Color.mutedForeground)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.carbs.opacity(0.10), in: .rect(cornerRadius: Radius.base))
     }
 
     private func macroCell(_ label: String, _ grams: Double, _ pct: Int?, _ color: Color) -> some View {
