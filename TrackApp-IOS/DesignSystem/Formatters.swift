@@ -77,6 +77,13 @@ enum Fmt {
         return f.localizedString(for: date, relativeTo: now)
     }
 
+    /// Peso de compra: gramos hasta 1 kg, luego kilos ("850 g", "1,4 kg").
+    static func weight(_ grams: Int?) -> String {
+        guard let grams else { return dash }
+        if grams >= 1000 { return "\(decimal(Double(grams) / 1000, places: grams % 1000 == 0 ? 0 : 1)) kg" }
+        return "\(int(grams)) g"
+    }
+
     /// Duración de sueño "{h}h {m}m".
     static func sleep(minutes: Int?) -> String {
         guard let minutes, minutes > 0 else { return dash }

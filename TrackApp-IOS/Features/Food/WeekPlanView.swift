@@ -83,22 +83,9 @@ struct WeekPlanView: View {
 
     /// Objetivo calculado AHORA con el motor adaptativo (proyección del lunes).
     private func projectedTarget() -> (kcal: Int, protein: Int, isProjection: Bool) {
-        if let adaptive = AdaptiveMaintenance.estimate(kcalByDay: foodTotals.kcalByDay, weighIns: health.weighIns),
-           let w = health.latestWeighIn?.weightKg {
-            let navy = BodyFat.navyMale(
-                waistCm: health.waistSamples.max(by: { $0.date < $1.date })?.cm,
-                neckCm: profile?.neckCm, heightCm: profile?.heightCm)
-            let fat = BodyFat.blended(bia: health.latestWeighIn?.bodyFatPct, navy: navy) ?? 18
-            let wt = WaistTrendMath.compute(samples: health.waistSamples)
-            let t = AdaptiveGoal.compute(
-                maintenanceKcal: adaptive.maintenanceKcal,
-                weightKg: w, workingFatPct: fat,
-                goalWeightKg: profile?.goalWeightKg ?? w,
-                observedRateKgPerWeek: adaptive.weeklyRateRawKg,
-                waistCmPerWeek: wt.slopeCmPerDay.map { $0 * 7 })
-            return (t.kcal, t.proteinG, true)
-        }
-        return (profile?.goalKcal ?? 2500, profile?.goalProteinG ?? 130, false)
+        let r = GoalProjection.current(weighIns: health.weighIns, waistSamples: health.waistSamples,
+                                       kcalByDay: foodTotals.kcalByDay, profile: profile)
+        return (r.kcal, r.proteinG, r.isProjection)
     }
 
     private var targetHeader: some View {

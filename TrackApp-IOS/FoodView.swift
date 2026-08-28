@@ -83,6 +83,7 @@ struct FoodView: View {
                 if draft == nil {
                     scanButton
                     weekPlanLink
+                    shoppingPlanLink
 
                     Picker("Modo", selection: $mode) {
                         ForEach(FoodMode.allCases) { m in Text(m.label).tag(m) }
@@ -141,6 +142,32 @@ struct FoodView: View {
         .sheet(isPresented: $showScanner) {
             BarcodeScannerView { code in lookupBarcode(code) }
         }
+    }
+
+    private var shoppingPlanLink: some View {
+        NavigationLink { ShoppingPlanView() } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "cart.fill")
+                    .font(.body(20, weight: .medium))
+                    .foregroundStyle(Color.brand)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Plan de compra")
+                        .font(.body(15, weight: .medium))
+                        .foregroundStyle(Color.appForeground)
+                    Text("Días × tus guardados → cuánto comprar")
+                        .font(.body(11))
+                        .foregroundStyle(Color.mutedForeground)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.body(13, weight: .semibold))
+                    .foregroundStyle(Color.mutedForeground)
+            }
+            .padding(14)
+            .background(Color.card, in: .rect(cornerRadius: Radius.base))
+            .overlay(RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.hairline))
+        }
+        .buttonStyle(.plain)
     }
 
     private var weekPlanLink: some View {

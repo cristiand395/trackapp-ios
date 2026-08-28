@@ -1,0 +1,356 @@
+//
+//  ShoppingPlanView.swift
+//  TrackApp-IOS
+//
+//  Plan de compra: eliges los días que quieres cubrir y qué guardados comes cada
+//  uno de esos días (todos los elegidos se repiten en TODOS los días), y sale
+//  cuánto hay que comprar y cuánto se gasta al día. Cálculo determinista, sin IA:
+//  las cantidades de la compra no son opinables.
+//
+
+import SwiftUI
+import SwiftData
+
+struct ShoppingPlanView: View {
+    @Environment(\.modelContext) private var context
+    @Environment(HealthMetricsStore.self) private var health
+    @Environment(FoodTotalsStore.self) private var foodTotals
+    @Query private var profiles: [UserProfile]
+    @Query(sort: [SortDescriptor(\SavedMeal.timesUsed, order: .reverse),
+                  SortDescriptor(\SavedMeal.name)])
+    private var allSavedMeals: [SavedMeal]
+    @Query(sort: \ShoppingPlan.createdAt, order: .reverse) private var plans: [ShoppingPlan]
+
+    /// Días marcados (1 = domingo … 7 = sábado, como Calendar).
+    @State private var selectedDays: Set<Int> = [2, 3, 4, 5, 6, 7, 1]
+    /// Raciones al día por guardado. Estar en el diccionario = estar seleccionado.
+    @State private var servingsByFood: [UUID: Double] = [:]
+    @State private var showConfig = false
+    @State private var errorMessage: String?
+
+    private var profile: UserProfile? { profiles.first }
+    private var plan: ShoppingPlan? { plans.first }
+    /// Los de "mi alimentación base" primero: son los que casi siempre se compran.
+    private var savedMeals: [SavedMeal] {
+        // Partición, no sorted: preserva el orden por uso/nombre dentro de cada grupo.
+        allSavedMeals.filter(\.isStaple) + allSavedMeals.filter { !$0.isStaple }
+    }
+    private var dayCount: Int { selectedDays.count }
+
+    /// Lunes primero, como se lee un calendario aquí.
+    private static let weekOrder = [2, 3, 4, 5, 6, 7, 1]
+    private static let dayInitials: [Int: String] = [2: "L", 3: "M", 4: "X", 5: "J", 6: "V", 7: "S", 1: "D"]
+    private static let dayNames: [Int: String] = [2: "lunes", 3: "martes", 4: "miércoles", 5: "jueves",
+                                                  6: "viernes", 7: "sábado", 1: "domingo"]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if plan == nil || showConfig {
+                    configSection
+                } else if let plan {
+                    resultSection(plan)
+                }
+                if let errorMessage {
+                    Text(errorMessage).font(.body(13)).foregroundStyle(Color.destructive)
+                }
+            }
+            .frame(maxWidth: Metrics.contentMaxWidth)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, Metrics.hPadding)
+            .padding(.vertical, 16)
+        }
+        .background(Color.appBackground)
+        .navigationTitle("Plan de compra")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    // MARK: - Configuración
+
+    private var configSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader("Días que cubre la compra")
+            Card {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 6) {
+                        ForEach(Self.weekOrder, id: \.self) { day in
+                            dayChip(day)
+                        }
+                    }
+                    Text(dayCount == 0
+                         ? "Marca al menos un día."
+                         : "\(dayCount) \(dayCount == 1 ? "día" : "días"). Cada uno lleva todos los alimentos que elijas abajo.")
+                        .font(.body(11)).foregroundStyle(Color.mutedForeground)
+                }
+            }
+
+            SectionHeader("Qué comes cada uno de esos días")
+            if savedMeals.isEmpty {
+                Text("No tienes alimentos guardados todavía. Guarda alguno desde el registro de comidas y vuelve aquí.")
+                    .font(.body(12)).foregroundStyle(Color.mutedForeground)
+            } else {
+                Text("Toca para añadirlo y ajusta las raciones al día. Si un alimento tiene el formato del envase definido, la lista dirá cuántos paquetes comprar.")
+                    .font(.body(12)).foregroundStyle(Color.mutedForeground)
+                Card(padding: 0) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(savedMeals.enumerated()), id: \.element.id) { index, meal in
+                            if index > 0 { Divider().overlay(Color.hairline).padding(.leading, 16) }
+                            foodRow(meal)
+                        }
+                    }
+                }
+            }
+
+            if !servingsByFood.isEmpty { dailySummary }
+
+            Button(action: build) {
+                Label("Calcular la compra", systemImage: "cart.fill")
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(selectedDays.isEmpty || servingsByFood.isEmpty)
+
+            if plan != nil {
+                Button("Cancelar") { showConfig = false }
+                    .buttonStyle(SecondaryButtonStyle())
+            }
+        }
+    }
+
+    private func dayChip(_ day: Int) -> some View {
+        let on = selectedDays.contains(day)
+        return Button {
+            if on { selectedDays.remove(day) } else { selectedDays.insert(day) }
+        } label: {
+            Text(Self.dayInitials[day] ?? "?")
+                .font(.body(13, weight: .semibold))
+                .foregroundStyle(on ? Color.white : Color.mutedForeground)
+                .frame(maxWidth: .infinity)
+                .frame(height: 36)
+                .background(on ? Color.brand : Color.appBackground, in: .rect(cornerRadius: Radius.base))
+                .overlay(RoundedRectangle(cornerRadius: Radius.base)
+                    .strokeBorder(on ? Color.clear : Color.hairline))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func foodRow(_ meal: SavedMeal) -> some View {
+        let servings = servingsByFood[meal.id]
+        let selected = servings != nil
+        return VStack(spacing: 0) {
+            Button {
+                if selected { servingsByFood[meal.id] = nil } else { servingsByFood[meal.id] = 1 }
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                        .font(.body(20))
+                        .foregroundStyle(selected ? Color.brand : Color.mutedForeground)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(meal.name.capitalizedFirst)
+                                .font(.body(14, weight: .medium))
+                                .foregroundStyle(Color.appForeground).lineLimit(1)
+                            if meal.isStaple {
+                                Text("BASE").font(.body(9, weight: .bold)).tracking(0.5)
+                                    .foregroundStyle(Color.brandText)
+                                    .padding(.horizontal, 5).padding(.vertical, 1)
+                                    .background(Color.brand.opacity(0.14), in: .rect(cornerRadius: 4))
+                            }
+                        }
+                        Text(subtitle(for: meal))
+                            .font(.body(11)).monospacedDigit()
+                            .foregroundStyle(Color.mutedForeground)
+                    }
+                    Spacer()
+                }
+                .padding(12)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if let servings {
+                HStack(spacing: 10) {
+                    Text("Raciones/día").font(.body(12)).foregroundStyle(Color.mutedForeground)
+                    Spacer()
+                    Text("\(Fmt.decimal(servings)) · \(Fmt.int(Int((Double(meal.servingG) * servings).rounded()))) g")
+                        .font(.body(12, weight: .medium)).monospacedDigit()
+                        .foregroundStyle(Color.appForeground)
+                    Stepper("") {
+                        servingsByFood[meal.id] = min(20, servings + 0.5)
+                    } onDecrement: {
+                        servingsByFood[meal.id] = max(0.5, servings - 0.5)
+                    }
+                    .labelsHidden()
+                }
+                .padding(.horizontal, 12).padding(.bottom, 12)
+            }
+        }
+    }
+
+    private func subtitle(for meal: SavedMeal) -> String {
+        var parts = ["\(meal.kcal) kcal", "P \(Fmt.decimal(meal.proteinG))g"]
+        parts.append(meal.kind == .supplement ? "ración 30 g (base 100 g)" : "ración \(meal.servingG) g")
+        if meal.packageG > 0 { parts.append("envase \(Fmt.weight(meal.packageG))") }
+        return parts.joined(separator: " · ")
+    }
+
+    // MARK: - Resumen diario (antes de calcular)
+
+    /// Lo que suman al día los alimentos elegidos, contra el objetivo proyectado.
+    private var dailySummary: some View {
+        let items = draftItems()
+        let kcal = items.reduce(0.0) { $0 + Double($1.kcal) * $1.servingsPerDay }
+        let protein = items.reduce(0.0) { $0 + $1.proteinG * $1.servingsPerDay }
+        let fiber = items.reduce(0.0) { $0 + $1.fiberG * $1.servingsPerDay }
+        let target = GoalProjection.current(weighIns: health.weighIns, waistSamples: health.waistSamples,
+                                            kcalByDay: foodTotals.kcalByDay, profile: profile)
+        let pct = target.kcal > 0 ? Int((kcal * 100 / Double(target.kcal)).rounded()) : 0
+        return Card {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Cada día aporta").font(.body(13, weight: .medium))
+                        .foregroundStyle(Color.mutedForeground)
+                    Spacer()
+                    Text("\(Fmt.int(Int(kcal.rounded()))) kcal · P \(Fmt.decimal(protein))g · Fib \(Fmt.decimal(fiber))g")
+                        .font(.body(13, weight: .bold)).monospacedDigit()
+                        .foregroundStyle(Color.brandText)
+                }
+                Text("≈ \(pct)% de tu objetivo (\(Fmt.int(target.kcal)) kcal · \(target.proteinG) g prot). Lo que falte lo cubres con comidas fuera del plan.")
+                    .font(.body(11)).foregroundStyle(Color.mutedForeground)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    // MARK: - Resultado
+
+    private func resultSection(_ plan: ShoppingPlan) -> some View {
+        let days = plan.dayCount
+        let items = plan.items
+        let kcalDay = items.reduce(0.0) { $0 + Double($1.kcal) * $1.servingsPerDay }
+        let proteinDay = items.reduce(0.0) { $0 + $1.proteinG * $1.servingsPerDay }
+        return VStack(alignment: .leading, spacing: 14) {
+            Card {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("\(days) \(days == 1 ? "día" : "días") · \(items.count) \(items.count == 1 ? "alimento" : "alimentos")")
+                        .font(.body(15, weight: .bold)).foregroundStyle(Color.appForeground)
+                    Text(daysLabel(plan.weekdays))
+                        .font(.body(12)).foregroundStyle(Color.mutedForeground)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Divider().overlay(Color.hairline).padding(.vertical, 2)
+                    Text("\(Fmt.int(Int(kcalDay.rounded()))) kcal · P \(Fmt.decimal(proteinDay))g al día")
+                        .font(.body(13, weight: .medium)).monospacedDigit()
+                        .foregroundStyle(Color.brandText)
+                }
+            }
+
+            SectionHeader("Comprar")
+            Card(padding: 0) {
+                VStack(spacing: 0) {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                        if index > 0 { Divider().overlay(Color.hairline).padding(.leading, 16) }
+                        buyRow(item, days: days)
+                    }
+                }
+            }
+
+            ShareLink(item: shareText(plan)) {
+                Label("Compartir la lista", systemImage: "square.and.arrow.up")
+            }
+            .buttonStyle(SecondaryButtonStyle())
+
+            Button("Cambiar días o alimentos") {
+                loadFrom(plan)
+                showConfig = true
+            }
+            .buttonStyle(SecondaryButtonStyle())
+
+            Text("Creado el \(plan.createdAt.formatted(date: .abbreviated, time: .shortened)).")
+                .font(.body(11)).foregroundStyle(Color.mutedForeground)
+        }
+    }
+
+    private func buyRow(_ item: ShoppingPlanItem, days: Int) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(item.name.capitalizedFirst)
+                    .font(.body(14, weight: .medium)).foregroundStyle(Color.appForeground)
+                Spacer()
+                Text(Fmt.weight(Int(item.totalG(days: days).rounded())))
+                    .font(.body(14, weight: .bold)).monospacedDigit()
+                    .foregroundStyle(Color.brandText)
+            }
+            if let packs = item.packages(days: days) {
+                let left = item.leftoverG(days: days) ?? 0
+                Text("Comprar \(packs) \(packs == 1 ? "envase" : "envases") de \(Fmt.weight(item.packageG))"
+                     + (left >= 1 ? " · sobran \(Fmt.weight(Int(left.rounded())))" : " · justo"))
+                    .font(.body(11)).monospacedDigit().foregroundStyle(Color.appForeground)
+            }
+            Text("\(Fmt.decimal(item.totalServings(days: days))) raciones · "
+                 + "\(Fmt.decimal(item.servingsPerDay))/día (\(Fmt.int(Int(item.gramsPerDay.rounded()))) g)")
+                .font(.body(11)).monospacedDigit().foregroundStyle(Color.mutedForeground)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func daysLabel(_ weekdays: [Int]) -> String {
+        let names = Self.weekOrder.filter { weekdays.contains($0) }.compactMap { Self.dayNames[$0] }
+        return names.isEmpty ? "Sin días" : names.joined(separator: ", ").capitalizedFirst
+    }
+
+    private func shareText(_ plan: ShoppingPlan) -> String {
+        let days = plan.dayCount
+        var lines = ["Lista de la compra — \(days) \(days == 1 ? "día" : "días") (\(daysLabel(plan.weekdays)))", ""]
+        for item in plan.items {
+            var line = "• \(item.name.capitalizedFirst): \(Fmt.weight(Int(item.totalG(days: days).rounded())))"
+            if let packs = item.packages(days: days) {
+                line += " (\(packs) × \(Fmt.weight(item.packageG)))"
+            }
+            lines.append(line)
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    // MARK: - Construcción
+
+    /// Líneas del plan a partir de la selección actual, con los valores por
+    /// ración ya escalados (los suplementos se guardan por 100 g).
+    private func draftItems() -> [ShoppingPlanItem] {
+        savedMeals.compactMap { meal in
+            guard let servings = servingsByFood[meal.id] else { return nil }
+            let isSupp = meal.kind == .supplement
+            // En suplementos los macros guardados son por 100 g: se pasan a la ración.
+            let factor = isSupp ? Double(meal.servingG) / 100.0 : 1.0
+            return ShoppingPlanItem(
+                id: meal.id, name: meal.name, isSupplement: isSupp,
+                servingsPerDay: servings, servingG: meal.servingG,
+                kcal: Int((Double(meal.kcal) * factor).rounded()),
+                proteinG: FoodMath.round1(meal.proteinG * factor),
+                carbsG: FoodMath.round1(meal.carbsG * factor),
+                fatG: FoodMath.round1(meal.fatG * factor),
+                fiberG: FoodMath.round1(meal.fiberG * factor),
+                packageG: meal.packageG)
+        }
+    }
+
+    private func build() {
+        errorMessage = nil
+        let items = draftItems()
+        guard !items.isEmpty, !selectedDays.isEmpty else { return }
+        // Un solo plan vigente: el anterior se reemplaza.
+        for old in plans { context.delete(old) }
+        context.insert(ShoppingPlan(weekdays: Self.weekOrder.filter { selectedDays.contains($0) },
+                                    items: items))
+        do {
+            try context.save()
+            showConfig = false
+        } catch {
+            errorMessage = "No se pudo guardar el plan: \(String(error.localizedDescription.prefix(160)))"
+        }
+    }
+
+    private func loadFrom(_ plan: ShoppingPlan) {
+        selectedDays = Set(plan.weekdays)
+        servingsByFood = Dictionary(uniqueKeysWithValues: plan.items.map { ($0.id, $0.servingsPerDay) })
+    }
+}

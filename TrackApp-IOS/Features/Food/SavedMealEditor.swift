@@ -24,6 +24,7 @@ struct SavedMealEditor: View {
     @State private var carbsG: Double = 0
     @State private var fatG: Double = 0
     @State private var fiberG: Double = 0
+    @State private var packageG = 0
     @State private var errorMessage: String?
     @State private var loaded = false
 
@@ -51,6 +52,16 @@ struct SavedMealEditor: View {
                         } else {
                             TextField("100", value: $weightG, format: .number)
                                 .keyboardType(.numberPad).font(.body(15))
+                        }
+                    }
+
+                    field("Formato del envase (g) — opcional") {
+                        VStack(alignment: .leading, spacing: 4) {
+                            TextField("0", value: $packageG, format: .number)
+                                .keyboardType(.numberPad).font(.body(15))
+                            Text("Cómo se vende en el súper. El plan de compra lo usa para decirte cuántos paquetes coger, no solo cuántos gramos.")
+                                .font(.body(11)).foregroundStyle(Color.mutedForeground)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
 
@@ -149,6 +160,7 @@ struct SavedMealEditor: View {
         carbsG = meal.carbsG
         fatG = meal.fatG
         fiberG = meal.fiberG
+        packageG = meal.packageG
     }
 
     private func save() {
@@ -176,6 +188,7 @@ struct SavedMealEditor: View {
         meal.carbsG = totals.carbsG
         meal.fatG = totals.fatG
         meal.fiberG = totals.fiberG
+        meal.packageG = max(0, packageG)
 
         // Mantener el desglose coherente con los nuevos totales y peso.
         var items = meal.breakdown ?? []

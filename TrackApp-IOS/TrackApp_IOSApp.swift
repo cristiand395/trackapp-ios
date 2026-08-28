@@ -21,7 +21,8 @@ struct TrackApp_IOSApp: App {
         let types: [any PersistentModel.Type] = [
             UserProfile.self, FoodLog.self, SavedMeal.self, PantryItem.self,
             GymExercise.self, Workout.self, WorkoutSetEntry.self,
-            SkinRoutineStep.self, SkinDayLog.self, SkinTip.self, WeekPlan.self
+            SkinRoutineStep.self, SkinDayLog.self, SkinTip.self, WeekPlan.self,
+            ShoppingPlan.self
         ]
         let schema = Schema(types)
         do {

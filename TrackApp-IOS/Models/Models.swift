@@ -220,6 +220,18 @@ final class SavedMeal {
     var isQuickAction: Bool = false
     /// Marcada como parte de "Mi alimentación base" (cuenta para recetas y compra).
     var isStaple: Bool = false
+    /// Tamaño del envase con que se vende (g). 0 = sin definir; el plan de compra
+    /// lo usa para decir cuántos paquetes hacen falta, no solo cuántos gramos.
+    var packageG: Int = 0
+
+    /// Gramos de una ración: el peso del desglose, o 30 g de referencia en
+    /// suplementos (que se guardan siempre por 100 g).
+    var servingG: Int {
+        // Los suplementos se guardan por 100 g, pero una toma no son 100 g.
+        if kind == .supplement { return 30 }
+        let w = (breakdown ?? []).reduce(0) { $0 + $1.weightG }
+        return w > 0 ? w : 100
+    }
 
     var kind: SavedMealKind {
         get { SavedMealKind(rawValue: kindRaw) ?? .meal }
@@ -243,5 +255,68 @@ final class SavedMeal {
         self.lastUsedAt = lastUsedAt
         self.createdAt = createdAt
         self.isQuickAction = isQuickAction
+    }
+}
+
+// MARK: - Plan de compra (§ compra por días)
+
+/// Una línea del plan: un guardado + cuánto se consume al día. Los valores
+/// nutricionales se copian al crear el plan para que siga cuadrando aunque
+/// luego se edite el guardado original.
+struct ShoppingPlanItem: Codable, Hashable, Identifiable {
+    var id: UUID
+    var name: String
+    var isSupplement: Bool
+    var servingsPerDay: Double
+    var servingG: Int
+    var kcal: Int
+    var proteinG: Double
+    var carbsG: Double
+    var fatG: Double
+    var fiberG: Double
+    /// Tamaño del envase en el súper (0 = sin definir → solo se muestran gramos).
+    var packageG: Int
+
+    var gramsPerDay: Double { Double(servingG) * servingsPerDay }
+    func totalG(days: Int) -> Double { gramsPerDay * Double(days) }
+    func totalServings(days: Int) -> Double { servingsPerDay * Double(days) }
+    /// Envases a comprar para cubrir los días (redondeo hacia arriba).
+    func packages(days: Int) -> Int? {
+        guard packageG > 0 else { return nil }
+        return Int((totalG(days: days) / Double(packageG)).rounded(.up))
+    }
+    /// Gramos que sobran tras comprar los envases enteros.
+    func leftoverG(days: Int) -> Double? {
+        guard let packs = packages(days: days) else { return nil }
+        return Double(packs * packageG) - totalG(days: days)
+    }
+}
+
+/// Plan de compra guardado: qué días cubre y qué se consume cada uno de ellos.
+/// Todos los alimentos elegidos se repiten en TODOS los días seleccionados.
+@Model
+final class ShoppingPlan {
+    var id: UUID
+    var createdAt: Date = Date()
+    var daysData: Data = Data()
+    var itemsData: Data = Data()
+    var note: String?
+
+    /// Días de la semana cubiertos (1 = domingo … 7 = sábado, como Calendar).
+    var weekdays: [Int] {
+        (try? JSONDecoder().decode([Int].self, from: daysData)) ?? []
+    }
+    var items: [ShoppingPlanItem] {
+        (try? JSONDecoder().decode([ShoppingPlanItem].self, from: itemsData)) ?? []
+    }
+    var dayCount: Int { max(1, weekdays.count) }
+
+    init(id: UUID = UUID(), createdAt: Date = .now, weekdays: [Int],
+         items: [ShoppingPlanItem], note: String? = nil) {
+        self.id = id
+        self.createdAt = createdAt
+        self.daysData = (try? JSONEncoder().encode(weekdays)) ?? Data()
+        self.itemsData = (try? JSONEncoder().encode(items)) ?? Data()
+        self.note = note
     }
 }
