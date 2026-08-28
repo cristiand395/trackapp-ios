@@ -509,16 +509,38 @@ struct ShoppingPlanView: View {
         return names.isEmpty ? "Sin días" : names.joined(separator: ", ").capitalizedFirst
     }
 
+    /// Texto para compartir: qué comprar y, debajo, cuánto se come al día de
+    /// cada cosa — la lista sirve en el súper, las raciones sirven en la cocina.
     private func shareText(_ plan: ShoppingPlan) -> String {
         let days = plan.dayCount
-        var lines = ["Lista de la compra — \(days) \(days == 1 ? "día" : "días") (\(daysLabel(plan.weekdays)))", ""]
-        for item in plan.items {
+        let items = plan.items
+        var lines = ["Plan de compra — \(days) \(days == 1 ? "día" : "días") (\(daysLabel(plan.weekdays)))", ""]
+
+        lines.append("COMPRAR")
+        for item in items {
             var line = "• \(item.name.capitalizedFirst): \(Fmt.weight(Int(item.totalG(days: days).rounded())))"
             if let packs = item.packages(days: days) {
-                line += " (\(packs) × \(Fmt.weight(item.packageG)))"
+                line += " — \(packs) \(packs == 1 ? "envase" : "envases") de \(Fmt.weight(item.packageG))"
             }
             lines.append(line)
         }
+
+        lines.append("")
+        lines.append("CADA DÍA")
+        for item in items {
+            let grams = Int(item.gramsPerDay.rounded())
+            let servings = item.servingsPerDay
+            let detail = servings == 1 ? "" : " (\(Fmt.decimal(servings)) rac.)"
+            lines.append("• \(item.name.capitalizedFirst): \(Fmt.int(grams)) g\(detail)")
+        }
+
+        let kcal = items.reduce(0.0) { $0 + Double($1.kcal) * $1.servingsPerDay }
+        let protein = items.reduce(0.0) { $0 + $1.proteinG * $1.servingsPerDay }
+        let carbs = items.reduce(0.0) { $0 + $1.carbsG * $1.servingsPerDay }
+        let fat = items.reduce(0.0) { $0 + $1.fatG * $1.servingsPerDay }
+        let fiber = items.reduce(0.0) { $0 + $1.fiberG * $1.servingsPerDay }
+        lines.append("→ \(Fmt.int(Int(kcal.rounded()))) kcal · P \(Fmt.decimal(protein))g · "
+                     + "C \(Fmt.decimal(carbs))g · G \(Fmt.decimal(fat))g · Fib \(Fmt.decimal(fiber))g")
         return lines.joined(separator: "\n")
     }
 
