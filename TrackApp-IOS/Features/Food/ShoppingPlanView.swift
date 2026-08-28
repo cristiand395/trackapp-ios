@@ -23,13 +23,44 @@ struct ShoppingPlanView: View {
 
     /// Días marcados (1 = domingo … 7 = sábado, como Calendar).
     @State private var selectedDays: Set<Int> = [2, 3, 4, 5, 6, 7, 1]
-    /// Raciones al día por guardado. Estar en el diccionario = estar seleccionado.
-    @State private var servingsByFood: [UUID: Double] = [:]
+    /// Alimentos elegidos. El CUÁNTO lo decide el reparto, no el usuario.
+    @State private var selectedFoods: Set<UUID> = []
+    /// Reparto automático para cuadrar el objetivo. Al apagarlo se pueden retocar
+    /// las raciones a mano partiendo de las que propuso el reparto.
+    @State private var autoDistribute = true
+    @State private var manualServings: [UUID: Double] = [:]
     @State private var showConfig = false
     @State private var errorMessage: String?
 
     private var profile: UserProfile? { profiles.first }
     private var plan: ShoppingPlan? { plans.first }
+    private var target: GoalProjection.Result {
+        GoalProjection.current(weighIns: health.weighIns, waistSamples: health.waistSamples,
+                               kcalByDay: foodTotals.kcalByDay, profile: profile)
+    }
+
+    /// Reparto propuesto para la selección actual.
+    private var solved: ShoppingPlanSolver.Result {
+        let t = target
+        let foods = savedMeals.filter { selectedFoods.contains($0.id) }.map { meal -> ShoppingPlanSolver.Food in
+            let f = servingFactor(meal)
+            return ShoppingPlanSolver.Food(id: meal.id,
+                                           kcal: Int((Double(meal.kcal) * f).rounded()),
+                                           proteinG: meal.proteinG * f)
+        }
+        return ShoppingPlanSolver.distribute(foods: foods, targetKcal: t.kcal, targetProteinG: t.proteinG)
+    }
+
+    /// Raciones que se aplican: las del reparto, o las retocadas a mano.
+    private var servingsByFood: [UUID: Double] {
+        autoDistribute ? solved.servings : manualServings
+    }
+
+    /// Los suplementos guardan sus macros por 100 g: se pasan a la ración real.
+    private func servingFactor(_ meal: SavedMeal) -> Double {
+        meal.kind == .supplement ? Double(meal.servingG) / 100.0 : 1.0
+    }
+
     /// Los de "mi alimentación base" primero: son los que casi siempre se compran.
     private var savedMeals: [SavedMeal] {
         // Partición, no sorted: preserva el orden por uso/nombre dentro de cada grupo.
@@ -84,12 +115,12 @@ struct ShoppingPlanView: View {
                 }
             }
 
-            SectionHeader("Qué comes cada uno de esos días")
+            SectionHeader("Qué quieres comer esos días")
             if savedMeals.isEmpty {
                 Text("No tienes alimentos guardados todavía. Guarda alguno desde el registro de comidas y vuelve aquí.")
                     .font(.body(12)).foregroundStyle(Color.mutedForeground)
             } else {
-                Text("Toca para añadirlo y ajusta las raciones al día. Si un alimento tiene el formato del envase definido, la lista dirá cuántos paquetes comprar.")
+                Text("Marca los alimentos y la app calcula cuánto de cada uno necesitas al día para cuadrar tu objetivo. La cantidad aparece a la derecha de cada uno.")
                     .font(.body(12)).foregroundStyle(Color.mutedForeground)
                 Card(padding: 0) {
                     VStack(spacing: 0) {
@@ -101,13 +132,31 @@ struct ShoppingPlanView: View {
                 }
             }
 
-            if !servingsByFood.isEmpty { dailySummary }
+            if !selectedFoods.isEmpty {
+                Card {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Toggle("Repartir las cantidades por mí", isOn: $autoDistribute)
+                            .tint(Color.brand).font(.body(14))
+                        Text(autoDistribute
+                             ? "La app decide las raciones de cada alimento para acercarse a tus kcal y proteína."
+                             : "Ajusta tú las raciones con los botones de cada alimento.")
+                            .font(.body(11)).foregroundStyle(Color.mutedForeground)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .onChange(of: autoDistribute) { _, isAuto in
+                    // Al pasar a manual se parte de lo que propuso el reparto.
+                    if !isAuto { manualServings = solved.servings }
+                }
+
+                dailySummary
+            }
 
             Button(action: build) {
                 Label("Calcular la compra", systemImage: "cart.fill")
             }
             .buttonStyle(PrimaryButtonStyle())
-            .disabled(selectedDays.isEmpty || servingsByFood.isEmpty)
+            .disabled(selectedDays.isEmpty || selectedFoods.isEmpty)
 
             if plan != nil {
                 Button("Cancelar") { showConfig = false }
@@ -134,11 +183,17 @@ struct ShoppingPlanView: View {
     }
 
     private func foodRow(_ meal: SavedMeal) -> some View {
+        let selected = selectedFoods.contains(meal.id)
         let servings = servingsByFood[meal.id]
-        let selected = servings != nil
         return VStack(spacing: 0) {
             Button {
-                if selected { servingsByFood[meal.id] = nil } else { servingsByFood[meal.id] = 1 }
+                if selected {
+                    selectedFoods.remove(meal.id)
+                    manualServings[meal.id] = nil
+                } else {
+                    selectedFoods.insert(meal.id)
+                    manualServings[meal.id] = 1
+                }
             } label: {
                 HStack(spacing: 10) {
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle")
@@ -161,29 +216,41 @@ struct ShoppingPlanView: View {
                             .foregroundStyle(Color.mutedForeground)
                     }
                     Spacer()
+                    // Lo que la app ha decidido que comas de esto cada día.
+                    if selected, let servings {
+                        Text(amountLabel(meal, servings: servings))
+                            .font(.body(13, weight: .bold)).monospacedDigit()
+                            .foregroundStyle(Color.brandText)
+                    }
                 }
                 .padding(12)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
-            if let servings {
+            if selected, !autoDistribute, let servings {
                 HStack(spacing: 10) {
-                    Text("Raciones/día").font(.body(12)).foregroundStyle(Color.mutedForeground)
+                    Text("Ajustar raciones").font(.body(12)).foregroundStyle(Color.mutedForeground)
                     Spacer()
-                    Text("\(Fmt.decimal(servings)) · \(Fmt.int(Int((Double(meal.servingG) * servings).rounded()))) g")
-                        .font(.body(12, weight: .medium)).monospacedDigit()
-                        .foregroundStyle(Color.appForeground)
+                    Text("\(Fmt.decimal(servings))").font(.body(12, weight: .medium))
+                        .monospacedDigit().foregroundStyle(Color.appForeground)
                     Stepper("") {
-                        servingsByFood[meal.id] = min(20, servings + 0.5)
+                        manualServings[meal.id] = min(ShoppingPlanSolver.maxServings, servings + ShoppingPlanSolver.step)
                     } onDecrement: {
-                        servingsByFood[meal.id] = max(0.5, servings - 0.5)
+                        manualServings[meal.id] = max(ShoppingPlanSolver.minServings, servings - ShoppingPlanSolver.step)
                     }
                     .labelsHidden()
                 }
                 .padding(.horizontal, 12).padding(.bottom, 12)
             }
         }
+    }
+
+    /// "180 g/día" — y las raciones sólo si no es exactamente una.
+    private func amountLabel(_ meal: SavedMeal, servings: Double) -> String {
+        let grams = Int((Double(meal.servingG) * servings).rounded())
+        if servings == 1 { return "\(Fmt.int(grams)) g/día" }
+        return "\(Fmt.int(grams)) g/día · \(Fmt.decimal(servings)) rac."
     }
 
     private func subtitle(for meal: SavedMeal) -> String {
@@ -195,28 +262,52 @@ struct ShoppingPlanView: View {
 
     // MARK: - Resumen diario (antes de calcular)
 
-    /// Lo que suman al día los alimentos elegidos, contra el objetivo proyectado.
+    /// Qué consigue el reparto: lo que suma al día frente al objetivo, y un aviso
+    /// honesto si la selección no da para cuadrarlo por mucho que se ajuste.
     private var dailySummary: some View {
         let items = draftItems()
         let kcal = items.reduce(0.0) { $0 + Double($1.kcal) * $1.servingsPerDay }
         let protein = items.reduce(0.0) { $0 + $1.proteinG * $1.servingsPerDay }
         let fiber = items.reduce(0.0) { $0 + $1.fiberG * $1.servingsPerDay }
-        let target = GoalProjection.current(weighIns: health.weighIns, waistSamples: health.waistSamples,
-                                            kcalByDay: foodTotals.kcalByDay, profile: profile)
-        let pct = target.kcal > 0 ? Int((kcal * 100 / Double(target.kcal)).rounded()) : 0
-        return Card {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("Cada día aporta").font(.body(13, weight: .medium))
-                        .foregroundStyle(Color.mutedForeground)
-                    Spacer()
+        let t = target
+        let pct = t.kcal > 0 ? Int((kcal * 100 / Double(t.kcal)).rounded()) : 0
+        let short = kcal < Double(t.kcal) * 0.88
+        let over = kcal > Double(t.kcal) * 1.12
+        let proteinShort = protein < Double(t.proteinG) * 0.9
+        return VStack(alignment: .leading, spacing: 10) {
+            Card {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Con este reparto, cada día")
+                            .font(.body(13, weight: .medium)).foregroundStyle(Color.mutedForeground)
+                        Spacer()
+                        Text("\(pct)%").font(.body(15, weight: .bold)).monospacedDigit()
+                            .foregroundStyle(short || over ? Color.carbs : Color.brandText)
+                    }
                     Text("\(Fmt.int(Int(kcal.rounded()))) kcal · P \(Fmt.decimal(protein))g · Fib \(Fmt.decimal(fiber))g")
-                        .font(.body(13, weight: .bold)).monospacedDigit()
-                        .foregroundStyle(Color.brandText)
+                        .font(.body(15, weight: .bold)).monospacedDigit()
+                        .foregroundStyle(Color.appForeground)
+                    Text("Tu objetivo: \(Fmt.int(t.kcal)) kcal · \(t.proteinG) g prot."
+                         + (t.isProjection ? " (proyectado con tus datos de ahora)" : ""))
+                        .font(.body(11)).foregroundStyle(Color.mutedForeground)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Text("≈ \(pct)% de tu objetivo (\(Fmt.int(target.kcal)) kcal · \(target.proteinG) g prot). Lo que falte lo cubres con comidas fuera del plan.")
-                    .font(.body(11)).foregroundStyle(Color.mutedForeground)
-                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if short || over || proteinShort {
+                let msg = short
+                    ? "Con estos alimentos no se llega al objetivo aunque se suban las raciones. Añade algo más calórico o cuenta con completar el día fuera del plan."
+                    : (over
+                       ? "Estos alimentos se pasan del objetivo incluso en la ración mínima. Quita alguno o baja las raciones a mano."
+                       : "Las kcal cuadran, pero la proteína se queda corta. Añade alguna fuente proteica a la selección.")
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.body(13)).foregroundStyle(Color.carbs)
+                    Text(msg).font(.body(11)).foregroundStyle(Color.mutedForeground)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.carbs.opacity(0.10), in: .rect(cornerRadius: Radius.base))
             }
         }
     }
@@ -316,11 +407,11 @@ struct ShoppingPlanView: View {
     /// Líneas del plan a partir de la selección actual, con los valores por
     /// ración ya escalados (los suplementos se guardan por 100 g).
     private func draftItems() -> [ShoppingPlanItem] {
-        savedMeals.compactMap { meal in
-            guard let servings = servingsByFood[meal.id] else { return nil }
+        let servingsMap = servingsByFood
+        return savedMeals.compactMap { meal in
+            guard selectedFoods.contains(meal.id), let servings = servingsMap[meal.id] else { return nil }
             let isSupp = meal.kind == .supplement
-            // En suplementos los macros guardados son por 100 g: se pasan a la ración.
-            let factor = isSupp ? Double(meal.servingG) / 100.0 : 1.0
+            let factor = servingFactor(meal)
             return ShoppingPlanItem(
                 id: meal.id, name: meal.name, isSupplement: isSupp,
                 servingsPerDay: servings, servingG: meal.servingG,
@@ -349,8 +440,12 @@ struct ShoppingPlanView: View {
         }
     }
 
+    /// Vuelve a la configuración con lo que tenía el plan guardado. Se entra en
+    /// manual: las raciones del plan mandan hasta que se pida repartir de nuevo.
     private func loadFrom(_ plan: ShoppingPlan) {
         selectedDays = Set(plan.weekdays)
-        servingsByFood = Dictionary(uniqueKeysWithValues: plan.items.map { ($0.id, $0.servingsPerDay) })
+        selectedFoods = Set(plan.items.map(\.id))
+        manualServings = Dictionary(uniqueKeysWithValues: plan.items.map { ($0.id, $0.servingsPerDay) })
+        autoDistribute = false
     }
 }
