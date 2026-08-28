@@ -306,6 +306,8 @@ struct ShoppingPlanView: View {
         let items = draftItems()
         let kcal = items.reduce(0.0) { $0 + Double($1.kcal) * $1.servingsPerDay }
         let protein = items.reduce(0.0) { $0 + $1.proteinG * $1.servingsPerDay }
+        let carbs = items.reduce(0.0) { $0 + $1.carbsG * $1.servingsPerDay }
+        let fat = items.reduce(0.0) { $0 + $1.fatG * $1.servingsPerDay }
         let fiber = items.reduce(0.0) { $0 + $1.fiberG * $1.servingsPerDay }
         let t = target
         let pct = t.kcal > 0 ? Int((kcal * 100 / Double(t.kcal)).rounded()) : 0
@@ -322,9 +324,11 @@ struct ShoppingPlanView: View {
                         Text("\(pct)%").font(.body(15, weight: .bold)).monospacedDigit()
                             .foregroundStyle(short || over ? Color.carbs : Color.brandText)
                     }
-                    Text("\(Fmt.int(Int(kcal.rounded()))) kcal · P \(Fmt.decimal(protein))g · Fib \(Fmt.decimal(fiber))g")
-                        .font(.body(15, weight: .bold)).monospacedDigit()
+                    Text("\(Fmt.int(Int(kcal.rounded()))) kcal")
+                        .font(.display(24)).monospacedDigit()
                         .foregroundStyle(Color.appForeground)
+                    macroBreakdown(kcal: kcal, protein: protein, carbs: carbs, fat: fat, fiber: fiber)
+                    Divider().overlay(Color.hairline)
                     Text("Tu objetivo: \(Fmt.int(t.kcal)) kcal · \(t.proteinG) g prot."
                          + (t.isProjection ? " (proyectado con tus datos de ahora)" : ""))
                         .font(.body(11)).foregroundStyle(Color.mutedForeground)
@@ -350,6 +354,50 @@ struct ShoppingPlanView: View {
         }
     }
 
+    // MARK: - Desglose de macros
+
+    /// Macros completos con el % de kcal que aporta cada uno: es lo que permite
+    /// comprobar de un vistazo si el reparto cuadra y no solo si suma las kcal.
+    private func macroBreakdown(kcal: Double, protein: Double, carbs: Double,
+                                fat: Double, fiber: Double) -> some View {
+        let atwater = 4 * protein + 4 * carbs + 9 * fat
+        func pct(_ grams: Double, _ perGram: Double) -> Int {
+            guard atwater > 0 else { return 0 }
+            return Int((grams * perGram * 100 / atwater).rounded())
+        }
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 0) {
+                macroCell("P", protein, pct(protein, 4), Color.protein)
+                macroCell("C", carbs, pct(carbs, 4), Color.carbs)
+                macroCell("G", fat, pct(fat, 9), Color.fat)
+                macroCell("Fib", fiber, nil, Color.mutedForeground)
+            }
+            // Las kcal las suman los alimentos uno a uno; esto comprueba que
+            // concuerdan con los macros por 4/4/9 (si no, algún guardado va mal).
+            if kcal > 0, atwater > 0 {
+                let off = abs(kcal - atwater) / max(kcal, atwater)
+                Text(off > 0.10
+                     ? "⚠︎ Los macros dan ~\(Fmt.int(Int(atwater.rounded()))) kcal por 4/4/9, no \(Fmt.int(Int(kcal.rounded()))). Revisa los valores de algún guardado."
+                     : "Macros y kcal concuerdan (4/4/9 ≈ \(Fmt.int(Int(atwater.rounded()))) kcal).")
+                    .font(.body(10))
+                    .foregroundStyle(off > 0.10 ? Color.carbs : Color.mutedForeground)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func macroCell(_ label: String, _ grams: Double, _ pct: Int?, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label).font(.body(10, weight: .semibold)).tracking(0.4)
+                .foregroundStyle(color)
+            Text("\(Fmt.decimal(grams))g").font(.body(14, weight: .bold))
+                .monospacedDigit().foregroundStyle(Color.appForeground)
+            Text(pct.map { "\($0)%" } ?? " ")
+                .font(.body(10)).monospacedDigit().foregroundStyle(Color.mutedForeground)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     // MARK: - Resultado
 
     private func resultSection(_ plan: ShoppingPlan) -> some View {
@@ -357,6 +405,9 @@ struct ShoppingPlanView: View {
         let items = plan.items
         let kcalDay = items.reduce(0.0) { $0 + Double($1.kcal) * $1.servingsPerDay }
         let proteinDay = items.reduce(0.0) { $0 + $1.proteinG * $1.servingsPerDay }
+        let carbsDay = items.reduce(0.0) { $0 + $1.carbsG * $1.servingsPerDay }
+        let fatDay = items.reduce(0.0) { $0 + $1.fatG * $1.servingsPerDay }
+        let fiberDay = items.reduce(0.0) { $0 + $1.fiberG * $1.servingsPerDay }
         return VStack(alignment: .leading, spacing: 14) {
             Card {
                 VStack(alignment: .leading, spacing: 6) {
@@ -366,9 +417,22 @@ struct ShoppingPlanView: View {
                         .font(.body(12)).foregroundStyle(Color.mutedForeground)
                         .fixedSize(horizontal: false, vertical: true)
                     Divider().overlay(Color.hairline).padding(.vertical, 2)
-                    Text("\(Fmt.int(Int(kcalDay.rounded()))) kcal · P \(Fmt.decimal(proteinDay))g al día")
-                        .font(.body(13, weight: .medium)).monospacedDigit()
-                        .foregroundStyle(Color.brandText)
+                    Text("CADA DÍA").font(.body(10, weight: .semibold)).tracking(0.8)
+                        .foregroundStyle(Color.mutedForeground)
+                    Text("\(Fmt.int(Int(kcalDay.rounded()))) kcal")
+                        .font(.display(24)).monospacedDigit()
+                        .foregroundStyle(Color.appForeground)
+                    macroBreakdown(kcal: kcalDay, protein: proteinDay, carbs: carbsDay,
+                                   fat: fatDay, fiber: fiberDay)
+                    Divider().overlay(Color.hairline).padding(.vertical, 2)
+                    Text("En total, los \(days) \(days == 1 ? "día" : "días"): "
+                         + "\(Fmt.int(Int((kcalDay * Double(days)).rounded()))) kcal · "
+                         + "P \(Fmt.decimal(proteinDay * Double(days)))g · "
+                         + "C \(Fmt.decimal(carbsDay * Double(days)))g · "
+                         + "G \(Fmt.decimal(fatDay * Double(days)))g · "
+                         + "Fib \(Fmt.decimal(fiberDay * Double(days)))g")
+                        .font(.body(11)).monospacedDigit().foregroundStyle(Color.mutedForeground)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
