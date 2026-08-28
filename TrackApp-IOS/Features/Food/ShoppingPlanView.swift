@@ -46,7 +46,8 @@ struct ShoppingPlanView: View {
             let f = servingFactor(meal)
             return ShoppingPlanSolver.Food(id: meal.id,
                                            kcal: Int((Double(meal.kcal) * f).rounded()),
-                                           proteinG: meal.proteinG * f)
+                                           proteinG: meal.proteinG * f,
+                                           cap: cap(for: meal))
         }
         return ShoppingPlanSolver.distribute(foods: foods, targetKcal: t.kcal, targetProteinG: t.proteinG)
     }
@@ -54,6 +55,17 @@ struct ShoppingPlanView: View {
     /// Raciones que se aplican: las del reparto, o las retocadas a mano.
     private var servingsByFood: [UUID: Double] {
         autoDistribute ? solved.servings : manualServings
+    }
+
+    /// Tope de raciones/día que impone el límite de gramos del alimento.
+    private func cap(for meal: SavedMeal) -> Double {
+        guard meal.maxPerDayG > 0, meal.servingG > 0 else { return ShoppingPlanSolver.maxServings }
+        return min(ShoppingPlanSolver.maxServings, Double(meal.maxPerDayG) / Double(meal.servingG))
+    }
+
+    /// ¿El reparto se ha quedado pegado al tope de este alimento?
+    private func isCapped(_ meal: SavedMeal, servings: Double) -> Bool {
+        meal.maxPerDayG > 0 && servings >= cap(for: meal) - 0.001
     }
 
     /// Los suplementos guardan sus macros por 100 g: se pasan a la ración real.
@@ -218,15 +230,40 @@ struct ShoppingPlanView: View {
                     Spacer()
                     // Lo que la app ha decidido que comas de esto cada día.
                     if selected, let servings {
-                        Text(amountLabel(meal, servings: servings))
-                            .font(.body(13, weight: .bold)).monospacedDigit()
-                            .foregroundStyle(Color.brandText)
+                        VStack(alignment: .trailing, spacing: 1) {
+                            Text(amountLabel(meal, servings: servings))
+                                .font(.body(13, weight: .bold)).monospacedDigit()
+                                .foregroundStyle(Color.brandText)
+                            if isCapped(meal, servings: servings) {
+                                Text("en el tope").font(.body(10))
+                                    .foregroundStyle(Color.carbs)
+                            }
+                        }
                     }
                 }
                 .padding(12)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+
+            if selected {
+                HStack(spacing: 10) {
+                    Text("Máx. g/día").font(.body(12)).foregroundStyle(Color.mutedForeground)
+                    Spacer()
+                    TextField("Sin límite", text: Binding(
+                        get: { meal.maxPerDayG > 0 ? String(meal.maxPerDayG) : "" },
+                        set: { meal.maxPerDayG = min(9999, Int($0.filter(\.isNumber).prefix(4)) ?? 0) }
+                    ))
+                    .keyboardType(.numberPad)
+                    .multilineTextAlignment(.trailing)
+                    .font(.body(12)).monospacedDigit()
+                    .frame(width: 88)
+                    .padding(.horizontal, 8).padding(.vertical, 5)
+                    .background(Color.appBackground, in: .rect(cornerRadius: 6))
+                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.hairline))
+                }
+                .padding(.horizontal, 12).padding(.bottom, autoDistribute ? 12 : 8)
+            }
 
             if selected, !autoDistribute, let servings {
                 HStack(spacing: 10) {
@@ -235,9 +272,10 @@ struct ShoppingPlanView: View {
                     Text("\(Fmt.decimal(servings))").font(.body(12, weight: .medium))
                         .monospacedDigit().foregroundStyle(Color.appForeground)
                     Stepper("") {
-                        manualServings[meal.id] = min(ShoppingPlanSolver.maxServings, servings + ShoppingPlanSolver.step)
+                        manualServings[meal.id] = min(cap(for: meal), servings + ShoppingPlanSolver.step)
                     } onDecrement: {
-                        manualServings[meal.id] = max(ShoppingPlanSolver.minServings, servings - ShoppingPlanSolver.step)
+                        manualServings[meal.id] = max(min(ShoppingPlanSolver.minServings, cap(for: meal)),
+                                                      servings - ShoppingPlanSolver.step)
                     }
                     .labelsHidden()
                 }

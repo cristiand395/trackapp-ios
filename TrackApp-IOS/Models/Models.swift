@@ -223,6 +223,9 @@ final class SavedMeal {
     /// Tamaño del envase con que se vende (g). 0 = sin definir; el plan de compra
     /// lo usa para decir cuántos paquetes hacen falta, no solo cuántos gramos.
     var packageG: Int = 0
+    /// Tope de consumo diario (g). 0 = sin límite. El reparto del plan de compra
+    /// no pasa de aquí por mucho que le convenga para cuadrar el objetivo.
+    var maxPerDayG: Int = 0
 
     /// Gramos de una ración: el peso del desglose, o 30 g de referencia en
     /// suplementos (que se guardan siempre por 100 g).

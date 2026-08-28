@@ -18,6 +18,8 @@ enum ShoppingPlanSolver {
         /// Valores de UNA ración.
         let kcal: Int
         let proteinG: Double
+        /// Tope de raciones/día, si el usuario puso un límite de gramos.
+        var cap: Double = ShoppingPlanSolver.maxServings
     }
 
     struct Result {
@@ -70,15 +72,19 @@ enum ShoppingPlanSolver {
             return kErr * kErr + pWeight * pErr * pErr + balanceWeight * spread
         }
 
-        var servings = Dictionary(uniqueKeysWithValues: foods.map { ($0.id, 1.0) })
+        // Arranque: una ración, o el tope si es más bajo.
+        var servings = Dictionary(uniqueKeysWithValues: foods.map { ($0.id, min(1.0, $0.cap)) })
         // Cada pasada aplica el único cambio de media ración que más baja el coste.
         for _ in 0..<400 {
             let current = cost(servings)
             var best: (id: UUID, value: Double, cost: Double)?
             for food in foods {
                 let now = servings[food.id] ?? 1
-                for candidate in [now - step, now + step] {
-                    guard candidate >= minServings, candidate <= maxServings else { continue }
+                // El tope entra como candidato: un límite de 230 g debe poder
+                // alcanzarse aunque no caiga en el paso de media ración.
+                let floor = min(minServings, food.cap)
+                for candidate in [now - step, now + step, food.cap] {
+                    guard candidate >= floor, candidate <= food.cap else { continue }
                     var trial = servings
                     trial[food.id] = candidate
                     let c = cost(trial)
