@@ -16,7 +16,7 @@ struct SupplementsView: View {
     @Query private var intakes: [SupplementIntake]
 
     @State private var editing: Supplement?
-    @State private var showInactive = false
+    @State private var showInactive = true
 
     private var todayKey: String { Self.dayKey(Date()) }
     private var takenToday: Set<UUID> {
@@ -138,7 +138,7 @@ struct SupplementsView: View {
         VStack(alignment: .leading, spacing: 8) {
             Button { withAnimation { showInactive.toggle() } } label: {
                 HStack(spacing: 6) {
-                    Text("EN EL CAJÓN (\(inactive.count))")
+                    Text("TENGO PERO NO TOMO (\(inactive.count))")
                         .font(.body(11, weight: .semibold)).tracking(0.8)
                     Image(systemName: showInactive ? "chevron.up" : "chevron.down")
                         .font(.body(10, weight: .semibold))
@@ -171,8 +171,11 @@ struct SupplementsView: View {
                     }
                     .buttonStyle(.plain)
                 } else {
-                    Image(systemName: "circle.slash")
-                        .font(.body(22)).foregroundStyle(Color.mutedForeground.opacity(0.5))
+                    Button { start(supp) } label: {
+                        Image(systemName: "play.circle.fill")
+                            .font(.body(22)).foregroundStyle(Color.brand.opacity(0.65))
+                    }
+                    .buttonStyle(.plain)
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
@@ -208,11 +211,20 @@ struct SupplementsView: View {
                     }
                 }
                 Spacer(minLength: 0)
-                Button { editing = supp } label: {
-                    Image(systemName: "pencil").font(.body(13))
-                        .foregroundStyle(Color.mutedForeground)
+                VStack(spacing: 10) {
+                    Button { editing = supp } label: {
+                        Image(systemName: "pencil").font(.body(13))
+                            .foregroundStyle(Color.mutedForeground)
+                    }
+                    .buttonStyle(.plain)
+                    if !supp.active {
+                        Button { start(supp) } label: {
+                            Text("Empezar").font(.body(11, weight: .semibold))
+                                .foregroundStyle(Color.brandText)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
-                .buttonStyle(.plain)
             }
         }
         .padding(12)
@@ -228,6 +240,13 @@ struct SupplementsView: View {
         } else {
             context.insert(SupplementIntake(supplementID: supp.id, dayKey: key))
         }
+        try? context.save()
+    }
+
+    /// Pasa uno del cajón a la pauta activa. Sin entrar al editor: si acabas de
+    /// decidir empezarlo, no deberían hacer falta cuatro toques.
+    private func start(_ supp: Supplement) {
+        supp.active = true
         try? context.save()
     }
 
