@@ -169,6 +169,8 @@ struct TodayView: View {
                 SectionHeader("Recuperación")
                 RecoverySection(insight: health.recoveryInsight())
 
+                SupplementsSection()
+
                 // COMIDAS
                 SectionHeader("Comidas") {
                     Button { router.go(to: .food) } label: {

@@ -22,7 +22,7 @@ struct TrackApp_IOSApp: App {
             UserProfile.self, FoodLog.self, SavedMeal.self, PantryItem.self,
             GymExercise.self, Workout.self, WorkoutSetEntry.self,
             SkinRoutineStep.self, SkinDayLog.self, SkinTip.self, WeekPlan.self,
-            ShoppingPlan.self
+            ShoppingPlan.self, Supplement.self, SupplementIntake.self
         ]
         let schema = Schema(types)
         do {
