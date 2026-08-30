@@ -101,10 +101,17 @@ struct SettingsView: View {
     /// TDEE para las recomendaciones: preferimos el adaptativo; si no, el de sensores.
     private var tdee: Int? { adaptive?.maintenanceKcal ?? health.averageTDEE() }
 
+    /// La fecha "óptima" tiene que salir del ritmo que el motor va a APLICAR de
+    /// verdad. Si la deriva de un ritmo distinto (0,5 %/sem frente al 0,3 %/sem
+    /// del motor), enseña una fecha meses antes de la que implican las kcal que
+    /// calcula: dos números incompatibles en la misma pantalla.
     private var effectiveGoalDate: Date {
-        useOptimalDate
-            ? RecommendationsMath.optimalGoalDate(weightKg: currentWeightKg ?? goalWeightKg, targetWeightKg: goalWeightKg, now: Date())
-            : goalDate
+        guard useOptimalDate else { return goalDate }
+        if let weeks = goalTarget?.weeksNeeded, weeks > 0 {
+            return Date().addingTimeInterval(weeks * AdaptiveGoal.secondsPerWeek)
+        }
+        return RecommendationsMath.optimalGoalDate(
+            weightKg: currentWeightKg ?? goalWeightKg, targetWeightKg: goalWeightKg, now: Date())
     }
 
     /// Recomendaciones completas: requieren peso, grasa y TDEE reales.
