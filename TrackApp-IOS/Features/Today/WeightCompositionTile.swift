@@ -152,9 +152,20 @@ struct WeightCompositionTile: View {
         }
     }
 
-    /// Veredicto: si hay peso + cintura, se cruzan (más fiable que la BIA);
-    /// si no, se usa el estado de composición de la báscula.
+    /// Veredicto: peso + cintura son más fiables que la BIA para juzgar si lo
+    /// que se mueve es grasa, y mandan. Pero cuando la báscula señala pérdida de
+    /// masa magra o ganancia de grasa, eso NO se puede tapar con "peso y cintura
+    /// bajan": es justo el caso en que adelgazar es mala noticia, y el aviso
+    /// contradiría los kilos que la propia tarjeta muestra encima.
     private var verdict: (text: String, warning: Bool) {
+        if trend.status == .muscleLoss, let lean = trend.leanMassChangeKg {
+            let context = (trend.weightChangeKg ?? 0) < -0.3 && (waist.changeCm ?? 0) < -0.3
+                ? "Bajas peso y cintura, pero la báscula" : "La báscula"
+            return ("\(context) apunta a pérdida de masa magra (\(Fmt.signed(lean)) kg): come suficiente, proteína alta y prioriza fuerza.", true)
+        }
+        if trend.status == .fatGain, let fat = trend.fatMassChangeKg {
+            return ("La báscula apunta a ganancia de grasa (\(Fmt.signed(fat)) kg). Revisa tu balance calórico.", true)
+        }
         if let w = trend.weightChangeKg, let c = waist.changeCm {
             let wUp = w > 0.3, wDown = w < -0.3
             let cUp = c > 0.3, cDown = c < -0.3
@@ -165,7 +176,7 @@ struct WeightCompositionTile: View {
             if cUp && !wUp { return ("Cintura ↑ sin ganar peso: posible grasa. Revisa tu balance.", true) }
             return ("Sin cambios claros aún.", false)
         }
-        return (biaVerdictText, trend.status == .muscleLoss || trend.status == .fatGain)
+        return (biaVerdictText, false)
     }
 
     private var biaVerdictText: String {

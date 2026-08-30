@@ -295,10 +295,41 @@ struct SettingsView: View {
 
     /// Diferencia hasta el objetivo (dentro del modal de Objetivo).
     private var goalDerivedGrid: some View {
-        HStack(spacing: 12) {
-            InfoCard(label: "Grasa a perder", value: fatToLoseKg.map { "\(Fmt.decimal($0, places: 1)) kg" } ?? Fmt.dash)
-            InfoCard(label: "Músculo a ganar", value: leanToGainKg.map { "\(Fmt.decimal($0, places: 1)) kg" } ?? Fmt.dash)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                InfoCard(label: "Grasa a perder", value: fatToLoseKg.map { "\(Fmt.decimal($0, places: 1)) kg" } ?? Fmt.dash)
+                InfoCard(label: "Músculo a ganar", value: leanToGainKg.map { "\(Fmt.decimal($0, places: 1)) kg" } ?? Fmt.dash)
+            }
+            if let note = leanRealismNote { warningNote(note) }
         }
+    }
+
+    /// La fecha se calcula con un ritmo de PESO seguro, pero la masa magra no se
+    /// gana a ese ritmo: sin esto, la pantalla promete kilos de músculo en un
+    /// plazo en el que no existen y hace parecer un fracaso lo que va bien.
+    private var leanRealismNote: String? {
+        guard let lean = leanToGainKg, lean >= 1 else { return nil }
+        // ~0,25-0,5 kg de magro al mes en alguien ya entrenado; el extremo
+        // optimista es el de principiante.
+        let fastMonths = lean / 0.5
+        let slowMonths = lean / 0.25
+        var text = "Ganar \(Fmt.decimal(lean, places: 1)) kg de masa magra lleva del orden de \(Int(fastMonths.rounded()))-\(Int(slowMonths.rounded())) meses de entrenamiento constante, no lo que marque la fecha."
+        if useOptimalDate {
+            text += " La fecha «óptima» es el ritmo máximo de PESO sin engordar; el músculo no se gana tan rápido."
+        }
+        return text
+    }
+
+    private func warningNote(_ text: String) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.body(12)).foregroundStyle(Color.carbs)
+            Text(text).font(.body(11)).foregroundStyle(Color.mutedForeground)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.carbs.opacity(0.10), in: .rect(cornerRadius: Radius.base))
     }
 
     private var weightDelta: InfoCard.Delta? {
@@ -333,7 +364,7 @@ struct SettingsView: View {
                         goalCol("Peso obj.", "\(Fmt.decimal(goalWeightKg, places: 1)) kg",
                                 sub: currentWeightKg.map { "actual \(Fmt.decimal($0, places: 2))" } ?? "")
                         goalCol("Grasa obj.", "\(goalFatPct)%",
-                                sub: currentFatPct.map { "actual \(Fmt.decimal($0, places: 1))%" } ?? "")
+                                sub: workingFatPct.map { "actual \(Fmt.decimal($0, places: 1))%" } ?? "")
                         goalCol("Fecha", fechaValue, sub: fechaSub)
                     }
                 }
