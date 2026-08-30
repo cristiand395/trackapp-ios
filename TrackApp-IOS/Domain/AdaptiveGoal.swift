@@ -21,6 +21,10 @@ struct GoalTarget {
     var targetRateKgPerWeek: Double
     var observedRateKgPerWeek: Double?
     var waistTrimmed: Bool            // el guardarraíl de cintura recortó kcal
+    /// La fecha objetivo pedía un ritmo fuera de la banda segura y se ha acotado.
+    var dateCapped: Bool
+    /// Semanas que costará al ritmo REALMENTE aplicado (nil en recomposición).
+    var weeksNeeded: Double?
     var reason: String                // explicación legible del ajuste
     var fiberG: Int                   // objetivo de fibra del día
 
@@ -35,6 +39,13 @@ enum AdaptiveGoal {
     static let kcalPerKg = 7700.0
     static let leanGainPct = 0.003     // ~0,3 %/sem: ganancia magra minimizando grasa
     static let cutPct = 0.006          // ~0,6 %/sem
+    // Banda dentro de la que puede moverse el ritmo cuando hay fecha objetivo.
+    // Por encima del techo se deja de ganar magro y se empieza a ganar grasa.
+    static let maxGainPct = 0.005      // 0,5 %/sem
+    static let minGainKgPerWeek = 0.05
+    static let maxCutKgPerWeek = 0.70
+    static let minCutKgPerWeek = 0.20
+    static let secondsPerWeek = 604_800.0
     static let maxCorrectionKcal = 150.0
     static let waistTrimKcal = 120.0
     static let waistThresholdCmPerWeek = 0.3
@@ -54,8 +65,10 @@ enum AdaptiveGoal {
                         weightKg: Double,
                         workingFatPct: Double,
                         goalWeightKg: Double,
+                        goalDate: Date? = nil,
                         observedRateKgPerWeek: Double?,
-                        waistCmPerWeek: Double?) -> GoalTarget {
+                        waistCmPerWeek: Double?,
+                        now: Date = Date()) -> GoalTarget {
         // 2,0 g/kg de PESO CORPORAL (≈2,4 g/kg magra): la banda con evidencia para
         // recomposición es 1,6–2,2 g/kg peso (Morton 2018 BJSM; Helms IJSNEM);
         // 2,2 g/kg de masa magra (~117 g) se queda corto para ganar magro bajando grasa.
@@ -64,16 +77,34 @@ enum AdaptiveGoal {
         let delta = goalWeightKg - weightKg
         let mode: RecompMode = delta > 0.5 ? .bulk : (delta < -0.5 ? .cut : .recomp)
 
-        // Ritmo objetivo (kg/sem) según dirección.
-        let targetRate: Double
+        // Ritmo objetivo (kg/sem). Por defecto, el saludable de cada dirección;
+        // si hay fecha, el que esa fecha exige, acotado a la banda segura — una
+        // fecha agresiva no puede convertir una ganancia magra en engorde.
+        var targetRate: Double
         switch mode {
         case .bulk:  targetRate = min(0.40, max(0.10, weightKg * leanGainPct))
-        case .cut:   targetRate = -min(0.70, max(0.30, weightKg * cutPct))
+        case .cut:   targetRate = -min(maxCutKgPerWeek, max(0.30, weightKg * cutPct))
         case .recomp: targetRate = 0
         }
 
-        var balance = targetRate * kcalPerKg / 7
+        var dateCapped = false
         var reasons: [String] = []
+        if let goalDate, mode != .recomp {
+            let weeks = max(0.5, goalDate.timeIntervalSince(now) / secondsPerWeek)
+            let required = abs(delta) / weeks
+            let ceiling = mode == .bulk ? weightKg * maxGainPct : maxCutKgPerWeek
+            let floor = mode == .bulk ? minGainKgPerWeek : minCutKgPerWeek
+            let applied = min(ceiling, max(floor, required))
+            if required > ceiling + 0.001 { dateCapped = true }
+            targetRate = delta > 0 ? applied : -applied
+        }
+        let weeksNeeded: Double? = mode == .recomp || targetRate == 0
+            ? nil : abs(delta) / abs(targetRate)
+        if dateCapped, let weeksNeeded {
+            reasons.append("tu fecha pedía más ritmo del saludable; al máximo seguro (\(fmt1(abs(targetRate))) kg/sem) son ~\(Int(weeksNeeded.rounded())) semanas")
+        }
+
+        var balance = targetRate * kcalPerKg / 7
 
         // Corrección por ritmo REAL observado (gentil, ±150 kcal).
         if let obs = observedRateKgPerWeek, mode != .recomp {
@@ -138,6 +169,8 @@ enum AdaptiveGoal {
             targetRateKgPerWeek: (targetRate * 100).rounded() / 100,
             observedRateKgPerWeek: observedRateKgPerWeek,
             waistTrimmed: waistTrimmed,
+            dateCapped: dateCapped,
+            weeksNeeded: weeksNeeded,
             reason: head + tail,
             fiberG: NutritionTargets.fiber(forKcal: kcal)
         )

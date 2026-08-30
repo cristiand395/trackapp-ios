@@ -31,6 +31,7 @@ enum GoalProjection {
                 maintenanceKcal: adaptive.maintenanceKcal,
                 weightKg: w, workingFatPct: fat,
                 goalWeightKg: profile?.goalWeightKg ?? w,
+                goalDate: profile?.goalDate,
                 observedRateKgPerWeek: adaptive.weeklyRateRawKg,
                 waistCmPerWeek: wt.slopeCmPerDay.map { $0 * 7 })
             return Result(kcal: t.kcal, proteinG: t.proteinG, isProjection: true)

@@ -87,6 +87,7 @@ struct SettingsView: View {
             maintenanceKcal: a.maintenanceKcal,
             weightKg: w, workingFatPct: f,
             goalWeightKg: goalWeightKg,
+            goalDate: useOptimalDate ? nil : goalDate,
             observedRateKgPerWeek: a.weeklyRateRawKg,
             waistCmPerWeek: waistCmPerWeek)
     }
@@ -541,8 +542,11 @@ struct SettingsView: View {
                         sep
                         recRow(.protein, "Proteína objetivo/día", "2 g por kg de peso corporal", "\(appliedProtein ?? rec.recommendedProteinG) g", highlight: true)
                         sep
-                        recRow(.time, "Tiempo estimado", "\(rec.daysToGoal) días hasta tu fecha límite",
-                               rec.weeksNeeded > 0 ? "\(rec.weeksNeeded) semanas" : Fmt.dash)
+                        recRow(.time, "Tiempo estimado",
+                               goalTarget?.weeksNeeded != nil
+                                 ? "al ritmo que se aplica (\(Fmt.decimal(abs(goalTarget?.targetRateKgPerWeek ?? 0), places: 2)) kg/sem)"
+                                 : "\(rec.daysToGoal) días hasta tu fecha límite",
+                               weeksLabel(rec))
                     }
                 }
                 if let a = adaptive {
@@ -557,7 +561,8 @@ struct SettingsView: View {
                     if let g = goalTarget {
                         Text(g.reason)
                             .font(.body(12))
-                            .foregroundStyle(g.waistTrimmed ? Color.destructive : Color.mutedForeground)
+                            .foregroundStyle(g.waistTrimmed ? Color.destructive
+                                             : (g.dateCapped ? Color.carbs : Color.mutedForeground))
                         surplusLine(g)
                     }
                 } else {
@@ -584,6 +589,12 @@ struct SettingsView: View {
                     .foregroundStyle(Color.mutedForeground)
             }
         }
+    }
+
+    /// Semanas al ritmo que se aplica de verdad, no al que pediría la fecha.
+    private func weeksLabel(_ rec: Recommendations) -> String {
+        if let w = goalTarget?.weeksNeeded { return "\(Int(w.rounded())) semanas" }
+        return rec.weeksNeeded > 0 ? "\(rec.weeksNeeded) semanas" : Fmt.dash
     }
 
     private var recEmptyMessage: String {

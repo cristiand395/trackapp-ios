@@ -47,6 +47,7 @@ enum WeeklyGoalUpdater {
             maintenanceKcal: adaptive.maintenanceKcal,
             weightKg: w, workingFatPct: fat,
             goalWeightKg: profile.goalWeightKg ?? w,
+            goalDate: profile.goalDate,
             observedRateKgPerWeek: adaptive.weeklyRateRawKg,
             waistCmPerWeek: waistPerWeek)
 
