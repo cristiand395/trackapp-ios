@@ -23,7 +23,16 @@ struct SupplementsView: View {
         Set(intakes.filter { $0.dayKey == todayKey }.map(\.supplementID))
     }
     private var active: [Supplement] { supplements.filter(\.active) }
-    private var inactive: [Supplement] { supplements.filter { !$0.active } }
+    /// En cola primero (por turno), y detrás los de uso puntual.
+    private var inactive: [Supplement] {
+        let all = supplements.filter { !$0.active }
+        return all.filter { $0.introOrder > 0 }.sorted { $0.introOrder < $1.introOrder }
+             + all.filter { $0.introOrder == 0 }
+    }
+    /// El siguiente que toca probar: el turno más bajo que quede sin activar.
+    private var nextInQueue: Supplement? {
+        inactive.filter { $0.introOrder > 0 }.min { $0.introOrder < $1.introOrder }
+    }
 
     var body: some View {
         ScrollView {
@@ -147,6 +156,9 @@ struct SupplementsView: View {
             }
             .buttonStyle(.plain)
             if showInactive {
+                Text("Los numerados se prueban DE UNO EN UNO: si arrancas dos a la vez y duermes mejor, no sabrás cuál lo hizo y acabarás pagando los dos por si acaso. Los que no llevan número se notan el mismo día y puedes probarlos cuando quieras.")
+                    .font(.body(11)).foregroundStyle(Color.mutedForeground)
+                    .fixedSize(horizontal: false, vertical: true)
                 Card(padding: 0) {
                     VStack(spacing: 0) {
                         ForEach(Array(inactive.enumerated()), id: \.element.id) { index, supp in
@@ -182,6 +194,15 @@ struct SupplementsView: View {
                         Text(supp.name).font(.body(14, weight: .medium))
                             .foregroundStyle(taken ? Color.mutedForeground : Color.appForeground)
                             .strikethrough(taken, color: Color.mutedForeground)
+                        if !supp.active, supp.introOrder > 0 {
+                            let isNext = nextInQueue?.id == supp.id
+                            Text(isNext ? "EMPIEZA POR ESTE" : "\(supp.introOrder)º EN PROBAR")
+                                .font(.body(9, weight: .bold)).tracking(0.5)
+                                .foregroundStyle(isNext ? Color.white : Color.brandText)
+                                .padding(.horizontal, 5).padding(.vertical, 1)
+                                .background(isNext ? Color.brand : Color.brand.opacity(0.14),
+                                            in: .rect(cornerRadius: 4))
+                        }
                         if supp.cadence != .daily {
                             Text(supp.cadence.label.uppercased())
                                 .font(.body(9, weight: .bold)).tracking(0.5)
