@@ -12,6 +12,7 @@ import SwiftData
 
 struct SupplementsView: View {
     @Environment(\.modelContext) private var context
+    @Environment(HealthMetricsStore.self) private var health
     @Query(sort: [SortDescriptor(\Supplement.order)]) private var supplements: [Supplement]
     @Query private var intakes: [SupplementIntake]
 
@@ -42,6 +43,7 @@ struct SupplementsView: View {
                         .font(.body(13)).foregroundStyle(Color.mutedForeground)
                 } else {
                     adherenceCard
+                    sleepEffectCard
                     ForEach(SupplementTime.allCases) { time in
                         let group = active.filter { $0.time == time }
                         if !group.isEmpty { timeSection(time, group) }
@@ -93,6 +95,58 @@ struct SupplementsView: View {
                         .font(.body(11)).foregroundStyle(Color.mutedForeground)
                 }
             }
+        }
+    }
+
+    // MARK: - ¿Está funcionando?
+
+    /// Las dos últimas semanas de sueño frente a las dos anteriores. Es la única
+    /// forma de saber si lo que se está tomando sirve: sin este contraste, la
+    /// decisión de seguir pagando un bote se toma por sensación.
+    @ViewBuilder
+    private var sleepEffectCard: some View {
+        if let now = health.sleepAverage(windowDays: 14),
+           let before = health.sleepAverage(windowDays: 14, endDaysAgo: 14) {
+            let delta = now.minutes - before.minutes
+            let meaningful = abs(delta) >= 15   // menos de 15 min es ruido de medición
+            Card {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("SUEÑO: 14 DÍAS vs 14 ANTERIORES")
+                            .font(.body(10, weight: .semibold)).tracking(0.6)
+                            .foregroundStyle(Color.mutedForeground)
+                        Spacer()
+                        Text(delta == 0 ? "=" : "\(delta > 0 ? "+" : "−")\(abs(delta)) min")
+                            .font(.body(15, weight: .bold)).monospacedDigit()
+                            .foregroundStyle(!meaningful ? Color.mutedForeground
+                                             : (delta > 0 ? Color.brandText : Color.carbs))
+                    }
+                    HStack(spacing: 16) {
+                        sleepColumn("Antes", before)
+                        Image(systemName: "arrow.right").font(.body(11))
+                            .foregroundStyle(Color.mutedForeground)
+                        sleepColumn("Ahora", now)
+                    }
+                    Text(meaningful
+                         ? (delta > 0
+                            ? "Algo de lo que has cambiado está funcionando. No añadas nada más hasta que se estanque."
+                            : "El cambio ha ido a peor. Revisa antes de añadir nada nuevo.")
+                         : "Sin diferencia real todavía (menos de 15 min entra dentro del ruido de medición).")
+                        .font(.body(11)).foregroundStyle(Color.mutedForeground)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private func sleepColumn(_ label: String, _ value: (minutes: Int, nights: Int)) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label).font(.body(10)).foregroundStyle(Color.mutedForeground)
+            Text(Fmt.sleep(minutes: value.minutes))
+                .font(.body(17, weight: .bold)).monospacedDigit()
+                .foregroundStyle(Color.appForeground)
+            Text("\(value.nights) noches").font(.body(10))
+                .foregroundStyle(Color.mutedForeground)
         }
     }
 

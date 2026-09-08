@@ -226,6 +226,24 @@ final class HealthMetricsStore {
     func avgSteps7d() -> Int? { avg7d(\.steps) }
     func avgActiveKcal7d() -> Int? { avg7d(\.activeKcal) }
 
+    /// Media de sueño de una ventana de días hacia atrás, y cuántas noches la
+    /// sostienen. `endDaysAgo` = 0 termina hoy; 14 termina hace dos semanas.
+    func sleepAverage(windowDays: Int, endDaysAgo: Int = 0) -> (minutes: Int, nights: Int)? {
+        var cal = Calendar.current
+        cal.timeZone = .current
+        let today = cal.startOfDay(for: Date())
+        var total = 0, nights = 0
+        for offset in endDaysAgo..<(endDaysAgo + windowDays) {
+            guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { continue }
+            if let m = days[dayKeyFromDate(day)]?.sleepMinutes, m > 0 {
+                total += m
+                nights += 1
+            }
+        }
+        guard nights >= 3 else { return nil }   // menos de 3 noches no es una media
+        return (total / nights, nights)
+    }
+
     /// Análisis de sueño de las últimas `windowDays` noches (factor de composición).
     func sleepInsight(windowDays: Int = 7) -> SleepInsight {
         var cal = Calendar.current
