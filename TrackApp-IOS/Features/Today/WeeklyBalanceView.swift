@@ -60,12 +60,13 @@ struct WeeklyBalanceView: View {
     }
 
     private var statusText: String {
-        switch balance.status {
+        let text = switch balance.status {
         case .onTrack: "En plan esta semana"
         case .over: "Por encima del plan"
         case .under: "Por debajo del plan"
         case .insufficient: ""
         }
+        return balance.loggedDays < balance.totalDays ? text + " · parcial" : text
     }
 
     // MARK: - Estados insuficientes

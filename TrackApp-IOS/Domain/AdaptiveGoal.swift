@@ -2,11 +2,10 @@
 //  AdaptiveGoal.swift
 //  TrackApp-IOS
 //
-//  Objetivo por RITMO con auto-corrección (§6.4 evolucionado). En vez de derivar el
-//  superávit de un "peso objetivo + fecha", fija un ritmo semanal saludable, pone
-//  kcal = mantenimiento real + balance, y corrige según:
-//    · el ritmo REAL observado (tendencia suave de peso) vs el objetivo, y
-//    · la CINTURA (guardarraíl): si sube durante el superávit → ganas grasa → recorta.
+//  Objetivo por RITMO (§6.4 evolucionado). Fija un ritmo semanal saludable y pone
+//  kcal = mantenimiento real + balance. El ritmo observado ya forma parte del
+//  mantenimiento adaptativo; volver a aplicarlo aquí duplicaría la corrección.
+//  La CINTURA actúa como guardarraíl si sube durante el superávit.
 //  Pensado para "ganar magro / bajar grasa": superávit modesto y vigilado.
 //
 
@@ -19,7 +18,6 @@ struct GoalTarget {
     var balanceKcal: Int              // superávit/déficit aplicado (base + correcciones)
     var mode: RecompMode
     var targetRateKgPerWeek: Double
-    var observedRateKgPerWeek: Double?
     var waistTrimmed: Bool            // el guardarraíl de cintura recortó kcal
     /// La fecha objetivo pedía un ritmo fuera de la banda segura y se ha acotado.
     var dateCapped: Bool
@@ -46,27 +44,20 @@ enum AdaptiveGoal {
     static let maxCutKgPerWeek = 0.70
     static let minCutKgPerWeek = 0.20
     static let secondsPerWeek = 604_800.0
-    static let maxCorrectionKcal = 150.0
     static let waistTrimKcal = 120.0
     static let waistThresholdCmPerWeek = 0.3
     static let maxCleanSurplusPct = 0.15   // tope de superávit para ganancia limpia
     static let minKcal = 1400
 
-    private static func fmtRate(_ x: Double) -> String {
-        String(format: "%+.2f", (x * 100).rounded() / 100)
-    }
     private static func fmt1(_ x: Double) -> String {
         String(format: "%.1f", (x * 10).rounded() / 10)
     }
 
-    /// - observedRateKgPerWeek: ritmo real (pendiente suave × 7); nil si aún no fiable.
     /// - waistCmPerWeek: tendencia de cintura (cm/sem); nil si aún no fiable.
     static func compute(maintenanceKcal: Int,
                         weightKg: Double,
-                        workingFatPct: Double,
                         goalWeightKg: Double,
                         goalDate: Date? = nil,
-                        observedRateKgPerWeek: Double?,
                         waistCmPerWeek: Double?,
                         now: Date = Date()) -> GoalTarget {
         // 2,0 g/kg de PESO CORPORAL (≈2,4 g/kg magra): la banda con evidencia para
@@ -105,24 +96,6 @@ enum AdaptiveGoal {
         }
 
         var balance = targetRate * kcalPerKg / 7
-
-        // Corrección por ritmo REAL observado (gentil, ±150 kcal).
-        if let obs = observedRateKgPerWeek, mode != .recomp {
-            let errorKg = targetRate - obs   // >0 → hacen falta más kcal para el ritmo objetivo
-            let corr = max(-maxCorrectionKcal, min(maxCorrectionKcal, errorKg * kcalPerKg / 7))
-            balance += corr
-            if abs(corr) >= 20 {
-                // El sentido depende del modo: en bulk corr>0 = ganas más lento;
-                // en cut corr>0 = pierdes más rápido de la cuenta (hay que frenar).
-                let dir: String = switch mode {
-                case .bulk: corr > 0 ? "ganas más lento de lo previsto" : "ganas más rápido de lo previsto"
-                case .cut:  corr > 0 ? "pierdes más rápido de lo previsto" : "pierdes más lento de lo previsto"
-                case .recomp: ""
-                }
-                let sign = corr > 0 ? "+" : ""
-                reasons.append("\(dir) (\(fmtRate(obs)) vs \(fmtRate(targetRate)) kg/sem): \(sign)\(Int(corr.rounded())) kcal")
-            }
-        }
 
         // Guardarraíl de cintura (solo en superávit): si sube, recorta y avisa.
         var waistTrimmed = false
@@ -167,7 +140,6 @@ enum AdaptiveGoal {
             balanceKcal: Int(balance.rounded()),
             mode: mode,
             targetRateKgPerWeek: (targetRate * 100).rounded() / 100,
-            observedRateKgPerWeek: observedRateKgPerWeek,
             waistTrimmed: waistTrimmed,
             dateCapped: dateCapped,
             weeksNeeded: weeksNeeded,

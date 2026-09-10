@@ -84,7 +84,8 @@ struct WeekPlanView: View {
     /// Objetivo calculado AHORA con el motor adaptativo (proyección del lunes).
     private func projectedTarget() -> (kcal: Int, protein: Int, isProjection: Bool) {
         let r = GoalProjection.current(weighIns: health.weighIns, waistSamples: health.waistSamples,
-                                       kcalByDay: foodTotals.kcalByDay, profile: profile)
+                                       kcalByDay: foodTotals.kcalByDay,
+                                       healthTDEE: health.averageTDEE(), profile: profile)
         return (r.kcal, r.proteinG, r.isProjection)
     }
 
@@ -99,7 +100,7 @@ struct WeekPlanView: View {
                         .font(.body(15, weight: .bold)).monospacedDigit().foregroundStyle(Color.brandText)
                 }
                 Text(t.isProjection
-                     ? "Proyección calculada ahora con tus datos (≈ lo que aplicará el lunes; el ajuste semanal está acotado a ±150 kcal y lo absorben las porciones, no la compra)."
+                     ? "Proyección calculada ahora con tus datos completos (≈ lo que aplicará la actualización semanal)."
                      : "Usando tu objetivo guardado (aún sin datos para proyectar).")
                     .font(.body(11)).foregroundStyle(Color.mutedForeground)
             }

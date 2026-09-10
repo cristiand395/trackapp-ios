@@ -3,15 +3,15 @@
 //  TrackApp-IOS
 //
 //  Actualización automática del objetivo al empezar una nueva semana ISO (lunes):
-//  recalcula kcal/proteína con el objetivo por ritmo (AdaptiveGoal) usando el
-//  mantenimiento real. Solo actúa si hay datos suficientes; si no, no toca nada.
+//  recalcula kcal/proteína con el objetivo por ritmo (AdaptiveGoal) usando una
+//  fuente de mantenimiento validada. Si no hay ninguna fiable, no toca nada.
 //
 
 import Foundation
 import SwiftData
 
 enum WeeklyGoalUpdater {
-    /// Aplica el objetivo si toca (nuevo ciclo semanal) y hay mantenimiento real.
+    /// Aplica el objetivo si toca (nuevo ciclo semanal) y hay mantenimiento válido.
     /// El ciclo arranca el `weekday` configurado (1=domingo…7=sábado; por defecto
     /// lunes). Devuelve el objetivo aplicado, o nil si no procede.
     @MainActor
@@ -24,32 +24,37 @@ enum WeeklyGoalUpdater {
         guard let profile = try? context.fetch(FetchDescriptor<UserProfile>()).first else { return nil }
 
         // ¿Ya se actualizó en el ciclo actual? El ciclo empieza a las 00:00 del
-        // último `weekday` (incluido hoy si hoy es ese día).
+        // último `weekday` (incluido hoy si hoy es ese día). Un objetivo guardado
+        // por debajo del BMR se repara aunque ya se haya actualizado esta semana.
         var cal = Calendar.current; cal.timeZone = .current
         let boundary = lastCycleStart(weekday: weekday, now: now, calendar: cal)
-        if let last = profile.goalsUpdatedAt, last >= boundary {
-            return nil
-        }
+        let cycleIsDue = profile.goalsUpdatedAt.map { $0 < boundary } ?? true
 
-        guard let adaptive = AdaptiveMaintenance.estimate(
-                kcalByDay: foodTotals.kcalByDay, weighIns: health.weighIns, now: now),
-              let w = health.latestWeighIn?.weightKg else { return nil }
+        guard let w = health.latestWeighIn?.weightKg else { return nil }
 
         let navy = BodyFat.navyMale(
             waistCm: health.waistSamples.max(by: { $0.date < $1.date })?.cm,
             neckCm: profile.neckCm, heightCm: profile.heightCm)
         guard let fat = BodyFat.blended(bia: health.latestWeighIn?.bodyFatPct, navy: navy) else { return nil }
 
+        guard let maintenance = MaintenanceResolver.resolve(
+            weightKg: w, fatPct: fat,
+            kcalByDay: foodTotals.kcalByDay, weighIns: health.weighIns,
+            healthTDEE: health.averageTDEE(), now: now
+        ) else { return nil }
+        let storedIsInvalid = profile.goalKcal.map { $0 < maintenance.bmr } ?? true
+        guard cycleIsDue || storedIsInvalid else { return nil }
+
         let wt = WaistTrendMath.compute(samples: health.waistSamples)
         let waistPerWeek = wt.slopeCmPerDay.map { $0 * 7 } // sin redondeos intermedios
 
         let target = AdaptiveGoal.compute(
-            maintenanceKcal: adaptive.maintenanceKcal,
-            weightKg: w, workingFatPct: fat,
+            maintenanceKcal: maintenance.kcal,
+            weightKg: w,
             goalWeightKg: profile.goalWeightKg ?? w,
             goalDate: profile.goalDate,
-            observedRateKgPerWeek: adaptive.weeklyRateRawKg,
-            waistCmPerWeek: waistPerWeek)
+            waistCmPerWeek: waistPerWeek,
+            now: now)
 
         profile.goalKcal = target.kcal
         profile.goalProteinG = target.proteinG

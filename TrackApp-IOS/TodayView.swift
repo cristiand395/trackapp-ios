@@ -5,9 +5,8 @@
 //  Pantalla "Hoy" (§9): columna única scrolleable con header, energía (ring +
 //  balance 7 días), peso/composición, macros, actividad y comidas del día.
 //
-//  NOTA: mientras el pipeline de HealthKit/dominio no rellena todos los agregados
-//  (peso/grasa, macros comidas), se usan valores de muestra como *fallback* para
-//  que la pantalla se vea poblada. La estructura ya consume los stores reales.
+//  Todos los valores proceden de SwiftData, HealthKit y del motor de objetivos;
+//  cuando falta un dato se muestra su estado vacío en vez de inventar una muestra.
 //
 
 import SwiftUI
@@ -36,9 +35,24 @@ struct TodayView: View {
 
     private var profile: UserProfile? { profiles.first }
 
-    /// Objetivo base del perfil (nil si el usuario aún no lo ha configurado).
-    private var baseGoalKcal: Int? { profile?.goalKcal }
-    private var goalProteinG: Int? { profile?.goalProteinG }
+    /// Una sola proyección compartida con Ajustes y los planes. Excluye la ingesta
+    /// parcial de hoy, así que no cambia antes/después de cada comida.
+    private var currentGoal: GoalProjection.Result {
+        GoalProjection.current(
+            weighIns: health.weighIns, waistSamples: health.waistSamples,
+            kcalByDay: foodTotals.kcalByDay, healthTDEE: health.averageTDEE(),
+            profile: profile)
+    }
+
+    /// Sin objetivo configurado se mantiene el estado vacío de la pantalla.
+    private var baseGoalKcal: Int? {
+        guard profile?.goalKcal != nil else { return nil }
+        return currentGoal.kcal
+    }
+    private var goalProteinG: Int? {
+        guard profile?.goalProteinG != nil else { return nil }
+        return currentGoal.proteinG
+    }
 
     private var eatenKcal: Int { todaysMeals.reduce(0) { $0 + $1.kcal } }
 
@@ -66,7 +80,7 @@ struct TodayView: View {
             ? health.compositionTrend().weightChangeKg : nil
         // Si el peso baja de forma apreciable, el "de más" es engañoso → objetivo bajo.
         if let change = weightChange, change < -0.2 {
-            let ready = AdaptiveMaintenance.estimate(kcalByDay: foodTotals.kcalByDay, weighIns: health.weighIns) != nil
+            let ready = currentGoal.isProjection
             let text: String
             if ready {
                 text = "Bajas de peso aunque comes de más: actualiza tu objetivo a tu gasto real en Ajustes › Recomendaciones."

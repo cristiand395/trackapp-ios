@@ -101,13 +101,17 @@ final class HealthMetricsStore {
     func sleepSegmentsToday() -> Int? { days[todayKey()]?.sleepSegments }
 
     // MARK: - Energy goal helpers (§6.2)
-    func avgActiveKcalExcludingToday() -> Int? {
-        let today = todayKey()
-        let values = days.compactMap { (key, metrics) -> Int? in
-            guard key != today else { return nil }
-            return metrics.activeKcal
+    func avgActiveKcalExcludingToday(lookbackDays: Int = 28) -> Int? {
+        var cal = Calendar.current
+        cal.timeZone = .current
+        let today = cal.startOfDay(for: Date())
+        let values: [Int] = (1...lookbackDays).compactMap { offset in
+            guard let date = cal.date(byAdding: .day, value: -offset, to: today),
+                  let active = days[dayKeyFromDate(date)]?.activeKcal,
+                  active > 0 else { return nil }
+            return active
         }
-        guard !values.isEmpty else { return nil }
+        guard values.count >= 7 else { return nil }
         let avg = Double(values.reduce(0, +)) / Double(values.count)
         return Int(avg.rounded())
     }
@@ -288,13 +292,20 @@ final class HealthMetricsStore {
 
     // MARK: - TDEE (§12.3)
 
-    /// TDEE real = media de (activa + reposo) de los días con ambos datos. nil si no hay.
-    func averageTDEE() -> Int? {
-        let totals = days.values.compactMap { d -> Int? in
-            guard let a = d.activeKcal, let r = d.restingKcal, r > 0 else { return nil }
+    /// TDEE de sensores = media de (activa + reposo) de días completos recientes.
+    /// Excluye hoy y los ceros sintéticos de días con sueño/pasos pero sin energía.
+    func averageTDEE(lookbackDays: Int = 28) -> Int? {
+        var cal = Calendar.current
+        cal.timeZone = .current
+        let today = cal.startOfDay(for: Date())
+        let totals: [Int] = (1...lookbackDays).compactMap { offset in
+            guard let date = cal.date(byAdding: .day, value: -offset, to: today),
+                  let d = days[dayKeyFromDate(date)],
+                  let a = d.activeKcal, let r = d.restingKcal,
+                  a > 0, r > 0 else { return nil }
             return a + r
         }
-        guard !totals.isEmpty else { return nil }
+        guard totals.count >= 7 else { return nil }
         return Int((Double(totals.reduce(0, +)) / Double(totals.count)).rounded())
     }
 
@@ -303,12 +314,12 @@ final class HealthMetricsStore {
         var cal = Calendar.current
         cal.timeZone = .current
         let today = cal.startOfDay(for: Date())
-        return (0..<count).reversed().compactMap { i in
+        return (1...count).reversed().compactMap { i in
             guard let date = cal.date(byAdding: .day, value: -i, to: today) else { return nil }
             let key = dayKeyFromDate(date)
-            guard let d = days[key], let r = d.restingKcal, let a = d.activeKcal, r > 0 else { return nil }
+            guard let d = days[key], let r = d.restingKcal, let a = d.activeKcal,
+                  r > 0, a > 0 else { return nil }
             return (date: date, resting: r, active: a)
         }
     }
 }
-

@@ -25,6 +25,8 @@ struct DayEnergy: Identifiable {
 struct RecommendationDetail: View {
     let row: RecRow
     let rec: Recommendations
+    let goalTarget: GoalTarget?
+    let maintenanceSource: MaintenanceSource?
     let dailyEnergy: [DayEnergy]
 
     @Environment(\.dismiss) private var dismiss
@@ -83,7 +85,7 @@ struct RecommendationDetail: View {
     private var queEs: String {
         switch row {
         case .bmr: "Las calorías que tu cuerpo quema en reposo absoluto para mantenerte vivo."
-        case .tdee: "Tu gasto energético total diario, medido a partir de tu actividad real (no una fórmula de multiplicadores)."
+        case .tdee: "Tu gasto energético total diario. La app elige una única estimación válida y descarta valores inferiores a tu BMR."
         case .balance: "El ajuste sobre tu TDEE para acercarte a tu objetivo de forma segura."
         case .kcal: "Tu objetivo diario de calorías: cuánto comer para progresar."
         case .protein: "Tu objetivo diario de proteína para preservar y ganar músculo."
@@ -94,11 +96,16 @@ struct RecommendationDetail: View {
     private var formula: String {
         switch row {
         case .bmr: "Katch-McArdle: 370 + 21,6 × masa magra (kg)."
-        case .tdee: "media(kcal en reposo) + media(kcal activas) de los últimos 90 días con datos."
+        case .tdee:
+            switch maintenanceSource {
+            case .adaptive: "Media de ingesta de días completos − cambio de peso diario × 7.700. Requiere ≥80% de cobertura y ~3 semanas de datos."
+            case .healthKit: "Media de energía en reposo + activa de los últimos 28 días completos con datos de Salud."
+            case nil: "Sin una estimación que supere los controles de calidad no se publica un TDEE."
+            }
         case .balance:
-            switch rec.mode {
-            case .bulk: "Superávit acotado a 100–500 kcal/día (0,5 % del peso/semana)."
-            case .cut: "Déficit acotado a máx. 750 kcal/día."
+            switch goalTarget?.mode ?? rec.mode {
+            case .bulk: "Ritmo objetivo × 7.700 ÷ 7, con tope del 15% del mantenimiento y guardarraíl de cintura."
+            case .cut: "Ritmo objetivo × 7.700 ÷ 7, con un máximo de 0,70 kg/semana."
             case .recomp: "Mantenimiento: 0 kcal de ajuste, con proteína alta."
             }
         case .kcal: "max(1400, TDEE + balance diario)."
@@ -112,19 +119,35 @@ struct RecommendationDetail: View {
         case .bmr:
             "370 + 21,6 × \(Fmt.decimal(rec.leanMassKg, places: 1)) = \(Fmt.int(rec.bmr)) kcal."
         case .tdee:
-            "\(Fmt.int(rec.tdee)) kcal/día de media."
+            "\(Fmt.int(rec.tdee)) kcal/día mediante \(maintenanceSource?.label ?? "los datos disponibles")."
         case .balance:
-            switch rec.mode {
-            case .bulk: "+\(rec.energyDelta) kcal → superávit ligero para ganar músculo."
-            case .cut: "\(rec.energyDelta) kcal → déficit para perder grasa."
-            case .recomp: "Mantenimiento + proteína alta."
+            if let target = goalTarget {
+                switch target.mode {
+                case .bulk: "\(Fmt.signedInt(target.balanceKcal)) kcal sobre \(Fmt.int(target.maintenanceKcal)) → ritmo objetivo \(Fmt.signed(target.targetRateKgPerWeek)) kg/sem."
+                case .cut: "\(Fmt.signedInt(target.balanceKcal)) kcal sobre \(Fmt.int(target.maintenanceKcal)) → ritmo objetivo \(Fmt.signed(target.targetRateKgPerWeek)) kg/sem."
+                case .recomp: "Mantenimiento + proteína alta."
+                }
+            } else {
+                switch rec.mode {
+                case .bulk: "+\(rec.energyDelta) kcal → superávit ligero."
+                case .cut: "\(rec.energyDelta) kcal → déficit."
+                case .recomp: "Mantenimiento + proteína alta."
+                }
             }
         case .kcal:
-            "max(1400, \(Fmt.int(rec.tdee)) \(rec.energyDelta >= 0 ? "+" : "−") \(abs(rec.energyDelta))) = \(Fmt.int(rec.recommendedKcal)) kcal."
+            if let target = goalTarget {
+                "max(1400, \(Fmt.int(target.maintenanceKcal)) \(target.balanceKcal >= 0 ? "+" : "−") \(abs(target.balanceKcal))) = \(Fmt.int(target.kcal)) kcal."
+            } else {
+                "max(1400, \(Fmt.int(rec.tdee)) \(rec.energyDelta >= 0 ? "+" : "−") \(abs(rec.energyDelta))) = \(Fmt.int(rec.recommendedKcal)) kcal."
+            }
         case .protein:
             "2,0 × \(Fmt.decimal(rec.weightKg, places: 1)) = \(rec.recommendedProteinG) g."
         case .time:
-            rec.weeksNeeded > 0 ? "\(rec.weeksNeeded) semanas (\(rec.daysToGoal) días hasta tu fecha)." : "Ya estás en tu objetivo."
+            if let weeks = goalTarget?.weeksNeeded {
+                "≈ \(Int(weeks.rounded())) semanas para el peso objetivo; no equivale al tiempo necesario para ganar esa cantidad de músculo."
+            } else {
+                rec.weeksNeeded > 0 ? "\(rec.weeksNeeded) semanas (\(rec.daysToGoal) días hasta tu fecha)." : "Ya estás en tu objetivo."
+            }
         }
     }
 }

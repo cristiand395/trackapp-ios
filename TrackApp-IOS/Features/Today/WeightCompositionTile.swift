@@ -2,7 +2,7 @@
 //  WeightCompositionTile.swift
 //  TrackApp-IOS
 //
-//  Tile "Peso y composición" (§9.4): cambios de peso/grasa/músculo de la ventana
+//  Tile "Peso y composición" (§9.4): cambios de peso/grasa/masa magra de la ventana
 //  y línea de veredicto según el estado de tendencia. Estados vacíos incluidos.
 //
 
@@ -97,8 +97,8 @@ struct WeightCompositionTile: View {
     private var metricsRow: some View {
         HStack(alignment: .top, spacing: 12) {
             metric("PESO", value: trend.weightChangeKg, color: .appForeground)
-            metric("GRASA", value: trend.fatMassChangeKg, color: fatColor)
-            metric("MÚSCULO", value: trend.leanMassChangeKg, color: muscleColor)
+            metric("GRASA EST.", value: trend.fatMassChangeKg, color: fatColor)
+            metric("MAGRA EST.", value: trend.leanMassChangeKg, color: muscleColor)
         }
     }
 
@@ -161,15 +161,18 @@ struct WeightCompositionTile: View {
         if trend.status == .muscleLoss, let lean = trend.leanMassChangeKg {
             let context = (trend.weightChangeKg ?? 0) < -0.3 && (waist.changeCm ?? 0) < -0.3
                 ? "Bajas peso y cintura, pero la báscula" : "La báscula"
-            return ("\(context) apunta a pérdida de masa magra (\(Fmt.signed(lean)) kg): come suficiente, proteína alta y prioriza fuerza.", true)
+            return ("\(context) apunta a pérdida de masa magra (\(Fmt.signed(lean)) kg): revisa energía, proteína y fuerza.", true)
         }
         if trend.status == .fatGain, let fat = trend.fatMassChangeKg {
+            if let waistChange = waist.changeCm, waistChange < -0.3 {
+                return ("Señales cruzadas: la BIA estima grasa \(Fmt.signed(fat)) kg, pero la cintura baja \(Fmt.signed(waistChange)) cm. Mantén mediciones comparables antes de ajustar calorías.", false)
+            }
             return ("La báscula apunta a ganancia de grasa (\(Fmt.signed(fat)) kg). Revisa tu balance calórico.", true)
         }
         if let w = trend.weightChangeKg, let c = waist.changeCm {
             let wUp = w > 0.3, wDown = w < -0.3
             let cUp = c > 0.3, cDown = c < -0.3
-            if wUp && !cUp { return ("Ganas peso sin subir cintura: masa magra 💪", false) }
+            if wUp && !cUp { return ("Ganas peso sin subir cintura: probable masa magra 💪", false) }
             if wUp && cUp { return ("Ganas peso y cintura: entra algo de grasa, vigila el superávit.", false) }
             if wDown && cDown { return ("Perdiendo grasa (peso y cintura ↓).", false) }
             if !wUp && !wDown && cDown { return ("Recomposición: peso estable y cintura ↓.", false) }
@@ -181,9 +184,9 @@ struct WeightCompositionTile: View {
 
     private var biaVerdictText: String {
         switch trend.status {
-        case .recomp: "Recomposición en marcha: grasa ↓ y músculo ↑"
-        case .fatLoss: "Perdiendo grasa, músculo estable"
-        case .leanGain: "Ganando músculo, grasa estable"
+        case .recomp: "Recomposición en marcha: grasa ↓ y masa magra ↑"
+        case .fatLoss: "Perdiendo grasa, masa magra estable"
+        case .leanGain: "Ganando masa magra, grasa estable"
         case .muscleLoss: "Posible pérdida de masa magra: asegúrate de comer suficiente, proteína alta y entrenar fuerza."
         case .fatGain: "La grasa parece subir. Revisa tu balance calórico."
         case .stalled: "Sin cambios apreciables todavía"
