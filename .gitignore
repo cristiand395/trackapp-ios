@@ -7,3 +7,6 @@ resign.log
 
 # macOS
 .DS_Store
+
+# Datos de salud personales (analíticas precargadas): solo en local
+TrackApp-IOS/Resources/LabSeed.json

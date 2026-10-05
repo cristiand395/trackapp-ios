@@ -13,7 +13,8 @@ enum CoachPrompt {
     static func system(health: HealthMetricsStore, eatenKcalToday: Int,
                        eatenProteinToday: Int, eatenCarbsToday: Int, eatenFatToday: Int,
                        eatenFiberToday: Int = 0,
-                       pantry: [String], staples: [SavedMeal], profile: UserProfile?) -> String {
+                       pantry: [String], staples: [SavedMeal], profile: UserProfile?,
+                       labs: String = "") -> String {
         let weighIn = health.latestWeighIn
         let peso = weighIn.map { "\(Fmt.decimal($0.weightKg, places: 1)) kg" } ?? "sin datos"
         let grasa = weighIn?.bodyFatPct.map { "\(Fmt.decimal($0, places: 1))%" } ?? "sin datos"
@@ -87,6 +88,7 @@ enum CoachPrompt {
         - Alimentación base — suplementos (se compran en gramos/porciones): \(suplementosBase)
         """
 
+        prompt += labsBlock(labs)
         if let personal = profile?.personalContext?.trimmed.nonEmpty {
             prompt += "\n\n=== CONTEXTO PERSONAL (lo que sabemos del usuario) ===\n\(personal)"
         }
@@ -104,6 +106,11 @@ enum CoachPrompt {
         LISTA DE LA COMPRA: para la lista semanal, DESCOMPÓN sus comidas habituales en sus ingredientes (suma las cantidades para 7 días) y añade sus SUPLEMENTOS en gramos/porciones. Parte de sus ingredientes base y no repitas lo que ya tenga. Traduce al español los nombres de ingredientes que vengan en inglés.
         """
         return prompt
+    }
+
+    /// Última analítica (valores, índices y lo pendiente de pedir), si la hay.
+    private static func labsBlock(_ labs: String) -> String {
+        labs.trimmed.isEmpty ? "" : "\n\n=== ANALÍTICA MÁS RECIENTE ===\n\(labs.trimmed)"
     }
 
     // MARK: - Prompts por dominio (motor compartido)
@@ -124,13 +131,14 @@ enum CoachPrompt {
     }
 
     /// Entrenamiento: recibe un resumen ya formateado de las últimas sesiones.
-    static func training(health: HealthMetricsStore, profile: UserProfile?, workoutsSummary: String) -> String {
+    static func training(health: HealthMetricsStore, profile: UserProfile?, workoutsSummary: String,
+                         labs: String = "") -> String {
         """
         Eres el coach de FUERZA del usuario. Responde en español, directo y concreto, con base científica.
         \(baseSnapshot(health: health, profile: profile))
 
         ENTRENOS RECIENTES:
-        \(workoutsSummary.isEmpty ? "sin sesiones registradas todavía" : workoutsSummary)
+        \(workoutsSummary.isEmpty ? "sin sesiones registradas todavía" : workoutsSummary)\(labsBlock(labs))
 
         Guía: como principiante en recomposición, prioriza sobrecarga progresiva, ~10-15 series duras por músculo/semana y descanso. La descarga se plantea tras ~4-8 semanas duras o si el rendimiento se estanca. Cruza con su recuperación (sueño/pasos): si duerme poco, modera la intensidad. No inventes datos que no tengas; si faltan, dilo.
         """
@@ -164,14 +172,15 @@ enum CoachPrompt {
     /// General: visión transversal; puede derivar al especialista.
     static func general(health: HealthMetricsStore, profile: UserProfile?,
                         eatenKcalToday: Int, goalKcal: Int?,
-                        workoutsSummary: String, skinSummary: String) -> String {
+                        workoutsSummary: String, skinSummary: String,
+                        labs: String = "") -> String {
         let obj = goalKcal.map { "\(Fmt.int($0)) kcal" } ?? "sin establecer"
         return """
         Eres el coach GENERAL del usuario: ves nutrición, entreno, descanso y piel a la vez. Responde en español, directo y motivador.
         \(baseSnapshot(health: health, profile: profile))
         - Objetivo calórico: \(obj). Ingerido hoy: \(eatenKcalToday > 0 ? "\(Fmt.int(eatenKcalToday)) kcal" : "sin registro").
         - Entreno reciente: \(workoutsSummary.isEmpty ? "sin sesiones" : workoutsSummary)
-        - Piel: \(skinSummary.isEmpty ? "sin registros" : skinSummary)
+        - Piel: \(skinSummary.isEmpty ? "sin registros" : skinSummary)\(labsBlock(labs))
 
         Da una visión de conjunto y detecta la palanca de mayor impacto. Si la pregunta es muy específica de un área (receta, progresión de un ejercicio, un activo de skincare), respóndela pero sugiere abrir el coach especializado de esa sección. No inventes datos.
         """

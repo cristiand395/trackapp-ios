@@ -2,9 +2,8 @@
 //  WeeklyBalanceView.swift
 //  TrackApp-IOS
 //
-//  Mini balance de 7 días (§9.2, bloque derecho de la EnergyCard): número neto,
-//  línea de estado y barras divergentes por día. Estados insuficientes sustituyen
-//  todo el bloque.
+//  Balance de 7 días (§9.3, modal de detalle de energía): número neto, línea
+//  de estado y barras divergentes por día. Incluye estados insuficientes.
 //
 
 import SwiftUI

@@ -19,6 +19,7 @@ struct SettingsView: View {
     @Environment(HealthMetricsStore.self) private var health
     @Environment(FoodTotalsStore.self) private var foodTotals
     @Query private var profiles: [UserProfile]
+    @Query(sort: [SortDescriptor(\LabPanel.date, order: .reverse)]) private var labPanels: [LabPanel]
 
     // Formulario editable
     @State private var goalWeightKg: Double = 67.5
@@ -90,7 +91,8 @@ struct SettingsView: View {
         return MaintenanceResolver.resolve(
             weightKg: w, fatPct: f,
             kcalByDay: foodTotals.kcalByDay, weighIns: health.weighIns,
-            healthTDEE: health.averageTDEE())
+            healthTDEE: health.averageTDEE(), waistCmPerWeek: waistCmPerWeek,
+            stepsByDay: health.stepsByDay)
     }
 
     /// Objetivo por ritmo + guardarraíl de cintura. La tendencia observada no se
@@ -104,14 +106,13 @@ struct SettingsView: View {
             goalDate: useOptimalDate ? nil : goalDate,
             waistCmPerWeek: waistCmPerWeek)
     }
-    private var appliedKcal: Int? { goalTarget?.kcal ?? rec?.recommendedKcal }
-    private var appliedProtein: Int? { goalTarget?.proteinG ?? rec?.recommendedProteinG }
+    private var appliedKcal: Int? { goalTarget?.kcal }
+    private var appliedProtein: Int? { goalTarget?.proteinG }
 
     /// Solo existe si el adaptativo pasó cobertura, ventana y guardarraíl de BMR.
     private var adaptive: AdaptiveMaintenance.Result? {
         maintenance?.adaptive
     }
-    private var tdee: Int? { maintenance?.kcal }
 
     /// La fecha "óptima" tiene que salir del ritmo que el motor va a APLICAR de
     /// verdad. Si la deriva de un ritmo distinto (0,5 %/sem frente al 0,3 %/sem
@@ -122,18 +123,8 @@ struct SettingsView: View {
         if let weeks = goalTarget?.weeksNeeded, weeks > 0 {
             return Date().addingTimeInterval(weeks * AdaptiveGoal.secondsPerWeek)
         }
-        return RecommendationsMath.optimalGoalDate(
+        return AdaptiveGoal.optimalGoalDate(
             weightKg: currentWeightKg ?? goalWeightKg, targetWeightKg: goalWeightKg, now: Date())
-    }
-
-    /// Recomendaciones completas: requieren peso, grasa y TDEE reales.
-    private var rec: Recommendations? {
-        guard let w = currentWeightKg, let f = workingFatPct, let t = tdee else { return nil }
-        return RecommendationsMath.calc(
-            weightKg: w, fatPct: f,
-            targetWeightKg: goalWeightKg, targetFatPct: Double(goalFatPct),
-            tdee: t, goalDate: effectiveGoalDate, now: Date()
-        )
     }
 
     // Piezas independientes del TDEE (para composición y tarjeta de objetivo).
@@ -159,7 +150,9 @@ struct SettingsView: View {
                 compositionSummary
                 VStack(spacing: 10) {
                     groupRow("target", "Objetivo y nutrición", goalRowSubtitle) { activeGroup = .goal }
+                    navRow("testtube.2", "Analíticas", labsRowSubtitle) { LabsView() }
                     navRow("text.book.closed", "Contexto del Coach", "Tu perfil, hábitos y base científica") { ContextView() }
+                    navRow("dumbbell.fill", "Ajustes del entrenamiento", "Rutina, series, músculos, lesiones y herramientas") { TrainingSettingsView() }
                     navRow("leaf.fill", "Mi alimentación base", "Ingredientes, comidas y suplementos que quieres en tu dieta") { PantryView() }
                     groupRow("bell.badge.fill", "Recordatorios", reminderRowSubtitle) { activeGroup = .reminders }
                     groupRow("slider.horizontal.3", "Preferencias de la app", "Apariencia, acciones rápidas y sincronización") { activeGroup = .app }
@@ -207,10 +200,19 @@ struct SettingsView: View {
             let current = GoalProjection.current(
                 weighIns: health.weighIns, waistSamples: health.waistSamples,
                 kcalByDay: foodTotals.kcalByDay, healthTDEE: health.averageTDEE(),
+                stepsByDay: health.stepsByDay,
                 profile: profile)
             return "\(Fmt.int(current.kcal)) kcal · \(current.proteinG) g proteína al día"
         }
         return "Configura peso y grasa objetivo, medidas y recomendaciones"
+    }
+    private var labsRowSubtitle: String {
+        guard let latest = labPanels.first else {
+            return "Tus análisis de sangre: insulina, grasa visceral e hígado"
+        }
+        let flagged = latest.flagged.count
+        return "Última: \(LabPanelHeader.shortDate(latest.date)) · "
+            + (flagged == 0 ? "todo en rango" : "\(flagged) a vigilar")
     }
     private var reminderRowSubtitle: String {
         let on = (settings.mealReminderEnabled ? 1 : 0) + (settings.mondayReminderEnabled ? 1 : 0)
@@ -226,6 +228,11 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
                     switch group {
                     case .goal:
+                        WeightCompositionTile(
+                            trend: health.compositionTrend(),
+                            waist: WaistTrendMath.compute(samples: health.waistSamples),
+                            onAdjust: { showGoalSheet = true },
+                            onLogWaist: { showWaistLog = true })
                         goalDerivedGrid
                         goalSection
                         measurementsSection
@@ -262,13 +269,17 @@ struct SettingsView: View {
             }
             .sheet(isPresented: $showGoalSheet) {
                 GoalSheet(currentWeightKg: currentWeightKg, currentFatPct: currentFatPct,
+                          workingFatPct: workingFatPct,
                           goalWeightKg: $goalWeightKg, goalFatPct: $goalFatPct,
                           goalDate: $goalDate, useOptimalDate: $useOptimalDate)
             }
             .sheet(item: $selectedRow) { row in
-                if let rec {
-                    RecommendationDetail(row: row, rec: rec, goalTarget: goalTarget,
-                                         maintenanceSource: maintenance?.source,
+                if let g = goalTarget, let m = maintenance,
+                   let w = currentWeightKg, let f = workingFatPct {
+                    RecommendationDetail(row: row, goalTarget: g, bmr: m.bmr,
+                                         leanMassKg: RecommendationsMath.leanMass(weightKg: w, fatPct: f),
+                                         weightKg: w,
+                                         maintenanceSource: m.source,
                                          dailyEnergy: dailyEnergy)
                 }
             }
@@ -327,8 +338,17 @@ struct SettingsView: View {
                 InfoCard(label: "Grasa a perder", value: fatToLoseKg.map { "\(Fmt.decimal($0, places: 1)) kg" } ?? Fmt.dash)
                 InfoCard(label: "Masa magra a ganar", value: leanToGainKg.map { "\(Fmt.decimal($0, places: 1)) kg" } ?? Fmt.dash)
             }
+            if let note = coherenceNote { warningNote(note) }
             if let note = leanRealismNote { warningNote(note) }
         }
+    }
+
+    /// Peso y grasa objetivo que no encajan entre sí (el modo solo mira el peso).
+    private var coherenceNote: String? {
+        guard let w = currentWeightKg, let f = workingFatPct,
+              let issue = GoalCoherence.check(weightKg: w, fatPct: f, goalWeightKg: goalWeightKg,
+                                              goalFatPct: Double(goalFatPct)) else { return nil }
+        return GoalCoherence.message(issue, goalFatPct: goalFatPct)
     }
 
     /// La fecha se calcula con un ritmo de PESO seguro, pero la masa magra no se
@@ -441,7 +461,7 @@ struct SettingsView: View {
                     Divider().overlay(Color.hairline)
                     measureField("Cadera", text: $hipText, placeholder: "95")
                     Divider().overlay(Color.hairline)
-                    // Cintura: se registra en Salud (mismo historial que el tile de Hoy).
+                    // Cintura: se registra en Salud (mismo historial que la tarjeta de tendencia).
                     Button { showWaistLog = true } label: {
                         HStack(spacing: 8) {
                             Text("Cintura").font(.body(14)).foregroundStyle(Color.appForeground)
@@ -577,40 +597,67 @@ struct SettingsView: View {
         }
     }
 
+    /// Explica la corrección por cambio de pasos: el mantenimiento es una media de
+    /// 4 semanas y sin ella un salto de pasos se vuelve un déficit involuntario.
+    @ViewBuilder
+    private var stepShiftNote: some View {
+        if let shift = maintenance?.stepShift {
+            Text(shift.kcal > 0
+                 ? "Andas más que antes: \(Fmt.int(shift.recentAvgSteps)) pasos/día esta semana frente a \(Fmt.int(shift.baselineAvgSteps)) de media en la ventana. El mantenimiento suma \(Fmt.signedInt(shift.kcal)) kcal desde ya, sin esperar 4 semanas: así el paseo extra no se convierte en un déficit que se coma músculo."
+                 : "Andas menos que antes: \(Fmt.int(shift.recentAvgSteps)) pasos/día esta semana frente a \(Fmt.int(shift.baselineAvgSteps)) de media en la ventana. El mantenimiento resta \(Fmt.int(-shift.kcal)) kcal para no comer por encima del gasto.")
+                .font(.body(12))
+                .foregroundStyle(Color.mutedForeground)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     @ViewBuilder
     private var recommendationsSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionHeader("Recomendaciones")
-            if let rec {
+            if let g = goalTarget, let m = maintenance {
                 Text(recSubtitle)
                     .font(.body(12))
                     .foregroundStyle(Color.mutedForeground)
 
                 Card(padding: 0) {
                     VStack(spacing: 0) {
-                        recRow(.bmr, "Metabolismo basal (BMR)", "Katch-McArdle · usando tu masa magra estimada", "\(Fmt.int(rec.bmr)) kcal")
+                        recRow(.bmr, "Metabolismo basal (BMR)", "Katch-McArdle · usando tu masa magra estimada", "\(Fmt.int(m.bmr)) kcal")
                         sep
                         recRow(.tdee, "Gasto total diario (TDEE)",
-                               maintenance.map { "Estimado con \($0.source.label)" } ?? "Sin estimación fiable",
-                               "\(Fmt.int(rec.tdee)) kcal")
+                               "Estimado con \(m.source.label)",
+                               "\(Fmt.int(m.kcal)) kcal")
                         sep
-                        recRow(.balance, "Balance diario", balanceSubtitle(rec), balanceDisplayValue(rec))
+                        recRow(.balance, "Balance diario", balanceSubtitle(g), balanceDisplayValue(g))
                         sep
-                        recRow(.kcal, "Calorías objetivo/día", nil, "\(Fmt.int(appliedKcal ?? rec.recommendedKcal)) kcal", highlight: true)
+                        recRow(.kcal, "Calorías objetivo/día", nil, "\(Fmt.int(g.kcal)) kcal", highlight: true)
                         sep
-                        recRow(.protein, "Proteína objetivo/día", "2 g por kg de peso corporal", "\(appliedProtein ?? rec.recommendedProteinG) g", highlight: true)
+                        recRow(.protein, "Proteína objetivo/día", "2 g por kg de peso corporal", "\(g.proteinG) g", highlight: true)
                         sep
                         recRow(.time, "Tiempo para el peso",
-                               goalTarget?.weeksNeeded != nil
-                                 ? "al ritmo que se aplica (\(Fmt.decimal(abs(goalTarget?.targetRateKgPerWeek ?? 0), places: 2)) kg/sem)"
-                                 : "\(rec.daysToGoal) días hasta tu fecha límite",
-                               weeksLabel(rec))
+                               g.weeksNeeded != nil
+                                 ? "al ritmo que se aplica (\(Fmt.decimal(abs(g.targetRateKgPerWeek), places: 2)) kg/sem)"
+                                 : "en recomposición no aplica",
+                               weeksLabel(g))
                     }
                 }
                 if let a = adaptive {
                     Text("Mantenimiento adaptativo ≈ \(Fmt.int(a.maintenanceKcal)) kcal, con \(a.loggedDays) días completos de ingesta (media \(Fmt.int(a.avgIntakeKcal)) kcal) y tendencia de peso \(Fmt.signed(a.weeklyWeightChangeKg)) kg/sem.")
                         .font(.body(12))
                         .foregroundStyle(Color.brandText)
+                    if a.nonFatGainIgnored {
+                        Text("Tu peso sube pero la cintura baja: esa subida es agua y masa magra, no grasa, así que no se ha restado del mantenimiento. Si lo hiciera, te daría de comer por debajo de lo que gastas.")
+                            .font(.body(12))
+                            .foregroundStyle(Color.mutedForeground)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    stepShiftNote
+                    if let m = maintenance, m.raisedToFloor {
+                        Text("Ojo: el cálculo daba \(Fmt.int(a.maintenanceKcal)) kcal, un gasto de alguien en reposo casi absoluto (PAL \(Fmt.decimal(Double(a.maintenanceKcal) / Double(max(1, m.bmr)), places: 2))). Se ha subido al mínimo plausible (\(Fmt.int(m.floorKcal)) kcal = BMR × \(Fmt.decimal(MaintenanceResolver.minPAL, places: 1))). Suele significar que se registra menos comida de la que se come: pesa las raciones unos días y compruébalo.")
+                            .font(.body(12))
+                            .foregroundStyle(Color.destructive)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if let g = goalTarget {
                         Text(g.reason)
                             .font(.body(12))
@@ -619,6 +666,7 @@ struct SettingsView: View {
                         surplusLine(g)
                     }
                 } else {
+                    stepShiftNote
                     let coverage = AdaptiveMaintenance.coverage(kcalByDay: foodTotals.kcalByDay)
                     Text("TDEE provisional de Salud. El adaptativo se activará con al menos \(AdaptiveMaintenance.minLoggedDays) días completos, ≥\(Int(AdaptiveMaintenance.minCompleteness * 100))% de cobertura y ~3 semanas de pesajes. Ahora: \(coverage.loggedDays)/\(AdaptiveMaintenance.minLoggedDays) días · \(Int((coverage.completeness * 100).rounded()))% de cobertura.")
                         .font(.body(12))
@@ -658,9 +706,9 @@ struct SettingsView: View {
     }
 
     /// Semanas al ritmo que se aplica de verdad, no al que pediría la fecha.
-    private func weeksLabel(_ rec: Recommendations) -> String {
-        if let w = goalTarget?.weeksNeeded { return "\(Int(w.rounded())) semanas" }
-        return rec.weeksNeeded > 0 ? "\(rec.weeksNeeded) semanas" : Fmt.dash
+    private func weeksLabel(_ g: GoalTarget) -> String {
+        if let w = g.weeksNeeded { return "\(Int(w.rounded())) semanas" }
+        return Fmt.dash
     }
 
     private var recEmptyMessage: String {
@@ -696,28 +744,14 @@ struct SettingsView: View {
         }
     }
 
-    private func balanceSubtitle(_ rec: Recommendations) -> String {
-        if let g = goalTarget {
-            switch g.mode {
-            case .bulk: return "Ritmo objetivo \(Fmt.signed(g.targetRateKgPerWeek)) kg/sem"
-            case .cut: return "Ritmo objetivo \(Fmt.signed(g.targetRateKgPerWeek)) kg/sem"
-            case .recomp: return "Mantenimiento + proteína alta"
-            }
-        }
-        switch rec.mode {
-        case .bulk: return "Superávit ligero para ganar músculo"
-        case .cut: return "Déficit · máx. 750 kcal/día"
+    private func balanceSubtitle(_ g: GoalTarget) -> String {
+        switch g.mode {
+        case .bulk, .cut: return "Ritmo objetivo \(Fmt.signed(g.targetRateKgPerWeek)) kg/sem"
         case .recomp: return "Mantenimiento + proteína alta"
         }
     }
-    private func balanceDisplayValue(_ rec: Recommendations) -> String {
-        if let g = goalTarget {
-            return g.mode == .recomp ? "Mantenimiento" : Fmt.signedInt(g.balanceKcal) + " kcal"
-        }
-        switch rec.mode {
-        case .recomp: return "Mantenimiento"
-        default: return Fmt.signedInt(rec.energyDelta) + " kcal"
-        }
+    private func balanceDisplayValue(_ g: GoalTarget) -> String {
+        g.mode == .recomp ? "Mantenimiento" : Fmt.signedInt(g.balanceKcal) + " kcal"
     }
 
     private func recRow(_ row: RecRow, _ title: String, _ sub: String?, _ value: String, highlight: Bool = false) -> some View {
@@ -964,7 +998,7 @@ struct SettingsView: View {
         target.hipCm = hipCmValue
         // goalsUpdatedAt solo se toca al recalcular recomendaciones (§12.8), lo que
         // requiere datos reales de peso/grasa/actividad.
-        if rec != nil, let kcal = appliedKcal, let protein = appliedProtein {
+        if let kcal = appliedKcal, let protein = appliedProtein {
             target.goalKcal = kcal
             target.goalProteinG = protein
             target.goalsUpdatedAt = Date()
@@ -994,7 +1028,7 @@ struct SettingsView: View {
     /// Aplica el objetivo recomendado (basado en tu gasto real) al perfil, sin tocar
     /// preferencias ni keys. El anillo de Hoy pasa a reflejarlo.
     private func applyRecommendedGoal() {
-        guard rec != nil, let kcal = appliedKcal, let protein = appliedProtein else { return }
+        guard let kcal = appliedKcal, let protein = appliedProtein else { return }
         let target = profile ?? {
             let p = UserProfile(); context.insert(p); return p
         }()

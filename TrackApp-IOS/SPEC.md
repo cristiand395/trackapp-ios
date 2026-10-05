@@ -18,16 +18,16 @@ la UI está **en español** y los números usan formato español (punto de miles
 Funcionalidad:
 
 1. **Hoy** (dashboard): anillo de energía del día (kcal comidas vs objetivo ajustado por
-   actividad), balance semanal de 7 días, tendencia de peso/composición (28 días), macros del día,
-   actividad (pasos/kcal activas/sueño) y lista de comidas de hoy (editar/repetir/borrar).
+   actividad), balance semanal de 7 días, macros del día, actividad (pasos/kcal activas/sueño)
+   y lista de comidas de hoy (editar/repetir/borrar).
 2. **Comidas**: registro por texto o foto (Gemini 2.5 Flash + USDA FoodData Central), comidas
    guardadas y suplementos reutilizables, preview editable con desglose por ingrediente.
 3. **Coach**: chat con Gemini con contexto real del usuario (peso, objetivos, ingesta, actividad)
    y dos documentos markdown editables ("Contexto personal" y "Base científica") que el coach
    puede proponer actualizar.
-4. **Ajustes**: composición actual, editor de objetivo (peso/grasa/fecha con wheel pickers),
-   recomendaciones calculadas (BMR/TDEE/kcal/proteína) con modales explicativos y gráfica de
-   gasto, preferencias de comida, API keys y apariencia.
+4. **Ajustes**: composición actual y su tendencia (28 días), editor de objetivo
+   (peso/grasa/fecha con wheel pickers), recomendaciones calculadas (BMR/TDEE/kcal/proteína)
+   con modales explicativos y gráfica de gasto, preferencias de comida, API keys y apariencia.
 
 **Cambio arquitectónico central**: la web recibía los datos de Apple Health por HTTP (app
 "Health Auto Export" → `POST /api/health/sync` → Postgres). La app nativa **lee HealthKit
@@ -76,7 +76,7 @@ HealthTracker/
 ├── Domain/                           // LÓGICA PURA portada 1:1 de la web (§6) — sin I/O, 100% testeable
 │   ├── Balance.swift                 // objetivo ajustado, balance semanal
 │   ├── WeightTrend.swift             // regresión de composición
-│   ├── Recommendations.swift         // BMR/TDEE/modos/kcal/proteína
+│   ├── Recommendations.swift         // masa magra + BMR compartidos (motor: AdaptiveGoal)
 │   └── FoodMath.swift                // computeTotals, scaleBreakdown, redondeos
 ├── Services/
 │   ├── HealthKitService.swift        // única puerta a HealthKit (queries, observers, permisos)
@@ -262,9 +262,6 @@ crashea ni bloquea por falta de permisos.
 | `TREND_MIN_SPAN_DAYS` | 18 | Span mínimo de la tendencia |
 | `RECOMP_DEADBAND_KG` | 0.5 | Cambio < 0.5 kg = "estable" |
 | `KCAL_PER_KG` | 7700 | kcal por kg de peso |
-| `SAFE_RATE_PER_WEEK` | 0.005 | Ritmo seguro: 0,5 % del peso/semana |
-| `MAX_DEFICIT` | 750 kcal/día | Déficit máximo |
-| `MIN_SURPLUS / MAX_SURPLUS` | 100 / 500 kcal/día | Superávit acotado (lean bulk) |
 | `MAINTENANCE_DEADBAND_KG` | 0.5 | \|Δpeso\| ≤ 0.5 ⇒ recomposición |
 | `MIN_KCAL` | 1400 | Suelo de kcal objetivo |
 | `GOALS_REFRESH_DAYS` | 7 | Recalcular recomendaciones si tienen ≥ 7 días |
@@ -303,23 +300,29 @@ crashea ni bloquea por falta de permisos.
 - **TDEE medido** (no fórmula de multiplicadores): `tdee = round(avg(restingKcal)) + round(avg(activeKcal))`
   sobre los días con datos (ventana 90 días §5.3). Cada media se redondea **por separado**.
 - Defaults: `targetFatPct = goalBodyFatPct ?? 15`; `targetWeightKg = goalWeightKg ?? pesoActual`
-  (sin peso objetivo ⇒ mantenimiento/recomp, no cut); `goalDate = goalDate ?? optimalGoalDate(...)`.
-- `optimalGoalDate(weightKg, targetWeightKg, now)`:
-  - Δ > 0.5 kg (ganar): `days = ceil((Δ / (weightKg × 0.005)) × 7)`
-  - Δ < −0.5 kg (perder): `weeklyLossKg = 750×7/7700 ≈ 0.682`; `days = ceil((|Δ| / weeklyLossKg) × 7)`
-  - si no: `days = 0` (hoy). Devuelve fecha ISO.
-- `calcRecommendations(weightKg, fatPct, targetWeightKg, targetFatPct, tdee, goalDate, now)`:
-  - `daysToGoal = max(1, round((goalDate − now) / 86_400_000 ms))`, `weeks = daysToGoal/7`,
-    `safeWeeklyRateKg = weightKg × 0.005`.
-  - **bulk** (Δ > 0.5): `weeklyGain = min(Δ/weeks, safeWeeklyRateKg)`;
-    `energyDelta = clamp(round(weeklyGain × 7700 / 7), 100, 500)`; `weeksNeeded = round(Δ/weeklyGain)`.
-  - **cut** (Δ < −0.5): `rawDeficit = |Δ| × 7700 / daysToGoal`; `safeDeficit = min(rawDeficit, 750)`;
-    `energyDelta = −round(safeDeficit)`; `weeksNeeded = round(|Δ| / (safeDeficit × 7 / 7700))`.
-  - **recomp** (resto): `energyDelta = 0`, `weeksNeeded = 0`.
-  - `recommendedKcal = max(1400, tdee + energyDelta)`;
-    `recommendedProteinG = round(leanMassKg × 2.2)`.
-  - Salidas auxiliares (1 decimal): `fatToLoseKg = max(0, grasaActualKg − grasaObjetivoKg)`,
-    `leanToGainKg = max(0, magraObjetivoKg − magraActualKg)`, `weightDeltaKg`.
+  (sin peso objetivo ⇒ mantenimiento/recomp, no cut).
+- **Un solo motor**: kcal/proteína/balance/semanas salen SIEMPRE de `AdaptiveGoal.compute`
+  (§6.4-bis: ritmo 0,3 %/sem en bulk, tope +15 % del mantenimiento, guardarraíl de cintura,
+  suelo en mantenimiento). La calculadora heredada de la web (`calcRecommendations`,
+  0,5 %/sem, superávit 100-500, déficit 750) se retiró: convivían dos motores con
+  constantes distintas y enseñaban números incompatibles en la misma pantalla.
+- **Corrección por cambio de pasos** (`StepShift`, aplicada en `MaintenanceResolver` a
+  cualquier fuente): el mantenimiento es una media de ~4 semanas y tarda un mes en
+  reflejar un cambio de rutina. Se suma `(media pasos 7 d − media pasos de la ventana) ×
+  ActivityBurn.kcalPerStep(peso)`, acotado a ±400 kcal, ignorando diferencias < 1.000
+  pasos y exigiendo ≥ 5 días recientes y ≥ 14 de ventana con dato. Se apaga sola cuando
+  la ventana ya contiene el nuevo nivel. Evita que andar más convierta la recomposición
+  en un déficit involuntario.
+- **Coherencia peso/grasa objetivo** (`GoalCoherence`): el modo solo depende del peso, así
+  que se descompone el objetivo en masa magra y grasa y se avisa (en «Tu objetivo» y en
+  Ajustes) si pide perder > 0,5 kg de magra (con el peso mínimo que la conserva), ganar
+  magra mientras baja el peso, o subir > 0,5 kg de grasa. Solo avisa; no cambia las kcal.
+- `AdaptiveGoal.optimalGoalDate(weightKg, targetWeightKg, now)`: fecha al ritmo por
+  defecto del motor (`defaultRateKgPerWeek`: bulk `min(0.40, max(0.10, peso×0.003))`;
+  cut `min(0.70, max(0.30, peso×0.006))`); `days = ceil(|Δ| / rate × 7)`; recomp ⇒ hoy.
+- Salidas auxiliares (1 decimal, calculadas aparte en Ajustes): `fatToLoseKg =
+  max(0, grasaActualKg − grasaObjetivoKg)`, `leanToGainKg = max(0, magraObjetivoKg −
+  magraActualKg)`.
 - **`refreshGoalsIfStale`** (tras cada refresco de HealthKit): si `goalKcal != nil` y
   `goalsUpdatedAt` < 7 días → no hacer nada. Si no (o nunca hubo objetivo) y hay datos
   suficientes (peso + grasa + tdee) → recalcular y **persistir** `goalKcal`/`goalProteinG` +
@@ -443,28 +446,29 @@ Columna única scrolleable (ancho de contenido ~max 400pt centrado), padding hor
 separación entre secciones 20pt. **Orden visual exacto** (de arriba a abajo):
 
 1. **Header**
-2. Sección **ENERGÍA**: EnergyCard (ring + balance 7 días) y debajo tile "Peso y composición"
-3. Sección **MACROS**: 3 tarjetas de barras
-4. Sección **ACTIVIDAD**: 3 tarjetas stat
-5. Sección **COMIDAS**: encabezado con acción "Añadir" + lista del día
+2. Sección **ENERGÍA**: EnergyCard (ring + resumen de los 4 macros)
+3. Sección **ACTIVIDAD**: 3 tarjetas stat
+4. Sección **COMIDAS**: encabezado con acción "Añadir" + lista del día
 
 Los títulos de sección: texto 12pt semibold **UPPERCASE** tracking amplio, color muted
-("Energía", "Macros", "Actividad", "Comidas").
+("Energía", "Actividad", "Comidas").
 
 ### 9.1 Header
 
 - Línea 1 (eyebrow): fecha larga en mayúsculas, 12pt medium tracking amplio muted
   (ej. "VIERNES, 4 DE JULIO").
-- Línea 2: **"Hoy"** — 34pt bold, fuente display.
-- Línea 3: "Actualizado {hace X}" (12pt muted) — último refresco de HealthKit; oculto si aún no
+- Línea 2: "Actualizado {hace X}" (12pt muted) — último refresco de HealthKit; oculto si aún no
   hay lectura. Relativo: minutos si < 60, horas si < 24 h, si no días.
+- No se repite el título "Hoy": la fecha y la pestaña activa ya dan ese contexto y permiten
+  que la información diaria empiece más arriba.
 - Derecha: botón de apariencia (§12.7) — círculo 40pt con icono sol/luna.
 
-### 9.2 EnergyCard (ring + balance semanal)
+### 9.2 EnergyCard (ring + macros)
 
 Tarjeta con decoración: círculo difuso verde (`Brand` al 15 %, blur grande) asomando por la
-esquina superior izquierda, recortado por el clip de la tarjeta. Si hay objetivo, la tarjeta es
-**tappable** (abre el modal §9.3) y muestra un chevron `chevron.right` arriba a la derecha.
+esquina superior izquierda, recortado por el clip de la tarjeta. La tarjeta es **tappable**
+(abre el modal §9.3 cuando hay objetivo; si no, abre su configuración) y muestra un chevron
+`chevron.right` arriba a la derecha.
 
 **Izquierda — Energy ring** (SwiftUI `Circle().trim` + `AngularGradient`/`LinearGradient`):
 
@@ -475,12 +479,28 @@ esquina superior izquierda, recortado por el clip de la tarjeta. Si hay objetivo
   y debajo "de {goal} kcal" (o "kcal hoy" si no hay objetivo), 11pt muted.
 - El arco se anima de 0→pct en **1.2 s** con easing `timingCurve(0.22, 1, 0.36, 1)`. Respetar
   Reduce Motion (sin animación). Animar solo la primera aparición por sesión de la vista.
-- Bajo el ring, pill de estado: "**{n} restantes**" (fondo `Brand` 12 %, texto brand) o
-  "**+{n} de más**" (fondo `Destructive` 10 %, texto destructive).
-- Si `activityBonus > 0`, debajo: pill "**+{bonus} por actividad**" con icono `flame.fill`
-  color `Kcal` (fondo brand 12 %, texto brand, 10pt semibold).
+- El balance diario (restantes/de más), el bonus de actividad y cualquier recomendación
+  contextual se reservan para el modal; la portada mantiene solo kcal + macros.
 
-**Derecha — mini balance 7 días** (columna flexible):
+**Derecha — resumen compacto de macros** (columna flexible):
+
+- Header "MACROS" y cuatro filas: Proteína, Carbos, Grasas y Fibra.
+- Cada fila muestra color semántico, `{comido}/{objetivo} g` y barra de progreso de 5pt.
+- Proteína/carbohidratos/grasas se vuelven destructive al superar su objetivo; en fibra,
+  superar el objetivo es positivo.
+
+### 9.3 Modal "Detalle de energía" (sheet al tocar la EnergyCard)
+
+Solo disponible si hay objetivo. `.sheet` grande y scrolleable. Contenido:
+
+- Título: **"Detalle de energía"**.
+- Párrafo (13pt muted): "Tu objetivo base ya incluye tu actividad media. Solo se suma lo que hoy
+  te has movido por encima de esa media; el gasto activo nunca se resta."
+- Desglose en filas (etiqueta izquierda, valor tabular derecha): objetivo base, bonus por
+  actividad, objetivo de hoy, comido y restantes/de más.
+- Nota contextual con el cálculo del bonus de actividad.
+- Sección **MACROS DE HOY** con las tarjetas detalladas de proteína, carbohidratos, grasas y fibra.
+- Sección **BALANCE DE 7 DÍAS**:
 
 - Fila: "BALANCE 7 DÍAS" (11pt medium uppercase muted) + a la derecha "{logged}/{total} d"
   (10pt tabular muted).
@@ -495,31 +515,12 @@ esquina superior izquierda, recortado por el clip de la tarjeta. Si hay objetivo
   `Brand` sólido; `net < 0` → hacia ABAJO en `Brand` al 55 % (verde translúcido, no rojo); día
   sin registro → puntito redondo `Muted` en el centro. Debajo de cada barra, la inicial del día
   (9pt medium): sáb/dom en verde (BrandText), resto muted.
-- **Estados insuficientes** (sustituyen todo el bloque derecho): sin objetivo → texto 12pt muted:
-  "Configura tu objetivo para ver el balance" con "Configura tu objetivo" como link (verde,
-  subrayado) a Ajustes; con objetivo pero < 3 días → "Registra {3 − loggedDays} días más para
+- **Estados insuficientes**: con < 3 días → "Registra {3 − loggedDays} días más para
   ver el balance".
 
-### 9.3 Modal "Objetivo de hoy" (sheet al tocar la EnergyCard)
+### 9.4 Tarjeta "Peso y composición"
 
-Solo disponible si hay objetivo. `.sheet` con detent medio. Contenido:
-
-- Título: **"Objetivo de hoy"** (display bold).
-- Párrafo (13pt muted): "Tu objetivo base ya incluye tu actividad media. Solo se suma lo que hoy
-  te has movido por encima de esa media; el gasto activo nunca se resta."
-- Desglose en filas (etiqueta izquierda, valor tabular derecha):
-  "Objetivo base" → `{goalKcal} kcal`; "Bonus por actividad" → `+{bonus} kcal`;
-  separador; "**Objetivo de hoy**" → `{adjusted} kcal` (fila final en bold verde).
-- Nota contextual (11pt muted), según datos:
-  - sin actividad hoy: "Aún sin actividad registrada hoy: sin bonus por ahora."
-  - sin media: "Sin media de actividad todavía para comparar."
-  - con bonus: "Bonus = activas hoy − tu media = {X} − {Y} = +{Z} kcal."
-  - hoy ≤ media: "Hoy ({X}) ≤ tu media ({Y}): sin bonus."
-- Pie: "Comido {n} kcal" + "{n} restantes" / "{n} de más".
-
-### 9.4 Tile "Peso y composición"
-
-Tarjeta bajo la EnergyCard:
+La tarjeta se muestra como primer bloque de **Ajustes › Objetivo y nutrición**, no en Hoy:
 
 - Header: icono `waveform.path.ecg` (web: Activity) + "**Peso y composición**" (14pt semibold) +
   meta derecha "{points} pesajes · {days}d" (singular "pesaje" si 1; "28 días" si insuficiente).
@@ -537,7 +538,7 @@ Tarjeta bajo la EnergyCard:
 - Estados vacíos: < 2 pesajes → "Registra tu peso para ver la tendencia."; si no llega a
   mínimos → "Necesito ~3 semanas de pesajes para ver la tendencia (llevas {n})."
 
-### 9.5 Sección Macros
+### 9.5 Macros detallados del modal
 
 Grid de 3 tarjetas iguales (Proteína / Carbohidratos / Grasas):
 
@@ -562,6 +563,11 @@ Grid de 3 tarjetas stat:
 
 Label 11pt uppercase muted; valor 20pt bold display tabular. Sin dato (nil **o 0** en sueño —
 comportamiento web preservado) → "—".
+
+La tarjeta **Sueño** es tappable y muestra `chevron.right`. Al tocarla abre el modal
+**"Sueño y descanso"** con la antigua tarjeta de explicación: media de siete noches, última
+noche, número de noches cortas, regularidad y recomendación contextual. La tarjeta detallada
+ya no aparece como sección independiente en Hoy; el modal también conserva su estado sin datos.
 
 ### 9.7 Sección Comidas
 
@@ -830,6 +836,9 @@ Plantillas de documento vacío (usadas como base y como placeholder de los edito
 
 Título "**Ajustes**" + botón de apariencia. **Orden visual exacto**:
 
+Dentro de **Objetivo y nutrición**, la tarjeta "Peso y composición" (§9.4) aparece primero;
+desde ella se puede registrar cintura o abrir directamente el editor del objetivo.
+
 ### 12.1 InfoCards de composición (grid 2×2)
 
 "Peso actual" / "Grasa actual" / "Grasa a perder" / "Músculo a ganar". Cada card: label 11pt
@@ -867,9 +876,9 @@ explicativo con secciones **QUÉ ES / FÓRMULA / CON TUS DATOS**):
 |---|---|---|
 | "Metabolismo basal (BMR)" | "Katch-McArdle · usando tu masa magra real" | `{bmr} kcal` |
 | "Gasto total diario (TDEE)" | "Media real de tus registros de actividad" | `{tdee} kcal` |
-| "Balance diario" | dinámico: "Superávit ligero para ganar músculo" / "Déficit · máx. 750 kcal/día" / "Mantenimiento + proteína alta" | `+{n}` / `−{n}` / "Mantenimiento" |
-| "Calorías objetivo/día" (highlight brand 8 %) | — | `{recommendedKcal} kcal` |
-| "Proteína objetivo/día" (highlight) | "2.2 g por kg de masa magra" | `{recommendedProteinG} g` |
+| "Balance diario" | dinámico: "Ritmo objetivo ±n kg/sem" / "Mantenimiento + proteína alta" | `+{n}` / `−{n}` / "Mantenimiento" |
+| "Calorías objetivo/día" (highlight brand 8 %) | — | `{goalTarget.kcal} kcal` |
+| "Proteína objetivo/día" (highlight) | "2 g por kg de peso corporal" | `{goalTarget.proteinG} g` |
 | "Tiempo estimado" | — | "{n} semanas" o "—" |
 
 Hint bajo la tabla: "Toca cualquier fila para ver su fórmula con tus datos."
@@ -913,13 +922,51 @@ Botón pill grande "**Guardar ajustes**" (pending "Guardando…"); feedback inli
 correctamente." / error "No se pudo guardar: {detalle≤220}". (`goalsUpdatedAt` solo se toca
 cuando se recalculan recomendaciones — no en cada guardado de preferencias.)
 
+### 12.9 Analíticas (registro de análisis de sangre)
+
+Fila "**Analíticas**" en la lista principal de Ajustes (push a `LabsView`). Subtítulo: "Última:
+{fecha} · {n} a vigilar" o "todo en rango".
+
+- **Modelo**: `LabPanel` (SwiftData), uno por informe: fecha, origen, `fasting`,
+  `trainedWithin72h`, datos del mismo día opcionales (peso, talla, cintura, tensión, pulso), nota y
+  los valores como `[LabResult]` serializado en `resultsData` (el catálogo crece sin migrar).
+  `LabResult` guarda el valor y, si se copió, el rango impreso por el laboratorio, que manda sobre
+  el del catálogo.
+- **Catálogo** (`Domain/LabMarkers.swift`): 40 marcadores en 7 categorías, con unidad de
+  laboratorio español, rango por defecto, `lowMatters` (un TG o una GPT bajos no se marcan) y un
+  `targetHigh` más estricto solo con base publicada (glucosa ≤ 99, ADA; GPT ≤ 33 en hombres, ACG
+  2017). Lectura por valor: en rango / sobre objetivo / bajo / alto.
+- **Índices** (`Domain/LabIndices.swift`): TyG = ln(TG × glucosa / 2) (gris 8,5, alto 8,8);
+  TG/HDL en mg/dL (gris 2, alto 3); VAI de hombre (Amato 2010; gris 1,5, alto 2,23); HOMA-IR =
+  glucosa × insulina / 405 (gris 2,5, alto 3,8); FLI (Bedogni 2006; gris 30, alto 60). VAI y FLI
+  usan la cintura del informe o la medición de Salud más cercana (±21 días) y el IMC del informe
+  o talla del perfil + pesaje cercano.
+- **Para la próxima analítica**: repetir lo marcado en la última, CK si GOT o GPT salieron
+  marcadas, y lo recomendable nunca medido, agrupado por quién lo pide (cabecera / endocrino /
+  opcional), con consejos de preparación (ayunas, 5-7 días sin pesas para GOT/GPT/CK, hormonas
+  a primera hora).
+- **Evolución**: rejilla por informe con TyG, TG/HDL, VAI y cintura. Tocar un valor del detalle
+  abre su historia entre informes (gráfica desde 2 puntos).
+- **Coach**: los prompts nutrición, entreno y general reciben la última analítica (valores
+  marcados, índices, notas y lo pendiente) vía `LabSummary.coachText`.
+- **Precarga local**: `LabSeeder` lee `Resources/LabSeed.json` si existe y mete cada informe una
+  sola vez (no resucita uno borrado). Ese archivo está en `.gitignore`: los valores de salud no van
+  al repositorio.
+- Verificación de dominio: `./verify-lab-math.sh`.
+
 ---
 
 ## 13. Servicios externos
 
 ### 13.1 Gemini (Google Generative Language API)
 
-- Endpoint: `POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent`
+- Endpoint: `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent`
+  - Texto y chat: `gemini-3.8-flash`.
+  - Reintentos: ante HTTP 429/500/503/504 se reintenta una vez tras 2 s con el mismo
+    modelo y después con `gemini-3.7-flash` y `gemini-3.6-flash` (1 s entre ellos); cualquier otro error se propaga sin reintentar.
+  - Fotos (plato §10.4 y tabla nutricional §10.6): `gemini-3.8-flash`, con
+    `generationConfig.mediaResolution: MEDIA_RESOLUTION_HIGH`; el análisis de plato añade
+    `thinkingConfig.thinkingLevel: MEDIUM` para mejorar la estimación de porciones.
 - Header: `x-goog-api-key: {key}` + `Content-Type: application/json`.
 - **Chat**: body `{ systemInstruction: {parts:[{text: systemPrompt}]}, contents: [...] }`;
   roles: `assistant → "model"`, `user → "user"`; sin temperature/safetySettings/maxTokens.
@@ -1004,7 +1051,7 @@ Rules:
 7. Animaciones baratas: el ring es un `Circle().trim` — no Canvas ni timeline salvo necesidad.
 8. **Tests**: unit tests de TODO §6 (balance, tendencia, recomendaciones, food math) con casos
    fijados (p. ej.: `adjustedGoalForDay(2000, 900, 500) == 2400`; clamp inferior:
-   `adjustedGoalForDay(2000, 0, 800) == 1500`; `calcRecommendations` en modo cut/bulk/recomp;
+   `adjustedGoalForDay(2000, 0, 800) == 1500`; `AdaptiveGoal.compute` en modo cut/bulk/recomp;
    `computeTotals` con redondeo por paso).
 
 ---

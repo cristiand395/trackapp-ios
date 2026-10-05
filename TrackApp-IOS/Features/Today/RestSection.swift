@@ -101,3 +101,30 @@ struct RestSection: View {
         }
     }
 }
+
+/// Hoja de detalle abierta desde la tarjeta Sueño de la sección Actividad.
+struct SleepDetailSheet: View {
+    let insight: SleepInsight
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                RestSection(insight: insight)
+                    .padding(20)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .background(Color.appBackground)
+            .navigationTitle("Sueño y descanso")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Listo") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+}

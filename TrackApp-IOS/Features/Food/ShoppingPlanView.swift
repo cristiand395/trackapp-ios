@@ -37,7 +37,8 @@ struct ShoppingPlanView: View {
     private var target: GoalProjection.Result {
         GoalProjection.current(weighIns: health.weighIns, waistSamples: health.waistSamples,
                                kcalByDay: foodTotals.kcalByDay,
-                               healthTDEE: health.averageTDEE(), profile: profile)
+                               healthTDEE: health.averageTDEE(),
+                               stepsByDay: health.stepsByDay, profile: profile)
     }
 
     /// Reparto propuesto para la selección actual.

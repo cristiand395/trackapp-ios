@@ -2,9 +2,10 @@
 //  EnergyCard.swift
 //  TrackApp-IOS
 //
-//  Tarjeta de energía (§9.2): ring a la izquierda + mini balance 7 días a la
-//  derecha, con decoración de círculo verde difuso en la esquina superior
-//  izquierda. Tappable (abre §9.3) si hay objetivo.
+//  Tarjeta de energía (§9.2): ring a la izquierda con lo que queda del día
+//  debajo, y resumen de macros a la derecha. El balance semanal vive en el
+//  modal §9.3, pero la diferencia con el objetivo se queda aquí: es el número
+//  que decide la siguiente comida y no debe costar un toque leerlo.
 //
 
 import SwiftUI
@@ -19,16 +20,19 @@ struct EnergyCard: View {
     let eatenKcal: Int
     let baseGoalKcal: Int?
     let adjustedGoalKcal: Int?
-    let activityBonus: Int
-    let remaining: Int?
-    let balance: WeekBalance
+    let macros: TodayMacros
 
-    /// Aviso opcional bajo el anillo (caminata para compensar, o nota de objetivo bajo).
-    var hint: EnergyHint? = nil
     var onTapGoal: () -> Void = {}
     var onConfigureGoal: () -> Void = {}
 
     private var hasGoal: Bool { baseGoalKcal != nil }
+
+    /// Lo que queda para el objetivo (negativo = pasado). Se deriva aquí en vez
+    /// de recibirse: son dos valores que la tarjeta ya tiene.
+    private var remaining: Int? {
+        guard let goal = adjustedGoalKcal else { return nil }
+        return goal - eatenKcal
+    }
 
     var body: some View {
         content
@@ -36,59 +40,35 @@ struct EnergyCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(cardBackground)
             .overlay(alignment: .topTrailing) {
-                if hasGoal {
-                    Image(systemName: "chevron.right")
-                        .font(.body(13, weight: .semibold))
-                        .foregroundStyle(Color.mutedForeground)
-                        .padding(14)
-                }
+                Image(systemName: "chevron.right")
+                    .font(.body(13, weight: .semibold))
+                    .foregroundStyle(Color.mutedForeground)
+                    .padding(14)
             }
             .contentShape(RoundedRectangle(cornerRadius: Radius.card))
-            .onTapGesture { if hasGoal { onTapGoal() } }
-            .accessibilityAddTraits(hasGoal ? .isButton : [])
+            .onTapGesture { hasGoal ? onTapGoal() : onConfigureGoal() }
+            .accessibilityAddTraits(.isButton)
     }
 
     private var content: some View {
-        VStack(spacing: 12) {
-            HStack(alignment: .top, spacing: 16) {
-                // Izquierda: ring + pills
-                VStack(spacing: 10) {
-                    EnergyRing(eatenKcal: eatenKcal, goalKcal: adjustedGoalKcal)
-
-                    if let remaining, hasGoal {
-                        if remaining >= 0 {
-                            Pill(text: "\(Fmt.int(remaining)) restantes", color: .brand)
-                        } else {
-                            Pill(text: "\(Fmt.int(abs(remaining))) de más",
-                                 color: .destructive, backgroundOpacity: 0.10)
-                        }
-                    }
-
-                    if activityBonus > 0 {
-                        Pill(text: "\(Fmt.signedInt(activityBonus)) por actividad",
-                             systemImage: "flame.fill",
-                             color: .brand,
-                             font: .body(10, weight: .semibold))
+        HStack(alignment: .center, spacing: 16) {
+            // Izquierda: lectura energética inmediata.
+            VStack(spacing: 10) {
+                EnergyRing(eatenKcal: eatenKcal, goalKcal: adjustedGoalKcal)
+                if let remaining, hasGoal {
+                    if remaining >= 0 {
+                        Pill(text: "\(Fmt.int(remaining)) restantes", color: .brand)
+                    } else {
+                        Pill(text: "\(Fmt.int(abs(remaining))) de más",
+                             color: .destructive, backgroundOpacity: 0.10)
                     }
                 }
-                .frame(maxWidth: .infinity)
-
-                // Derecha: mini balance 7 días
-                WeeklyBalanceView(balance: balance, hasGoal: hasGoal, onConfigureGoal: onConfigureGoal)
-                    .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .frame(maxWidth: .infinity)
 
-            // Aviso informativo bajo el anillo (compensar exceso / objetivo bajo).
-            if let hint {
-                HStack(spacing: 6) {
-                    Image(systemName: hint.icon)
-                    Text(hint.text)
-                    Spacer(minLength: 0)
-                }
-                .font(.body(12))
-                .foregroundStyle(hint.isWarning ? Color.destructive : Color.mutedForeground)
-                .padding(.top, 2)
-            }
+            // Derecha: macros que guían la siguiente comida.
+            CompactMacrosSummary(macros: macros)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -107,19 +87,15 @@ struct EnergyCard: View {
 }
 
 #Preview {
-    var wb = WeekBalance()
-    wb.status = .onTrack
-    wb.net = 300
-    wb.loggedDays = 6
-    wb.days = [
-        .init(weekdayIndex: 6, net: 300), .init(weekdayIndex: 0, net: -450),
-        .init(weekdayIndex: 1, net: 120), .init(weekdayIndex: 2, net: nil),
-        .init(weekdayIndex: 3, net: 200), .init(weekdayIndex: 4, net: -150),
-        .init(weekdayIndex: 5, net: 80)
-    ]
-
-    return EnergyCard(eatenKcal: 419, baseGoalKcal: 1903, adjustedGoalKcal: 2023,
-                      activityBonus: 120, remaining: 1604, balance: wb)
+    return EnergyCard(eatenKcal: 2287, baseGoalKcal: 1903, adjustedGoalKcal: 2132,
+                      macros: {
+        var value = TodayMacros()
+        value.protein = .init(eaten: 88, goal: 132)
+        value.carbs = .init(eaten: 190, goal: 268)
+        value.fat = .init(eaten: 36, goal: 59)
+        value.fiber = .init(eaten: 17, goal: 30)
+        return value
+    }())
         .padding()
         .background(Color.appBackground)
 }

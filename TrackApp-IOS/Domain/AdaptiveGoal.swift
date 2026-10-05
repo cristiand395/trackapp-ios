@@ -49,6 +49,25 @@ enum AdaptiveGoal {
     static let maxCleanSurplusPct = 0.15   // tope de superávit para ganancia limpia
     static let minKcal = 1400
 
+    /// Ritmo semanal por defecto del motor para cada dirección (kg/sem, siempre
+    /// positivo). El mismo que aplica `compute` sin fecha objetivo.
+    static func defaultRateKgPerWeek(weightKg: Double, delta: Double) -> Double {
+        if delta > 0.5 { return min(0.40, max(0.10, weightKg * leanGainPct)) }
+        if delta < -0.5 { return min(maxCutKgPerWeek, max(0.30, weightKg * cutPct)) }
+        return 0
+    }
+
+    /// Fecha "óptima" para el peso objetivo AL RITMO QUE EL MOTOR APLICA. Antes
+    /// salía de la calculadora heredada (0,5 %/sem, déficit 750): enseñaba fechas
+    /// incompatibles con las kcal de este motor.
+    static func optimalGoalDate(weightKg: Double, targetWeightKg: Double, now: Date) -> Date {
+        let delta = targetWeightKg - weightKg
+        let rate = defaultRateKgPerWeek(weightKg: weightKg, delta: delta)
+        guard rate > 0 else { return now }
+        let days = Int((abs(delta) / rate * 7).rounded(.up))
+        return Calendar.current.date(byAdding: .day, value: days, to: now) ?? now
+    }
+
     private static func fmt1(_ x: Double) -> String {
         String(format: "%.1f", (x * 10).rounded() / 10)
     }
@@ -73,8 +92,8 @@ enum AdaptiveGoal {
         // fecha agresiva no puede convertir una ganancia magra en engorde.
         var targetRate: Double
         switch mode {
-        case .bulk:  targetRate = min(0.40, max(0.10, weightKg * leanGainPct))
-        case .cut:   targetRate = -min(maxCutKgPerWeek, max(0.30, weightKg * cutPct))
+        case .bulk:  targetRate = defaultRateKgPerWeek(weightKg: weightKg, delta: delta)
+        case .cut:   targetRate = -defaultRateKgPerWeek(weightKg: weightKg, delta: delta)
         case .recomp: targetRate = 0
         }
 

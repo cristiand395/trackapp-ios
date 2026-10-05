@@ -28,6 +28,10 @@ final class FoodDraft: Identifiable {
 
     var saveAsFavorite = false
     var favoriteName = ""
+    /// El nombre lo puso la app (el análisis, "Plato combinado"…), no el usuario.
+    /// Mientras siga siendo automático, el nombre que se escriba para el favorito
+    /// vale también para el registro del día: nadie espera bautizar dos veces.
+    var nameIsAutomatic = true
     /// Aviso del análisis (p. ej. divergencia con el total declarado por la receta).
     var analysisNote: String?
 

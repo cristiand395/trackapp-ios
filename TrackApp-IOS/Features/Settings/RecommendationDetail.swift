@@ -24,8 +24,10 @@ struct DayEnergy: Identifiable {
 
 struct RecommendationDetail: View {
     let row: RecRow
-    let rec: Recommendations
-    let goalTarget: GoalTarget?
+    let goalTarget: GoalTarget
+    let bmr: Int
+    let leanMassKg: Double
+    let weightKg: Double
     let maintenanceSource: MaintenanceSource?
     let dailyEnergy: [DayEnergy]
 
@@ -40,7 +42,7 @@ struct RecommendationDetail: View {
                     block("CON TUS DATOS", conTusDatos)
 
                     if row == .tdee {
-                        TDEEChart(data: dailyEnergy, mean: rec.tdee)
+                        TDEEChart(data: dailyEnergy, mean: goalTarget.maintenanceKcal)
                             .frame(height: 220)
                     }
                 }
@@ -103,50 +105,38 @@ struct RecommendationDetail: View {
             case nil: "Sin una estimación que supere los controles de calidad no se publica un TDEE."
             }
         case .balance:
-            switch goalTarget?.mode ?? rec.mode {
+            switch goalTarget.mode {
             case .bulk: "Ritmo objetivo × 7.700 ÷ 7, con tope del 15% del mantenimiento y guardarraíl de cintura."
             case .cut: "Ritmo objetivo × 7.700 ÷ 7, con un máximo de 0,70 kg/semana."
             case .recomp: "Mantenimiento: 0 kcal de ajuste, con proteína alta."
             }
         case .kcal: "max(1400, TDEE + balance diario)."
         case .protein: "2,0 g × kg de peso corporal (banda con evidencia: 1,6–2,2)."
-        case .time: "|Δ peso| ÷ ritmo semanal seguro."
+        case .time: "|Δ peso| ÷ ritmo objetivo del motor (fecha agresiva acotada a la banda segura)."
         }
     }
 
     private var conTusDatos: String {
         switch row {
         case .bmr:
-            "370 + 21,6 × \(Fmt.decimal(rec.leanMassKg, places: 1)) = \(Fmt.int(rec.bmr)) kcal."
+            "370 + 21,6 × \(Fmt.decimal(leanMassKg, places: 1)) = \(Fmt.int(bmr)) kcal."
         case .tdee:
-            "\(Fmt.int(rec.tdee)) kcal/día mediante \(maintenanceSource?.label ?? "los datos disponibles")."
+            "\(Fmt.int(goalTarget.maintenanceKcal)) kcal/día mediante \(maintenanceSource?.label ?? "los datos disponibles")."
         case .balance:
-            if let target = goalTarget {
-                switch target.mode {
-                case .bulk: "\(Fmt.signedInt(target.balanceKcal)) kcal sobre \(Fmt.int(target.maintenanceKcal)) → ritmo objetivo \(Fmt.signed(target.targetRateKgPerWeek)) kg/sem."
-                case .cut: "\(Fmt.signedInt(target.balanceKcal)) kcal sobre \(Fmt.int(target.maintenanceKcal)) → ritmo objetivo \(Fmt.signed(target.targetRateKgPerWeek)) kg/sem."
-                case .recomp: "Mantenimiento + proteína alta."
-                }
-            } else {
-                switch rec.mode {
-                case .bulk: "+\(rec.energyDelta) kcal → superávit ligero."
-                case .cut: "\(rec.energyDelta) kcal → déficit."
-                case .recomp: "Mantenimiento + proteína alta."
-                }
+            switch goalTarget.mode {
+            case .bulk, .cut:
+                "\(Fmt.signedInt(goalTarget.balanceKcal)) kcal sobre \(Fmt.int(goalTarget.maintenanceKcal)) → ritmo objetivo \(Fmt.signed(goalTarget.targetRateKgPerWeek)) kg/sem."
+            case .recomp: "Mantenimiento + proteína alta."
             }
         case .kcal:
-            if let target = goalTarget {
-                "max(1400, \(Fmt.int(target.maintenanceKcal)) \(target.balanceKcal >= 0 ? "+" : "−") \(abs(target.balanceKcal))) = \(Fmt.int(target.kcal)) kcal."
-            } else {
-                "max(1400, \(Fmt.int(rec.tdee)) \(rec.energyDelta >= 0 ? "+" : "−") \(abs(rec.energyDelta))) = \(Fmt.int(rec.recommendedKcal)) kcal."
-            }
+            "max(1400, \(Fmt.int(goalTarget.maintenanceKcal)) \(goalTarget.balanceKcal >= 0 ? "+" : "−") \(abs(goalTarget.balanceKcal))) = \(Fmt.int(goalTarget.kcal)) kcal."
         case .protein:
-            "2,0 × \(Fmt.decimal(rec.weightKg, places: 1)) = \(rec.recommendedProteinG) g."
+            "2,0 × \(Fmt.decimal(weightKg, places: 1)) = \(goalTarget.proteinG) g."
         case .time:
-            if let weeks = goalTarget?.weeksNeeded {
+            if let weeks = goalTarget.weeksNeeded {
                 "≈ \(Int(weeks.rounded())) semanas para el peso objetivo; no equivale al tiempo necesario para ganar esa cantidad de músculo."
             } else {
-                rec.weeksNeeded > 0 ? "\(rec.weeksNeeded) semanas (\(rec.daysToGoal) días hasta tu fecha)." : "Ya estás en tu objetivo."
+                "Ya estás en tu objetivo (recomposición): sin fecha que estimar."
             }
         }
     }

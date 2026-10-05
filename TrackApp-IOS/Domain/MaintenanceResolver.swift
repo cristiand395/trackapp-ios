@@ -26,27 +26,63 @@ struct MaintenanceResolution {
     var bmr: Int
     var source: MaintenanceSource
     var adaptive: AdaptiveMaintenance.Result?
+    /// El adaptativo salió por debajo del gasto plausible para alguien que anda y
+    /// entrena, y se ha subido al suelo. Suele delatar sub-registro de comida.
+    var raisedToFloor: Bool = false
+    /// Suelo aplicado (BMR × PAL mínimo).
+    var floorKcal: Int = 0
+    /// Corrección por cambio reciente de pasos, ya incluida en `kcal`.
+    var stepShift: StepShift.Result? = nil
 }
 
 enum MaintenanceResolver {
+    /// Nadie gasta lo que gasta en reposo absoluto. Por debajo de este múltiplo del
+    /// BMR, una estimación de mantenimiento delata sub-registro de comida o ruido
+    /// de báscula, no un metabolismo lento: el PAL «sedentario» de FAO/OMS empieza
+    /// en 1,4, así que 1,3 deja margen y sigue descartando lo imposible.
+    static let minPAL = 1.3
+    /// Ventana del TDEE de Salud (`HealthMetricsStore.averageTDEE`).
+    static let healthWindowDays = 28
+
     static func resolve(weightKg: Double, fatPct: Double,
                         kcalByDay: [String: Int], weighIns: [WeighIn],
-                        healthTDEE: Int?, now: Date = Date()) -> MaintenanceResolution? {
+                        healthTDEE: Int?, waistCmPerWeek: Double? = nil,
+                        stepsByDay: [String: Int] = [:],
+                        now: Date = Date()) -> MaintenanceResolution? {
         let lean = RecommendationsMath.leanMass(weightKg: weightKg, fatPct: fatPct)
         let bmr = RecommendationsMath.bmr(leanMassKg: lean)
+        let floor = Int((Double(bmr) * minPAL).rounded())
 
         if let adaptive = AdaptiveMaintenance.estimate(
-            kcalByDay: kcalByDay, weighIns: weighIns, now: now
+            kcalByDay: kcalByDay, weighIns: weighIns,
+            waistCmPerWeek: waistCmPerWeek, now: now
         ), adaptive.maintenanceKcal >= bmr {
-            return MaintenanceResolution(kcal: adaptive.maintenanceKcal, bmr: bmr,
-                                         source: .adaptive, adaptive: adaptive)
+            // Entre el BMR y el suelo la inferencia no se tira, se acota: descartarla
+            // devolvería al TDEE de sensores, que suele estar igual de bajo.
+            let shift = StepShift.adjustment(stepsByDay: stepsByDay, windowStart: adaptive.windowStart,
+                                             weightKg: weightKg, now: now)
+            let shifted = adaptive.maintenanceKcal + (shift?.kcal ?? 0)
+            return MaintenanceResolution(kcal: max(shifted, floor), bmr: bmr,
+                                         source: .adaptive, adaptive: adaptive,
+                                         raisedToFloor: shifted < floor, floorKcal: floor,
+                                         stepShift: shift)
         }
 
         // Un TDEE inferior al BMR no se publica como dato válido. Salud es una
-        // estimación, pero al menos debe contener todo el gasto de reposo.
+        // estimación, pero al menos debe contener todo el gasto de reposo. El suelo
+        // es fisiológico, así que se aplica venga el dato de donde venga: Salud
+        // también subestima el reposo cuando le faltan datos del dispositivo.
         if let healthTDEE, healthTDEE >= bmr {
-            return MaintenanceResolution(kcal: healthTDEE, bmr: bmr,
-                                         source: .healthKit, adaptive: nil)
+            var cal = Calendar.current; cal.timeZone = .current
+            let start = cal.date(byAdding: .day, value: -healthWindowDays,
+                                 to: cal.startOfDay(for: now)) ?? now
+            let shift = StepShift.adjustment(stepsByDay: stepsByDay, windowStart: start,
+                                             weightKg: weightKg, now: now)
+            let shifted = healthTDEE + (shift?.kcal ?? 0)
+            return MaintenanceResolution(kcal: max(shifted, floor), bmr: bmr,
+                                         source: .healthKit, adaptive: nil,
+                                         raisedToFloor: shifted < floor, floorKcal: floor,
+                                         stepShift: shift)
         }
         return nil
     }

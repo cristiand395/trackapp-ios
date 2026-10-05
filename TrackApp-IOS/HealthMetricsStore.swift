@@ -228,6 +228,10 @@ final class HealthMetricsStore {
     // MARK: - Medias 7 días (§11.2)
 
     func avgSteps7d() -> Int? { avg7d(\.steps) }
+    /// Pasos por día (YYYY-MM-DD), solo días con dato.
+    var stepsByDay: [String: Int] {
+        days.compactMapValues { d in d.steps.flatMap { $0 > 0 ? $0 : nil } }
+    }
     func avgActiveKcal7d() -> Int? { avg7d(\.activeKcal) }
 
     /// Media de sueño de una ventana de días hacia atrás, y cuántas noches la

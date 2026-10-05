@@ -2,9 +2,10 @@
 //  WorkoutPreviewSheet.swift
 //  TrackApp-IOS
 //
-//  Editor del borrador de sesión: revisar lo parseado por la IA (o construir a
-//  mano), ajustar series y guardar. Los ejercicios no reconocidos se marcan como
-//  "nuevo" y se crean en el banco al guardar.
+//  Sesión de entreno: resumen de bloques (ejercicio único o superserie) y, al
+//  tocar uno, su propia pantalla para registrar series (ExerciseLogView). Sirve
+//  para revisar lo parseado por la IA, registrar a mano o repetir la última.
+//  El nombre de la sesión se genera solo con los grupos musculares trabajados.
 //
 
 import SwiftUI
@@ -16,61 +17,82 @@ struct WorkoutPreviewSheet: View {
     var onDiscard: () -> Void
 
     @Environment(\.modelContext) private var context
+    @Environment(AppSettings.self) private var settings
     @State private var errorMessage: String?
-    @State private var showExercisePicker = false
+    @State private var picker: PickerMode?
+    @State private var path: [UUID] = []
+
+    enum PickerMode: String, Identifiable {
+        case single, superset
+        var id: String { rawValue }
+    }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 24) {
                     headerFields
+
+                    if draft.newExerciseCount > 0 { newExercisesBanner }
 
                     if draft.kind == .movilidad { mobilityFields }
 
-                    ForEach(draft.entries) { entry in
-                        exerciseCard(entry.id)
-                    }
+                    let shares = SessionSummary.groupShares(draft.entries.map {
+                        ($0.involvement, $0.sets.filter { !$0.isWarmup }.count)
+                    })
+                    if !shares.isEmpty { SessionMuscleTiles(shares: shares) }
 
-                    DashedEmptyBox(action: { showExercisePicker = true }) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "plus")
-                            Text("Añadir ejercicio")
-                        }
-                        .font(.body(14, weight: .medium))
-                        .foregroundStyle(Color.brandText)
-                    }
+                    exercisesSection
 
-                    if draft.newExerciseCount > 0 {
-                        Text("\(draft.newExerciseCount) ejercicio\(draft.newExerciseCount == 1 ? "" : "s") nuevo\(draft.newExerciseCount == 1 ? "" : "s") se añadirá\(draft.newExerciseCount == 1 ? "" : "n") a tu banco al guardar.")
-                            .font(.body(12)).foregroundStyle(Color.brandText)
-                    }
                     if let errorMessage {
-                        Text(errorMessage).font(.body(13)).foregroundStyle(Color.destructive)
-                    }
-
-                    HStack(spacing: 12) {
-                        Button("Descartar", role: .cancel, action: onDiscard)
-                            .buttonStyle(SecondaryButtonStyle())
-                        Button("Guardar", action: save)
-                            .buttonStyle(PrimaryButtonStyle())
-                            .disabled(!draft.canSave)
+                        Text(errorMessage).font(.body(14)).foregroundStyle(Color.destructive)
                     }
                 }
                 .padding(.horizontal, Metrics.hPadding)
-                .padding(.vertical, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 24)
             }
             .background(Color.appBackground)
             .scrollDismissesKeyboard(.interactively)
             .keyboardDoneToolbar()
-            .navigationTitle("Revisar sesión")
+            .safeAreaInset(edge: .bottom) {
+                Button(action: save) {
+                    Text("Guardar sesión").font(.body(17, weight: .semibold))
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .frame(maxWidth: 280)
+                .controlSize(.large)
+                .disabled(!draft.canSave)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity)
+            }
+            .navigationTitle(draft.entries.isEmpty ? "Nueva sesión" : draft.autoName)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar", action: onDiscard) }
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Picker("Tipo", selection: $draft.kind) {
+                            ForEach(WorkoutKind.allCases) { k in Text(k.label).tag(k) }
+                        }
+                        Divider()
+                        Button("Descartar sesión", systemImage: "trash", role: .destructive, action: onDiscard)
+                    } label: {
+                        Image(systemName: "ellipsis")
+                    }
+                }
             }
-            .sheet(isPresented: $showExercisePicker) {
-                ExercisePickerSheet { picked in
-                    draft.entries.append(picked)
-                    showExercisePicker = false
+            .navigationDestination(for: UUID.self) { blockID in
+                ExerciseLogPager(draft: draft, startID: blockID)
+            }
+            .sheet(item: $picker) { mode in
+                ExercisePickerSheet(superset: mode == .superset) { picked in
+                    let prefs = settings.training
+                    draft.append(picked, asSuperset: mode == .superset, sets: prefs.setsPerExercise,
+                                 warmupSet: prefs.warmupSets, rest: prefs.restSeconds)
+                    picker = nil
+                    // Abrir directamente la pantalla del bloque recién añadido.
+                    if let last = draft.blocks.last { path.append(last.id) }
                 }
             }
         }
@@ -78,48 +100,54 @@ struct WorkoutPreviewSheet: View {
 
     // MARK: - Cabecera
 
+    /// Fecha y duración en una línea compacta; el tipo va en el menú "•••".
     private var headerFields: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            TextField("Nombre de la sesión", text: $draft.name)
-                .font(.body(16, weight: .semibold))
-                .padding(12)
-                .background(Color.card, in: .rect(cornerRadius: Radius.base))
-                .overlay(RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.hairline))
-
-            Picker("Tipo", selection: $draft.kind) {
-                ForEach(WorkoutKind.allCases) { k in Text(k.label).tag(k) }
+        HStack(spacing: 10) {
+            DatePicker("Fecha", selection: $draft.date, in: ...Date(), displayedComponents: .date)
+                .labelsHidden()
+            Spacer()
+            HStack(spacing: 6) {
+                Image(systemName: "stopwatch").foregroundStyle(Color.mutedForeground)
+                TextField("0", value: Binding(
+                    get: { draft.durationMin ?? 0 },
+                    set: { draft.durationMin = $0 > 0 ? $0 : nil }
+                ), format: .number)
+                    .keyboardType(.numberPad)
+                    .multilineTextAlignment(.trailing)
+                    .font(.body(16, weight: .medium))
+                    .frame(width: 44)
+                Text("min").font(.body(15)).foregroundStyle(Color.mutedForeground)
             }
-            .pickerStyle(.segmented)
-
-            HStack {
-                DatePicker("Fecha", selection: $draft.date, in: ...Date(), displayedComponents: .date)
-                    .font(.body(14))
-                Spacer()
-                HStack(spacing: 6) {
-                    Text("Duración").font(.body(13)).foregroundStyle(Color.mutedForeground)
-                    TextField("min", value: Binding(
-                        get: { draft.durationMin ?? 0 },
-                        set: { draft.durationMin = $0 > 0 ? $0 : nil }
-                    ), format: .number)
-                        .keyboardType(.numberPad)
-                        .multilineTextAlignment(.trailing)
-                        .frame(width: 46)
-                        .padding(.horizontal, 6).padding(.vertical, 4)
-                        .background(Color.muted, in: .rect(cornerRadius: 8))
-                    Text("min").font(.body(12)).foregroundStyle(Color.mutedForeground)
-                }
-            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(Color.muted, in: .capsule)
+            .fixedSize()
         }
     }
 
+    private var newExercisesBanner: some View {
+        let n = draft.newExerciseCount
+        return HStack(spacing: 12) {
+            Image(systemName: "sparkles").font(.body(17)).foregroundStyle(Color.brandText)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(n) ejercicio\(n == 1 ? "" : "s") nuevo\(n == 1 ? "" : "s")")
+                    .font(.body(16, weight: .medium)).foregroundStyle(Color.appForeground)
+                Text("Se añadirá\(n == 1 ? "" : "n") a tu banco al guardar")
+                    .font(.body(12)).foregroundStyle(Color.mutedForeground)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 16).padding(.vertical, 14)
+        .background(Color.card, in: .rect(cornerRadius: Radius.base))
+    }
+
     private var mobilityFields: some View {
-        Card(padding: 12) {
-            VStack(alignment: .leading, spacing: 10) {
+        Card(padding: 14) {
+            VStack(alignment: .leading, spacing: 12) {
                 TextField("Zonas trabajadas (ej: cadera, hombros)", text: Binding(
                     get: { draft.areas.joined(separator: ", ") },
                     set: { draft.areas = $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
                 ))
-                .font(.body(14))
+                .font(.body(16))
                 Picker("Intensidad", selection: Binding(
                     get: { draft.intensity ?? "media" },
                     set: { draft.intensity = $0 }
@@ -133,124 +161,95 @@ struct WorkoutPreviewSheet: View {
         }
     }
 
-    // MARK: - Ejercicio
+    // MARK: - Ejercicios
 
-    private func entryIndex(_ id: UUID) -> Int? { draft.entries.firstIndex { $0.id == id } }
+    private var exercisesSection: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                let n = draft.entries.count
+                Text(n == 0 ? "Ejercicios" : "\(n) ejercicio\(n == 1 ? "" : "s")")
+                    .font(.display(22)).foregroundStyle(Color.appForeground)
+                Spacer()
+                Menu {
+                    Button("Ejercicio", systemImage: "plus") { picker = .single }
+                    if settings.training.supersets {
+                        Button("Superserie", systemImage: "arrow.triangle.2.circlepath") { picker = .superset }
+                    }
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.body(20, weight: .semibold))
+                        .foregroundStyle(Color.brandText)
+                        .frame(width: 48, height: 48)
+                        .background(Color.card, in: .rect(cornerRadius: 14))
+                }
+            }
+
+            if draft.entries.isEmpty {
+                HStack(spacing: 12) {
+                    addButton("Ejercicio", icon: "plus", mode: .single)
+                    if settings.training.supersets {
+                        addButton("Superserie", icon: "arrow.triangle.2.circlepath", mode: .superset)
+                    }
+                }
+            }
+
+            ForEach(draft.blocks) { block in
+                blockRows(block)
+            }
+        }
+    }
+
+    private func addButton(_ title: String, icon: String, mode: PickerMode) -> some View {
+        Button { picker = mode } label: {
+            Label(title, systemImage: icon)
+                .font(.body(16, weight: .semibold))
+                .foregroundStyle(Color.brandText)
+                .frame(maxWidth: .infinity, minHeight: 56)
+                .background(Color.brand.opacity(0.10), in: .rect(cornerRadius: Radius.base))
+                .overlay(RoundedRectangle(cornerRadius: Radius.base)
+                    .strokeBorder(Color.brand.opacity(0.35), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4])))
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Bloques
 
     @ViewBuilder
-    private func exerciseCard(_ id: UUID) -> some View {
-        if let entry = draft.entries.first(where: { $0.id == id }) {
-            Card(padding: 12) {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 8) {
-                        Image(systemName: entry.kind.icon)
-                            .font(.body(13)).foregroundStyle(Color.brand)
-                        Text(entry.name)
-                            .font(.body(14, weight: .semibold))
-                            .foregroundStyle(Color.appForeground)
-                        if entry.bankID == nil {
-                            Text("NUEVO")
-                                .font(.body(9, weight: .bold)).tracking(0.5)
-                                .padding(.horizontal, 6).padding(.vertical, 2)
-                                .background(Color.brand.opacity(0.15), in: .capsule)
-                                .foregroundStyle(Color.brandText)
-                        }
-                        Spacer()
-                        Button {
-                            if let i = entryIndex(id) { draft.entries.remove(at: i) }
-                        } label: {
-                            Image(systemName: "trash").font(.body(13)).foregroundStyle(Color.destructive)
-                        }
-                        .buttonStyle(.plain)
+    private func blockRows(_ block: WorkoutDraft.Block) -> some View {
+        let group = block.entryIDs.compactMap(draft.entry)
+        VStack(alignment: .leading, spacing: 12) {
+            if block.isSuperset {
+                Text("SUPERSERIE · \(group.map(\.sets.count).max() ?? 0) rondas · descanso \(ExerciseLogFormat.rest(draft.restSeconds[block.id] ?? WorkoutDraft.defaultSupersetRest))")
+                    .font(.body(11, weight: .bold)).tracking(0.6)
+                    .foregroundStyle(Color.brandText)
+            }
+            ForEach(Array(group.enumerated()), id: \.element.id) { i, e in
+                    SessionExerciseRow(
+                        name: e.name,
+                        summary: SessionSummary.line(e.sets.map {
+                            SessionSetInfo(reps: $0.reps, weightKg: $0.weightKg,
+                                           holdSeconds: $0.holdSeconds, isWarmup: $0.isWarmup)
+                        }),
+                        equipment: e.equipment, kind: e.kind,
+                        group: e.involvement.first?.muscle.group,
+                        tag: block.isSuperset ? ExerciseLogFormat.slot(index: i) : nil,
+                        isNew: e.bankID == nil,
+                        onTap: { path.append(block.id) }
+                    ) {
+                        Menu {
+                            Button("Quitar de la sesión", systemImage: "trash", role: .destructive) {
+                                draft.removeBlock(block)
+                            }
+                        } label: { EllipsisCircle() }
                     }
-                    if !entry.primary.isEmpty {
-                        Text(entry.primary.map(\.label).joined(separator: ", ") +
-                             (entry.secondary.isEmpty ? "" : " · \(entry.secondary.map(\.label).joined(separator: ", "))"))
-                            .font(.body(11)).foregroundStyle(Color.mutedForeground)
-                    }
-
-                    ForEach(entry.sets) { s in
-                        setRow(entryID: id, setID: s.id, kind: entry.kind)
-                    }
-
-                    Button {
-                        if let i = entryIndex(id) {
-                            let last = draft.entries[i].sets.last
-                            draft.entries[i].sets.append(DraftSet(
-                                reps: last?.reps, weightKg: last?.weightKg,
-                                holdSeconds: last?.holdSeconds))
-                        }
-                    } label: {
-                        Label("Añadir serie", systemImage: "plus")
-                            .font(.body(12, weight: .medium))
-                            .foregroundStyle(Color.brandText)
-                    }
-                    .buttonStyle(.plain)
-                }
             }
         }
-    }
-
-    // MARK: - Serie
-
-    private func setRow(entryID: UUID, setID: UUID, kind: ExerciseKind) -> some View {
-        HStack(spacing: 8) {
-            // Marcar calentamiento (excluido del volumen/e1RM).
-            Button {
-                mutateSet(entryID, setID) { $0.isWarmup.toggle() }
-            } label: {
-                Image(systemName: "flame")
-                    .font(.body(13))
-                    .foregroundStyle(isWarmup(entryID, setID) ? Color.carbs : Color.mutedForeground.opacity(0.4))
+        .padding(block.isSuperset ? 12 : 0)
+        .background {
+            if block.isSuperset {
+                RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.brand.opacity(0.35), lineWidth: 1.2)
             }
-            .buttonStyle(.plain)
-
-            LabeledDecimalField(label: kind == .calistenia ? "lastre" : "kg",
-                                value: weightBinding(entryID, setID))
-            LabeledIntField(label: "reps", value: intBinding(entryID, setID, \.reps))
-            if kind != .pesas {
-                LabeledIntField(label: "seg", value: intBinding(entryID, setID, \.holdSeconds))
-            }
-
-            Button {
-                mutateEntry(entryID) { e in
-                    e.sets.removeAll { $0.id == setID }
-                }
-            } label: {
-                Image(systemName: "xmark.circle.fill").font(.body(14)).foregroundStyle(Color.mutedForeground)
-            }
-            .buttonStyle(.plain)
         }
-    }
-
-    private func isWarmup(_ entryID: UUID, _ setID: UUID) -> Bool {
-        draft.entries.first { $0.id == entryID }?.sets.first { $0.id == setID }?.isWarmup ?? false
-    }
-
-    private func mutateEntry(_ id: UUID, _ transform: (inout DraftExercise) -> Void) {
-        guard let i = entryIndex(id) else { return }
-        transform(&draft.entries[i])
-    }
-
-    private func mutateSet(_ entryID: UUID, _ setID: UUID, _ transform: (inout DraftSet) -> Void) {
-        mutateEntry(entryID) { e in
-            if let j = e.sets.firstIndex(where: { $0.id == setID }) { transform(&e.sets[j]) }
-        }
-    }
-
-    private func weightBinding(_ entryID: UUID, _ setID: UUID) -> Binding<Double> {
-        Binding(
-            get: { draft.entries.first { $0.id == entryID }?.sets.first { $0.id == setID }?.weightKg ?? 0 },
-            set: { newVal in mutateSet(entryID, setID) { $0.weightKg = newVal > 0 ? newVal : nil } }
-        )
-    }
-
-    private func intBinding(_ entryID: UUID, _ setID: UUID,
-                            _ keyPath: WritableKeyPath<DraftSet, Int?>) -> Binding<Int> {
-        Binding(
-            get: { draft.entries.first { $0.id == entryID }?.sets.first { $0.id == setID }?[keyPath: keyPath] ?? 0 },
-            set: { newVal in mutateSet(entryID, setID) { $0[keyPath: keyPath] = newVal > 0 ? newVal : nil } }
-        )
     }
 
     // MARK: - Guardar
@@ -268,24 +267,34 @@ struct WorkoutPreviewSheet: View {
 // MARK: - Selector de ejercicio (banco + crear con IA)
 
 struct ExercisePickerSheet: View {
-    var onPick: (DraftExercise) -> Void
+    /// true = elegir 2+ ejercicios para una superserie.
+    var superset = false
+    var onPick: ([DraftExercise]) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @Environment(AppSettings.self) private var settings
     @Query(sort: \GymExercise.name) private var exercises: [GymExercise]
     @State private var search = ""
     @State private var isMatching = false
     @State private var errorMessage: String?
+    @State private var duplicate: DuplicatePrompt?
+    @State private var selected: [DraftExercise] = []
 
     private var filtered: [GymExercise] {
-        let q = search.trimmingCharacters(in: .whitespaces)
-        guard !q.isEmpty else { return exercises }
-        return exercises.filter { $0.matches(q) }
+        GymExercise.search(search, in: exercises)
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    if superset {
+                        Text(selected.isEmpty ? "Elige 2 o más ejercicios: se harán alternados por rondas."
+                             : "Superserie: " + selected.map(\.name).joined(separator: " + "))
+                            .font(.body(14, weight: selected.isEmpty ? .regular : .semibold))
+                            .foregroundStyle(selected.isEmpty ? Color.mutedForeground : Color.brandText)
+                    }
                     TextField("Buscar o escribir nuevo…", text: $search)
                         .font(.body(15))
                         .padding(12)
@@ -298,10 +307,7 @@ struct ExercisePickerSheet: View {
                                 ForEach(Array(filtered.prefix(20).enumerated()), id: \.element.id) { index, ex in
                                     if index > 0 { Divider().overlay(Color.hairline).padding(.leading, 16) }
                                     Button {
-                                        onPick(DraftExercise(name: ex.name, kind: ex.kind,
-                                                             primary: ex.primaryMuscles,
-                                                             secondary: ex.secondaryMuscles,
-                                                             bankID: ex.id, sets: [DraftSet()]))
+                                        choose(DraftExercise(bank: ex))
                                     } label: {
                                         HStack {
                                             VStack(alignment: .leading, spacing: 2) {
@@ -309,10 +315,20 @@ struct ExercisePickerSheet: View {
                                                     .foregroundStyle(Color.appForeground)
                                                 Text(ex.primaryMuscles.map(\.label).joined(separator: ", "))
                                                     .font(.body(11)).foregroundStyle(Color.mutedForeground)
+                                                if let warning = settings.training.warning(for: ex.involvement) {
+                                                    Label(warning, systemImage: "exclamationmark.triangle.fill")
+                                                        .font(.body(11, weight: .medium)).foregroundStyle(Color.carbs)
+                                                }
                                             }
                                             Spacer()
-                                            Image(systemName: ex.kind.icon)
-                                                .font(.body(13)).foregroundStyle(Color.mutedForeground)
+                                            if superset {
+                                                Image(systemName: selected.contains { $0.bankID == ex.id }
+                                                      ? "checkmark.circle.fill" : "circle")
+                                                    .font(.body(20)).foregroundStyle(Color.brand)
+                                            } else {
+                                                Image(systemName: ex.kind.icon)
+                                                    .font(.body(13)).foregroundStyle(Color.mutedForeground)
+                                            }
                                         }
                                         .padding(14)
                                         .contentShape(Rectangle())
@@ -324,8 +340,10 @@ struct ExercisePickerSheet: View {
                     }
 
                     if !search.trimmingCharacters(in: .whitespaces).isEmpty {
-                        Button(action: createWithAI) {
-                            Label(isMatching ? "Reconociendo…" : "Crear «\(search)» con IA",
+                        Button { createWithAI() } label: {
+                            Label(isMatching ? "Reconociendo…"
+                                  : filtered.isEmpty ? "Crear «\(search.trimmingCharacters(in: .whitespaces))» con IA"
+                                  : "¿No está? Crear «\(search.trimmingCharacters(in: .whitespaces))» con IA",
                                   systemImage: "sparkles")
                         }
                         .buttonStyle(SecondaryButtonStyle())
@@ -339,17 +357,54 @@ struct ExercisePickerSheet: View {
                 .padding(.vertical, 16)
             }
             .background(Color.appBackground)
-            .navigationTitle("Ejercicio")
+            .navigationTitle(superset ? "Superserie" : "Ejercicio")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                if superset {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Listo (\(selected.count))") { onPick(selected) }
+                            .disabled(selected.count < 2)
+                    }
+                }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(superset ? [.large] : [.medium, .large])
+        .duplicatePrompt($duplicate, onUse: { ex, prompt in
+            ex.learnAlias(prompt.typed)
+            try? context.save()
+            choose(DraftExercise(bank: ex))
+        }, onCreate: { prompt in
+            if let match = prompt.match {
+                choose(ExerciseCreator.draft(from: match, typed: prompt.typed, exercises: exercises))
+            } else {
+                createWithAI(force: true)
+            }
+        })
     }
 
-    private func createWithAI(){
+    /// Único: devuelve ya. Superserie: marca/desmarca y sigue eligiendo.
+    private func choose(_ entry: DraftExercise) {
+        guard superset else { onPick([entry]); return }
+        if let bankID = entry.bankID, let i = selected.firstIndex(where: { $0.bankID == bankID }) {
+            selected.remove(at: i)
+        } else {
+            selected.append(entry)
+        }
+        search = ""
+    }
+
+    private func createWithAI(force: Bool = false) {
         errorMessage = nil
+        let typed = search.trimmingCharacters(in: .whitespaces)
+        // Parecidos locales primero: no necesitan IA ni API key.
+        if !force {
+            let similar = GymExercise.candidates(for: typed, in: exercises)
+            if !similar.isEmpty {
+                duplicate = DuplicatePrompt(typed: typed, candidates: similar, aiRecognized: false, match: nil)
+                return
+            }
+        }
         guard let gemini = GeminiClient.fromKeychain() else {
             errorMessage = "Configura tu API key de Gemini en Ajustes."
             return
@@ -358,21 +413,11 @@ struct ExercisePickerSheet: View {
         isMatching = true
         Task {
             do {
-                let match = try await gemini.matchExercise(name: name)
-                var aliases = match.aliases ?? []
-                // El nombre que escribió el usuario también es un alias válido.
-                if match.canonical.lowercased() != name.lowercased(),
-                   !aliases.contains(where: { $0.lowercased() == name.lowercased() }) {
-                    aliases.append(name)
+                switch try await ExerciseCreator.resolve(typed: name, force: force,
+                                                         exercises: exercises, gemini: gemini) {
+                case .askDuplicate(let prompt): duplicate = prompt
+                case .created(let entry): choose(entry)
                 }
-                onPick(DraftExercise(
-                    name: match.canonical,
-                    kind: ExerciseKind(rawValue: match.kind ?? "") ?? .pesas,
-                    primary: (match.primary ?? []).compactMap(MuscleGroup.init),
-                    secondary: (match.secondary ?? []).compactMap(MuscleGroup.init),
-                    aliases: aliases,
-                    bankID: nil,
-                    sets: [DraftSet()]))
             } catch {
                 errorMessage = (error as? GeminiError)?.errorDescription ?? "No se pudo reconocer."
             }

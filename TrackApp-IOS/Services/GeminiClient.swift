@@ -2,7 +2,7 @@
 //  GeminiClient.swift
 //  TrackApp-IOS
 //
-//  Cliente de Gemini 2.5 Flash (§13.1): análisis de comida (texto/foto) y chat.
+//  Cliente de Gemini 3.8 Flash (§13.1): análisis de comida (texto/foto) y chat.
 //  La API key se lee del Keychain (§12.6).
 //
 
@@ -42,9 +42,17 @@ enum GeminiError: LocalizedError {
 
 struct GeminiClient {
     let apiKey: String
-    // Flash-lite: barato, estable y de sobra para parsear comidas y el chat del Coach.
-    // (gemini-2.5-flash llegó a EOL el 17 jun 2026.)
-    private let model = "gemini-3.1-flash-lite"
+    // 3.8 Flash (GA sep 2026) para texto, chat del Coach y fotos: el Flash más listo,
+    // mismo precio que 3.6 Flash y mejor en visión. Con billing activo el coste con
+    // el uso real (1 foto + 3 consultas/día) ronda $1/mes.
+    private let model = "gemini-3.8-flash"
+    // Fotos (plato y tabla nutricional). Separado por si conviene divergir más adelante.
+    private let visionModel = "gemini-3.8-flash"
+    // Si el modelo principal está saturado (503) o sin cuota (429), se reintenta una vez
+    // y luego se prueban estos en orden: calidad parecida y cuota/carga independientes.
+    private let fallbackModels = ["gemini-3.7-flash", "gemini-3.6-flash"]
+    // Estados que indican saturación o cuota agotada, no un error de la petición.
+    private static let retryableStatuses: Set<Int> = [429, 500, 503, 504]
 
     static func fromKeychain() -> GeminiClient? {
         guard let key = KeychainStore.get(.gemini)?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -52,7 +60,7 @@ struct GeminiClient {
         return GeminiClient(apiKey: key)
     }
 
-    private var endpoint: URL {
+    private func endpoint(model: String) -> URL {
         URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(model):generateContent")!
     }
 
@@ -90,16 +98,18 @@ struct GeminiClient {
             ? "The user says this is: \"\(hint!)\". Use this to identify the food items, but estimate weights and portions from the photo."
             : "Identify all food items from the photo."
         let prompt = """
-        You are a nutrition expert. \(hintLine)
+        You are a nutrition expert analyzing a meal photo. \(hintLine)
+        First make a complete inventory: every distinct edible item visible — mains, sides, bread, sauces, dressings, visible cooking fat (oil/butter), toppings and caloric drinks. Then estimate each item's weight in grams from the photo, using visible size references for scale (a standard dinner plate is ~26 cm across, a fork ~19 cm, a spoon bowl ~4 cm wide) and the food's height/depth, not just the area it covers.
         Return ONLY valid JSON:
         {"name":"nombre corto del plato en español (máx 40 caracteres)","items":[{"search_query":"english term for USDA search","weight_g":100}]}
 
         Rules:
         - name: short Spanish meal name (e.g. "Tortilla con ensalada", "Salmón con verduras")
         - Use English search terms for USDA FoodData Central
-        - Estimate realistic gram weights based on visual portion size
-        - Include cooking method if visible
-        - Split mixed dishes into components
+        - weight_g: realistic COOKED weight as served, judged against the scale references
+        - Include cooking method in the query if visible (grilled, fried, breaded...)
+        - Split mixed dishes into components; do not merge distinct foods into one item
+        - Sauces/dressings/visible oil count as their own items with small realistic weights
         - Do NOT include plain water, ice, black coffee or other zero-calorie liquids as items
         """
         let body: [String: Any] = [
@@ -107,9 +117,15 @@ struct GeminiClient {
                 ["inlineData": ["mimeType": mimeType, "data": imageData.base64EncodedString()]],
                 ["text": prompt]
             ]]],
-            "generationConfig": ["responseMimeType": "application/json"]
+            // Resolución alta = reencuadre con zoom (más detalle para porciones);
+            // thinking MEDIUM mejora la estimación a cambio de un par de segundos.
+            "generationConfig": [
+                "responseMimeType": "application/json",
+                "mediaResolution": "MEDIA_RESOLUTION_HIGH",
+                "thinkingConfig": ["thinkingLevel": "MEDIUM"]
+            ]
         ]
-        return try decodeMeal(from: try await send(body))
+        return try decodeMeal(from: try await send(body, model: visionModel))
     }
 
     // MARK: - Plan semanal de comidas
@@ -259,9 +275,13 @@ struct GeminiClient {
                 ["inlineData": ["mimeType": mimeType, "data": imageData.base64EncodedString()]],
                 ["text": prompt]
             ]]],
-            "generationConfig": ["responseMimeType": "application/json"]
+            // Resolución alta para leer la letra pequeña de la tabla.
+            "generationConfig": [
+                "responseMimeType": "application/json",
+                "mediaResolution": "MEDIA_RESOLUTION_HIGH"
+            ]
         ]
-        let data = try await send(body)
+        let data = try await send(body, model: visionModel)
         guard let text = firstText(from: data), let jsonData = text.data(using: .utf8) else {
             throw GeminiError.badResponse
         }
@@ -296,29 +316,63 @@ struct GeminiClient {
 
     // MARK: - Entreno: reconocer ejercicio y parsear resumen de sesión
 
+    /// Implicación de un músculo tal como la devuelve la IA.
+    struct MuscleJSON: Decodable {
+        let muscle: String
+        let pct: Int
+    }
+
     struct ExerciseMatch: Decodable {
+        /// Nombre EXACTO del banco si el ejercicio ya existe (con otro nombre); nil si es nuevo.
+        let existing: String?
         let canonical: String
         let aliases: [String]?
         let kind: String?
-        let primary: [String]?
-        let secondary: [String]?
+        let equipment: String?
+        let family: String?
+        let compound: Bool?
+        let muscles: [MuscleJSON]?
+        let instructions: [String]?
+        let tips: [String]?
     }
 
-    private static let muscleList = "pecho, espalda, hombros, biceps, triceps, antebrazos, cuadriceps, isquios, gluteos, gemelos, core"
+    /// Tokens de músculo fino válidos (raw values de `Muscle`).
+    private static let muscleList = Muscle.allCases.map(\.rawValue).joined(separator: ", ")
+    private static let equipmentList = Equipment.allCases.map(\.rawValue).joined(separator: ", ")
+
+    /// Esquema y reglas comunes para describir un ejercicio nuevo.
+    private static let exerciseRules = """
+    - kind: "pesas" (external load), "calistenia" (bodyweight/rings/bar), or "movilidad" (stretching/mobility drills).
+    - equipment: main equipment, EXACTLY one of: \(equipmentList).
+    - family: short Spanish name grouping variants (e.g. "Press banca" for barbell and dumbbell bench press).
+    - compound: true if multi-joint.
+    - muscles: every muscle that contributes, with pct = share of the work, summing 100. Use EXACTLY these tokens: \(muscleList).
+      Example bench press with barbell: pechoMedio 45, pechoInferior 10, pechoSuperior 10, triceps 20, deltoideAnterior 15.
+    - instructions: 4-6 short technique steps in Spanish (imperative). tips: 2-3 common mistakes or cues in Spanish.
+    """
+
+    /// Convierte la implicación de la IA en `MuscleShare` (tokens desconocidos se descartan).
+    static func shares(from muscles: [MuscleJSON]?) -> [MuscleShare] {
+        (muscles ?? [])
+            .compactMap { m in Muscle.fromLoose(m.muscle).map { MuscleShare(muscle: $0, pct: m.pct) } }
+            .normalized()
+    }
 
     /// Reconoce un nombre de ejercicio escrito por el usuario (cualquier idioma o
-    /// nombre de máquina) → nombre canónico + alias + tipo + músculos.
-    func matchExercise(name: String) async throws -> ExerciseMatch {
+    /// nombre de máquina) → nombre canónico + alias + equipo + implicación + técnica.
+    func matchExercise(name: String, bank: [String] = []) async throws -> ExerciseMatch {
+        let known = bank.isEmpty ? "(empty)" : bank.joined(separator: " | ")
         let prompt = """
-        You are a strength-training expert. The user typed an exercise name (any language, possibly a gym/machine-specific name): "\(name)"
+        You are a strength-training expert. The user typed an exercise name (any language, possibly a gym/machine-specific name, possibly with typos): "\(name)"
+        USER'S EXERCISE BANK (canonical — aliases): \(known)
         Identify the exercise and return ONLY valid JSON:
-        {"canonical":"nombre canónico corto en español","aliases":["otros nombres"],"kind":"pesas","primary":["espalda"],"secondary":["biceps"]}
+        {"existing":null,"canonical":"nombre canónico corto en español","aliases":["otros nombres"],"kind":"pesas","equipment":"polea","family":"Jalón","compound":true,"muscles":[{"muscle":"dorsal","pct":55}],"instructions":["..."],"tips":["..."]}
 
         Rules:
-        - canonical: the most common Spanish name (short, capitalized first letter).
-        - aliases: 3-6 alternative names people use (Spanish AND English, machine names), NOT repeating the canonical.
-        - kind: "pesas" (barbell/dumbbell/machine/cable), "calistenia" (bodyweight/rings/bar), or "movilidad" (stretching/mobility drills).
-        - primary (1-2 main movers) and secondary (0-3 helpers): use EXACTLY these tokens: \(Self.muscleList).
+        - existing: if it is the SAME exercise as one in the BANK (same movement AND same equipment, any wording/alias/typo), put that bank canonical name EXACTLY; else null. Different equipment = different exercise (barbell vs dumbbell bench press are different).
+        - canonical: the most common Spanish name (short, capitalized first letter). Variants with different equipment are different exercises: include the equipment when it matters ("Press banca con mancuernas").
+        - aliases: 3-8 alternative names people use (Spanish AND English, gym slang, machine names), NOT repeating the canonical.
+        \(Self.exerciseRules)
         """
         let body: [String: Any] = [
             "contents": [["parts": [["text": prompt]]]],
@@ -339,13 +393,24 @@ struct GeminiClient {
                 let weight_kg: Double?
                 let hold_seconds: Int?
                 let warmup: Bool?
+                let tempo: String?         // "3-1-1-0"
+                let eccentric: String?     // raw de EccentricMode
             }
             let name: String
             let matched: String?       // nombre canónico del banco si coincide; null si es nuevo
             let kind: String?
-            let primary: [String]?
-            let secondary: [String]?
+            let equipment: String?
+            let family: String?
+            let compound: Bool?
+            let aliases: [String]?
+            let muscles: [MuscleJSON]?
+            let instructions: [String]?
+            let tips: [String]?
             let sets: [S]
+            /// Nº de superserie (mismo número = se alternan por rondas); null = ejercicio único.
+            let superset: Int?
+            /// Descanso tras cada ronda de la superserie (s).
+            let rest_seconds: Int?
         }
         let name: String?
         let kind: String?
@@ -363,12 +428,16 @@ struct GeminiClient {
         You are a strength-training expert. Convert the user's free-text workout summary (Spanish, possibly dictated) into structured JSON.
         USER'S EXERCISE BANK (canonical — aliases): \(known)
         Return ONLY valid JSON:
-        {"name":"nombre corto de la sesión en español","kind":"fuerza|calistenia|movilidad|mixto","duration_min":null,"intensity":null,"areas":[],"exercises":[{"name":"Nombre del ejercicio","matched":"canónico del banco o null","kind":"pesas|calistenia|movilidad","primary":["..."],"secondary":["..."],"sets":[{"reps":8,"weight_kg":40,"hold_seconds":null,"warmup":false}]}]}
+        {"name":"nombre corto de la sesión en español","kind":"fuerza|calistenia|movilidad|mixto","duration_min":null,"intensity":null,"areas":[],"exercises":[{"name":"Nombre del ejercicio","matched":"canónico del banco o null","kind":"pesas|calistenia|movilidad","equipment":null,"family":null,"compound":null,"aliases":[],"muscles":[],"instructions":[],"tips":[],"superset":null,"rest_seconds":null,"sets":[{"reps":8,"weight_kg":40,"hold_seconds":null,"warmup":false,"tempo":null,"eccentric":"normal"}]}]}
 
         Rules:
         - Expand schemes: "4x10 con 40kg" → 4 sets of {reps:10, weight_kg:40}. "3 de 30 seg" → 3 sets of {hold_seconds:30}.
         - Bodyweight exercises: weight_kg = added load (lastre) if mentioned, else null. Holds/isometrics (colgadas, plancha, L-sit, vertical) → hold_seconds.
-        - matched: if the exercise is clearly one from the BANK (by any alias), put its canonical name EXACTLY; else null and fill kind/primary/secondary for the new exercise (muscle tokens EXACTLY from: \(Self.muscleList)).
+        - matched: if the exercise is clearly one from the BANK (by any alias, typo or wording), put its canonical name EXACTLY and leave equipment/family/compound/aliases/muscles/instructions/tips null. Else null and fill them for the new exercise:
+        \(Self.exerciseRules)
+        - Tempo ("tempo 3-1-1", "bajando en 3 segundos", "3-1-X-0") → tempo as "bajada-pausa-subida-pausa" with 4 numbers (X = explosive). Missing numbers → 0 pause, 1 s concentric. Not mentioned → null.
+        - Supersets ("superserie", "biserie", "circuito", "alternando X y Y", "X + Y"): give every exercise of the same superset the same "superset" number (1, 2…), each with one set per round, and "rest_seconds" = rest after each round if mentioned. Single exercises: superset null.
+        - eccentric: "controlled" if the set lowers slowly on purpose ("bajada lenta", "excéntricas controladas"), "negativesOnly" if only negatives/assisted on the way up ("negativas", "solo bajada", "con ayuda para subir"), else "normal".
         - Mobility-only sessions (no sets): exercises may be empty; fill duration_min if mentioned, intensity ("suave"|"media"|"fuerte") and areas (zonas trabajadas, in Spanish).
         - Warm-up sets ("calentamiento", "aproximación") → warmup: true.
         - kcal/steps/cardio comments: ignore.
@@ -409,19 +478,30 @@ struct GeminiClient {
 
     // MARK: - Transporte
 
-    private func send(_ body: [String: Any]) async throws -> Data {
-        var req = URLRequest(url: endpoint)
-        req.httpMethod = "POST"
-        req.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+    private func send(_ body: [String: Any], model modelOverride: String? = nil) async throws -> Data {
+        let payload = try JSONSerialization.data(withJSONObject: body)
+        let primary = modelOverride ?? model
+        // Intento normal, un reintento tras 2 s en el mismo modelo y, si sigue
+        // saturado, cada modelo de respaldo (con 1 s de pausa entre ellos).
+        var attempts: [(model: String, delay: UInt64)] = [(primary, 0), (primary, 2)]
+        attempts += fallbackModels.filter { $0 != primary }.map { ($0, 1) }
 
-        let (data, response) = try await URLSession.shared.data(for: req)
-        guard let http = response as? HTTPURLResponse else { throw GeminiError.badResponse }
-        guard (200..<300).contains(http.statusCode) else {
-            throw mapError(status: http.statusCode, data: data)
+        var lastError: Error = GeminiError.badResponse
+        for attempt in attempts {
+            if attempt.delay > 0 { try await Task.sleep(nanoseconds: attempt.delay * 1_000_000_000) }
+            var req = URLRequest(url: endpoint(model: attempt.model))
+            req.httpMethod = "POST"
+            req.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.httpBody = payload
+
+            let (data, response) = try await URLSession.shared.data(for: req)
+            guard let http = response as? HTTPURLResponse else { throw GeminiError.badResponse }
+            if (200..<300).contains(http.statusCode) { return data }
+            lastError = mapError(status: http.statusCode, data: data)
+            guard Self.retryableStatuses.contains(http.statusCode) else { throw lastError }
         }
-        return data
+        throw lastError
     }
 
     private func mapError(status: Int, data: Data) -> GeminiError {

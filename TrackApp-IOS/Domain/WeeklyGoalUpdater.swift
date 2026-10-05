@@ -37,16 +37,17 @@ enum WeeklyGoalUpdater {
             neckCm: profile.neckCm, heightCm: profile.heightCm)
         guard let fat = BodyFat.blended(bia: health.latestWeighIn?.bodyFatPct, navy: navy) else { return nil }
 
+        let wt = WaistTrendMath.compute(samples: health.waistSamples)
+        let waistPerWeek = wt.slopeCmPerDay.map { $0 * 7 } // sin redondeos intermedios
+
         guard let maintenance = MaintenanceResolver.resolve(
             weightKg: w, fatPct: fat,
             kcalByDay: foodTotals.kcalByDay, weighIns: health.weighIns,
-            healthTDEE: health.averageTDEE(), now: now
+            healthTDEE: health.averageTDEE(), waistCmPerWeek: waistPerWeek,
+            stepsByDay: health.stepsByDay, now: now
         ) else { return nil }
         let storedIsInvalid = profile.goalKcal.map { $0 < maintenance.bmr } ?? true
         guard cycleIsDue || storedIsInvalid else { return nil }
-
-        let wt = WaistTrendMath.compute(samples: health.waistSamples)
-        let waistPerWeek = wt.slopeCmPerDay.map { $0 * 7 } // sin redondeos intermedios
 
         let target = AdaptiveGoal.compute(
             maintenanceKcal: maintenance.kcal,

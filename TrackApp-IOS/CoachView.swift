@@ -25,6 +25,7 @@ struct CoachView: View {
     @Query(sort: \Workout.date, order: .reverse) private var workouts: [Workout]
     @Query(sort: \SkinDayLog.date, order: .reverse) private var skinLogs: [SkinDayLog]
     @Query(sort: \SkinRoutineStep.order) private var skinSteps: [SkinRoutineStep]
+    @Query(sort: [SortDescriptor(\LabPanel.date, order: .reverse)]) private var labPanels: [LabPanel]
 
     @State private var input = ""
     @State private var threadWidth: CGFloat = 320
@@ -338,10 +339,12 @@ struct CoachView: View {
                 eatenFiberToday: foodTotals.eatenFiberToday,
                 pantry: pantryItems.map(\.name),
                 staples: savedMeals.filter { $0.isStaple },
-                profile: profile)
+                profile: profile,
+                labs: labsSummary())
         case .training:
             return CoachPrompt.training(health: health, profile: profile,
-                                        workoutsSummary: workoutsSummary())
+                                        workoutsSummary: workoutsSummary(),
+                                        labs: labsSummary())
         case .skin:
             return CoachPrompt.skin(profile: profile,
                                     routineSummary: routineSummary(),
@@ -353,8 +356,21 @@ struct CoachView: View {
                 eatenKcalToday: foodTotals.eatenKcalToday,
                 goalKcal: profile?.goalKcal,
                 workoutsSummary: workoutsSummary(),
-                skinSummary: skinSummary())
+                skinSummary: skinSummary(),
+                labs: labsSummary())
         }
+    }
+
+    /// Última analítica con sus índices y lo pendiente de pedir.
+    private func labsSummary() -> String {
+        guard let latest = labPanels.first else { return "" }
+        let body = latest.body(profileHeightCm: profile?.heightCm,
+                               waistSamples: health.waistSamples, weighIns: health.weighIns)
+        return LabSummary.coachText(
+            date: latest.date, source: latest.source, fasting: latest.fasting,
+            trainedWithin72h: latest.trainedWithin72h, note: latest.note,
+            results: latest.results, indices: latest.indices(body),
+            plan: labPanels.nextDrawPlan())
     }
 
     private func workoutsSummary() -> String {

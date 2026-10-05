@@ -2,8 +2,8 @@
 //  ExerciseBankView.swift
 //  TrackApp-IOS
 //
-//  Banco de ejercicios propio: búsqueda por nombre O cualquier alias, creación con
-//  reconocimiento IA (nombre canónico + alias + músculos) y edición completa.
+//  Banco de ejercicios: precargado + propios. Búsqueda por nombre O cualquier alias,
+//  filtro por grupo muscular y equipo, creación con IA y edición completa.
 //
 
 import SwiftUI
@@ -18,17 +18,39 @@ struct ExerciseBankView: View {
     @State private var errorMessage: String?
     @State private var editing: GymExercise?
     @State private var pendingDelete: GymExercise?
+    @State private var duplicate: DuplicatePrompt?
+    @State private var groupFilter: MuscleGroup?
+    @State private var equipmentFilter: Equipment?
 
     private var filtered: [GymExercise] {
-        let q = search.trimmingCharacters(in: .whitespaces)
-        guard !q.isEmpty else { return exercises }
-        return exercises.filter { $0.matches(q) }
+        GymExercise.search(search, in: exercises).filter { ex in
+            (groupFilter == nil || ex.primaryMuscles.contains { $0.group == groupFilter })
+                && (equipmentFilter == nil || ex.equipment == equipmentFilter
+                    || ex.extraEquipment.contains { $0 == equipmentFilter })
+        }
+    }
+
+    private var isSearching: Bool { !search.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    /// Secciones por grupo del músculo con más implicación.
+    private var sections: [(group: MuscleGroup?, items: [GymExercise])] {
+        let grouped = Dictionary(grouping: filtered) { $0.involvement.first?.muscle.group }
+        var out: [(MuscleGroup?, [GymExercise])] = MuscleGroup.allCases.compactMap { g in
+            grouped[g].map { (g, $0) }
+        }
+        if let loose = grouped[nil] { out.append((nil, loose)) }
+        return out
+    }
+
+    private var usedEquipment: [Equipment] {
+        let used = Set(exercises.map(\.equipment))
+        return Equipment.allCases.filter(used.contains)
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Tu banco personal: solo los ejercicios que usas. Busca por cualquier nombre (español, inglés, el de tu gym) — los alias cuentan.")
+                Text("\(exercises.count) ejercicios. Busca por cualquier nombre (español, inglés, el de tu gym): los alias cuentan.")
                     .font(.body(12)).foregroundStyle(Color.mutedForeground)
 
                 TextField("Buscar o escribir uno nuevo…", text: $search)
@@ -38,8 +60,11 @@ struct ExerciseBankView: View {
                     .overlay(RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.hairline))
 
                 if !search.trimmingCharacters(in: .whitespaces).isEmpty {
-                    Button(action: createWithAI) {
-                        Label(isMatching ? "Reconociendo…" : "Crear «\(search)» con IA", systemImage: "sparkles")
+                    Button { createWithAI() } label: {
+                        Label(isMatching ? "Reconociendo…"
+                              : filtered.isEmpty ? "Crear «\(search.trimmingCharacters(in: .whitespaces))» con IA"
+                              : "¿No está? Crear «\(search.trimmingCharacters(in: .whitespaces))» con IA",
+                              systemImage: "sparkles")
                     }
                     .buttonStyle(SecondaryButtonStyle())
                     .disabled(isMatching)
@@ -52,14 +77,37 @@ struct ExerciseBankView: View {
                     Text("Aún no tienes ejercicios. Escribe uno arriba (ej: \"jalón al pecho\") y créalo con IA — o se crearán solos al registrar sesiones.")
                         .font(.body(13)).foregroundStyle(Color.mutedForeground)
                         .padding(.top, 8)
-                } else if !filtered.isEmpty {
-                    Card(padding: 0) {
-                        VStack(spacing: 0) {
-                            ForEach(Array(filtered.enumerated()), id: \.element.id) { index, ex in
-                                if index > 0 { Divider().overlay(Color.hairline).padding(.leading, 16) }
-                                row(ex)
+                } else {
+                    filterChips
+                    if filtered.isEmpty {
+                        Text("Sin resultados con estos filtros.")
+                            .font(.body(13)).foregroundStyle(Color.mutedForeground)
+                    }
+                    if isSearching {
+                        Card(padding: 0) {
+                            LazyVStack(spacing: 0) {
+                                ForEach(Array(filtered.prefix(40).enumerated()), id: \.element.id) { index, ex in
+                                    if index > 0 { Divider().overlay(Color.hairline).padding(.leading, 16) }
+                                    row(ex)
+                                }
                             }
                         }
+                    } else {
+                    ForEach(sections, id: \.group) { section in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("\((section.group?.label ?? "Sin músculos").uppercased()) · \(section.items.count)")
+                                .font(.body(11, weight: .semibold)).tracking(0.8)
+                                .foregroundStyle(Color.mutedForeground)
+                            Card(padding: 0) {
+                                LazyVStack(spacing: 0) {
+                                    ForEach(Array(section.items.enumerated()), id: \.element.id) { index, ex in
+                                        if index > 0 { Divider().overlay(Color.hairline).padding(.leading, 16) }
+                                        row(ex)
+                                    }
+                                }
+                            }
+                        }
+                    }
                     }
                 }
             }
@@ -73,6 +121,18 @@ struct ExerciseBankView: View {
         .keyboardDoneToolbar()
         .navigationTitle("Banco de ejercicios")
         .navigationBarTitleDisplayMode(.inline)
+        .duplicatePrompt($duplicate, onUse: { ex, prompt in
+            ex.learnAlias(prompt.typed)
+            try? context.save()
+            search = ""
+            editing = ex
+        }, onCreate: { prompt in
+            if let match = prompt.match {
+                insert(ExerciseCreator.draft(from: match, typed: prompt.typed, exercises: exercises))
+            } else {
+                createWithAI(force: true)
+            }
+        })
         .sheet(item: $editing) { ex in
             ExerciseEditorSheet(exercise: ex, onDone: { editing = nil })
         }
@@ -82,10 +142,41 @@ struct ExerciseBankView: View {
             titleVisibility: .visible
         ) {
             Button("Borrar", role: .destructive) {
-                if let ex = pendingDelete { context.delete(ex); try? context.save() }
+                if let ex = pendingDelete {
+                    ExerciseSeeder.markDeleted(ex)
+                    context.delete(ex)
+                    try? context.save()
+                }
                 pendingDelete = nil
             }
             Button("Cancelar", role: .cancel) { pendingDelete = nil }
+        }
+    }
+
+    private var filterChips: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    Button("Todos") { groupFilter = nil }
+                        .buttonStyle(ChipButtonStyle(selected: groupFilter == nil))
+                    ForEach(MuscleGroup.allCases) { g in
+                        Button(g.label) { groupFilter = groupFilter == g ? nil : g }
+                            .buttonStyle(ChipButtonStyle(selected: groupFilter == g))
+                    }
+                }
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    Button("Cualquier equipo") { equipmentFilter = nil }
+                        .buttonStyle(ChipButtonStyle(selected: equipmentFilter == nil))
+                    ForEach(usedEquipment) { e in
+                        Button { equipmentFilter = equipmentFilter == e ? nil : e } label: {
+                            Label(e.label, systemImage: e.icon)
+                        }
+                        .buttonStyle(ChipButtonStyle(selected: equipmentFilter == e))
+                    }
+                }
+            }
         }
     }
 
@@ -115,48 +206,50 @@ struct ExerciseBankView: View {
 
     private func subtitle(_ ex: GymExercise) -> String {
         var parts: [String] = []
+        if ex.equipment != .otro { parts.append(ex.equipment.label) }
         if !ex.primaryMuscles.isEmpty { parts.append(ex.primaryMuscles.map(\.label).joined(separator: ", ")) }
         if !ex.aliases.isEmpty { parts.append("alias: " + ex.aliases.joined(separator: ", ")) }
         return parts.isEmpty ? ex.kind.label : parts.joined(separator: " · ")
     }
 
-    private func createWithAI() {
+    private func createWithAI(force: Bool = false) {
         errorMessage = nil
+        let typed = search.trimmingCharacters(in: .whitespaces)
+        // Parecidos locales primero: no necesitan IA ni API key.
+        if !force {
+            let similar = GymExercise.candidates(for: typed, in: exercises)
+            if !similar.isEmpty {
+                duplicate = DuplicatePrompt(typed: typed, candidates: similar, aiRecognized: false, match: nil)
+                return
+            }
+        }
         guard let gemini = GeminiClient.fromKeychain() else {
             errorMessage = "Configura tu API key de Gemini en Ajustes."
             return
         }
         let name = search.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty else { return }
-        // Evitar duplicados obvios.
-        if let dup = exercises.first(where: { $0.matches(name) }) {
-            errorMessage = "Parece que ya lo tienes: «\(dup.name)». Tócalo para editar sus alias."
-            return
-        }
         isMatching = true
         Task {
             do {
-                let match = try await gemini.matchExercise(name: name)
-                var aliases = match.aliases ?? []
-                if match.canonical.lowercased() != name.lowercased(),
-                   !aliases.contains(where: { $0.lowercased() == name.lowercased() }) {
-                    aliases.append(name)
+                switch try await ExerciseCreator.resolve(typed: name, force: force,
+                                                         exercises: exercises, gemini: gemini) {
+                case .askDuplicate(let prompt): duplicate = prompt
+                case .created(let entry): insert(entry)
                 }
-                let ex = GymExercise(
-                    name: match.canonical,
-                    aliases: aliases,
-                    kind: ExerciseKind(rawValue: match.kind ?? "") ?? .pesas,
-                    primaryMuscles: (match.primary ?? []).compactMap(MuscleGroup.init),
-                    secondaryMuscles: (match.secondary ?? []).compactMap(MuscleGroup.init))
-                context.insert(ex)
-                try? context.save()
-                search = ""
-                editing = ex   // revisar/ajustar lo que propuso la IA
             } catch {
                 errorMessage = (error as? GeminiError)?.errorDescription ?? "No se pudo reconocer el ejercicio."
             }
             isMatching = false
         }
+    }
+
+    private func insert(_ entry: DraftExercise) {
+        let ex = entry.makeBankExercise()
+        context.insert(ex)
+        try? context.save()
+        search = ""
+        editing = ex   // revisar/ajustar lo que propuso la IA
     }
 }
 
@@ -169,6 +262,15 @@ struct ExerciseEditorSheet: View {
     @Environment(\.modelContext) private var context
     @State private var aliasesText = ""
     @State private var loaded = false
+    @State private var snapshot: [String] = []
+
+    /// Huella de lo editable: si cambia, el seeder deja de actualizar este ejercicio.
+    private var fingerprint: [String] {
+        [exercise.name, exercise.aliases.joined(separator: "|"), exercise.kindRaw,
+         exercise.equipmentRaw, exercise.family ?? "",
+         zip(exercise.involvementMusclesRaw, exercise.involvementPcts).map { "\($0)\($1)" }.joined(separator: ","),
+         String(exercise.incrementKg)]
+    }
 
     var body: some View {
         NavigationStack {
@@ -196,10 +298,38 @@ struct ExerciseEditorSheet: View {
                     }
                     .pickerStyle(.segmented)
 
-                    muscleSelector("Músculos principales", selection: Binding(
-                        get: { exercise.primaryMuscles }, set: { exercise.primaryMuscles = $0 }))
-                    muscleSelector("Secundarios", selection: Binding(
-                        get: { exercise.secondaryMuscles }, set: { exercise.secondaryMuscles = $0 }))
+                    labeled("Equipo") {
+                        Picker("Equipo", selection: Binding(
+                            get: { exercise.equipment }, set: { exercise.equipment = $0 })) {
+                            ForEach(Equipment.allCases) { e in Label(e.label, systemImage: e.icon).tag(e) }
+                        }
+                        .pickerStyle(.menu)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    labeled("Familia (variantes)") {
+                        TextField("Press banca, Remo, Sentadilla…", text: Binding(
+                            get: { exercise.family ?? "" },
+                            set: { exercise.family = $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }))
+                            .font(.body(14))
+                    }
+
+                    involvementEditor
+
+                    if !exercise.instructions.isEmpty {
+                        labeled("Técnica") {
+                            VStack(alignment: .leading, spacing: 6) {
+                                ForEach(Array(exercise.instructions.enumerated()), id: \.offset) { i, step in
+                                    Text("\(i + 1). \(step)").font(.body(13))
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                ForEach(exercise.tips, id: \.self) { tip in
+                                    Label(tip, systemImage: "lightbulb")
+                                        .font(.body(12)).foregroundStyle(Color.mutedForeground)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
 
                     labeled("Incremento de carga (kg)") {
                         TextField("2.5", value: $exercise.incrementKg, format: .number)
@@ -220,7 +350,7 @@ struct ExerciseEditorSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Listo") {
-                        try? context.save()
+                        commitEdits()
                         onDone()
                     }
                 }
@@ -229,7 +359,9 @@ struct ExerciseEditorSheet: View {
                 guard !loaded else { return }
                 loaded = true
                 aliasesText = exercise.aliases.joined(separator: ", ")
+                snapshot = fingerprint
             }
+            .onDisappear(perform: commitEdits)
         }
         .presentationDetents([.large])
     }
@@ -246,23 +378,69 @@ struct ExerciseEditorSheet: View {
         }
     }
 
-    private func muscleSelector(_ title: String, selection: Binding<[MuscleGroup]>) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title.uppercased())
-                .font(.body(11, weight: .semibold)).tracking(0.8)
-                .foregroundStyle(Color.mutedForeground)
-            FlowLayout(spacing: 8) {
-                ForEach(MuscleGroup.allCases) { m in
-                    Button(m.label) {
-                        if let i = selection.wrappedValue.firstIndex(of: m) {
-                            selection.wrappedValue.remove(at: i)
-                        } else {
-                            selection.wrappedValue.append(m)
+    private func commitEdits() {
+        exercise.involvement = exercise.involvement   // normaliza a 100
+        if !snapshot.isEmpty, fingerprint != snapshot { exercise.userEdited = true }
+        try? context.save()
+    }
+
+    /// Implicación por músculo con pasos de 5 %. Al guardar se reescala a 100.
+    private var involvementEditor: some View {
+        let shares = exercise.involvement
+        let total = shares.reduce(0) { $0 + $1.pct }
+        let unused = Muscle.allCases.filter { m in !shares.contains { $0.muscle == m } }
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("IMPLICACIÓN MUSCULAR")
+                    .font(.body(11, weight: .semibold)).tracking(0.8)
+                    .foregroundStyle(Color.mutedForeground)
+                Spacer()
+                Text("total \(total)%")
+                    .font(.body(11)).monospacedDigit()
+                    .foregroundStyle(total == 100 ? Color.mutedForeground : Color.carbs)
+            }
+            Card(padding: 12) {
+                VStack(spacing: 8) {
+                    ForEach(shares) { share in
+                        HStack(spacing: 8) {
+                            Text(share.muscle.label).font(.body(13))
+                            Spacer()
+                            Stepper(value: Binding(
+                                get: { share.pct },
+                                set: { setPct(share.muscle, $0) }
+                            ), in: 0...100, step: 5) {
+                                Text("\(share.pct)%").font(.body(13, weight: .medium)).monospacedDigit()
+                                    .frame(maxWidth: .infinity, alignment: .trailing)
+                            }
+                            .frame(width: 150)
                         }
                     }
-                    .buttonStyle(ChipButtonStyle(selected: selection.wrappedValue.contains(m)))
+                    Menu {
+                        ForEach(unused) { m in
+                            Button(m.label) { setPct(m, 10) }
+                        }
+                    } label: {
+                        Label("Añadir músculo", systemImage: "plus")
+                            .font(.body(12, weight: .medium)).foregroundStyle(Color.brandText)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
             }
+            Text("Se reescala a 100 % al pulsar Listo. Principal: ≥ \(MuscleShare.primaryThreshold) %.")
+                .font(.body(11)).foregroundStyle(Color.mutedForeground)
         }
+    }
+
+    /// Cambia el % sin normalizar (para que el stepper no salte); 0 lo quita.
+    private func setPct(_ muscle: Muscle, _ pct: Int) {
+        var raws = exercise.involvementMusclesRaw
+        var pcts = exercise.involvementPcts
+        if let i = raws.firstIndex(of: muscle.rawValue) {
+            if pct <= 0 { raws.remove(at: i); pcts.remove(at: i) } else { pcts[i] = pct }
+        } else if pct > 0 {
+            raws.append(muscle.rawValue); pcts.append(pct)
+        }
+        exercise.involvementMusclesRaw = raws
+        exercise.involvementPcts = pcts
     }
 }

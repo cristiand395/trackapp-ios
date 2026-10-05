@@ -22,7 +22,7 @@ struct TrackApp_IOSApp: App {
             UserProfile.self, FoodLog.self, SavedMeal.self, PantryItem.self,
             GymExercise.self, Workout.self, WorkoutSetEntry.self,
             SkinRoutineStep.self, SkinDayLog.self, SkinTip.self, WeekPlan.self,
-            ShoppingPlan.self, Supplement.self, SupplementIntake.self
+            ShoppingPlan.self, Supplement.self, SupplementIntake.self, LabPanel.self
         ]
         let schema = Schema(types)
         do {
@@ -84,6 +84,8 @@ struct AppRoot: View {
             .environment(foodTotals ?? FoodTotalsStore(context: modelContext))
             .task {
                 if foodTotals == nil { foodTotals = FoodTotalsStore(context: modelContext) }
+                ExerciseSeeder.runIfNeeded(context: modelContext) // banco de ejercicios precargado
+                LabSeeder.runIfNeeded(context: modelContext)      // analíticas de LabSeed.json (local)
                 await foodTotals?.refreshToday()
                 await foodTotals?.refreshRecent(daysBack: 90)
                 await health.refresh() // pesajes cargados ANTES de decidir el objetivo semanal

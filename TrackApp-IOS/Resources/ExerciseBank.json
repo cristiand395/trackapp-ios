@@ -1,0 +1,6266 @@
+[
+ {
+  "seedID": "press-banca-barra",
+  "name": "Press banca con barra",
+  "aliases": [
+   "press de banca",
+   "press plano con barra",
+   "banca plana",
+   "bench press",
+   "barbell bench press",
+   "press de pecho con barra",
+   "pecho plano"
+  ],
+  "kind": "pesas",
+  "equipment": "barraDiscos",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Press banca",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "pechoMedio",
+    "pct": 40
+   },
+   {
+    "muscle": "pechoInferior",
+    "pct": 10
+   },
+   {
+    "muscle": "pechoSuperior",
+    "pct": 10
+   },
+   {
+    "muscle": "triceps",
+    "pct": 25
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 15
+   }
+  ],
+  "instructions": [
+   "Túmbate en el banco con los ojos bajo la barra y los pies firmes en el suelo.",
+   "Agarra la barra algo más abierto que el ancho de hombros y junta las escápulas.",
+   "Saca la barra del soporte y colócala sobre el pecho con los brazos extendidos.",
+   "Baja la barra controlada hasta rozar la parte media del pecho, con los codos a unos 45 grados del torso.",
+   "Empuja la barra hacia arriba y ligeramente hacia atrás hasta extender los brazos."
+  ],
+  "tips": [
+   "No rebotes la barra en el pecho.",
+   "Mantén glúteos y escápulas apoyados en el banco durante toda la serie.",
+   "Usa un compañero o topes de seguridad con cargas altas."
+  ]
+ },
+ {
+  "seedID": "press-banca-mancuernas",
+  "name": "Press banca con mancuernas",
+  "aliases": [
+   "press plano con mancuernas",
+   "press de pecho con mancuernas",
+   "dumbbell bench press",
+   "db bench press",
+   "press con mancuernas en banco plano",
+   "banca con mancuernas"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Press banca",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "pechoMedio",
+    "pct": 40
+   },
+   {
+    "muscle": "pechoSuperior",
+    "pct": 10
+   },
+   {
+    "muscle": "pechoInferior",
+    "pct": 10
+   },
+   {
+    "muscle": "triceps",
+    "pct": 20
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 20
+   }
+  ],
+  "instructions": [
+   "Siéntate en el banco con las mancuernas sobre los muslos y túmbate llevándolas al pecho.",
+   "Coloca las mancuernas a la altura del pecho con las palmas hacia los pies y las escápulas juntas.",
+   "Empuja las mancuernas hacia arriba hasta extender los brazos, acercándolas sin chocarlas.",
+   "Baja despacio hasta notar un estiramiento en el pecho, con los codos a unos 45 grados del torso.",
+   "Repite manteniendo los pies firmes en el suelo."
+  ],
+  "tips": [
+   "Controla la bajada; no dejes caer las mancuernas.",
+   "No abras los codos a 90 grados para proteger el hombro.",
+   "Al terminar, lleva las mancuernas a los muslos antes de incorporarte."
+  ]
+ },
+ {
+  "seedID": "press-inclinado-barra",
+  "name": "Press inclinado con barra",
+  "aliases": [
+   "press de banca inclinado",
+   "banca inclinada con barra",
+   "incline bench press",
+   "incline barbell press",
+   "press inclinado",
+   "pecho inclinado con barra"
+  ],
+  "kind": "pesas",
+  "equipment": "barraDiscos",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Press inclinado",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "pechoSuperior",
+    "pct": 40
+   },
+   {
+    "muscle": "pechoMedio",
+    "pct": 10
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 25
+   },
+   {
+    "muscle": "triceps",
+    "pct": 25
+   }
+  ],
+  "instructions": [
+   "Ajusta el banco a unos 30-45 grados y túmbate con los pies firmes en el suelo.",
+   "Agarra la barra algo más abierto que los hombros y junta las escápulas.",
+   "Saca la barra y sitúala sobre la parte alta del pecho con los brazos extendidos.",
+   "Baja la barra controlada hasta rozar la parte superior del pecho, bajo las clavículas.",
+   "Empuja la barra hacia arriba hasta extender los brazos."
+  ],
+  "tips": [
+   "Una inclinación mayor de 45 grados traslada el trabajo al hombro.",
+   "No despegues los glúteos del banco ni arquees en exceso la espalda.",
+   "Usa topes de seguridad o un compañero con cargas altas."
+  ]
+ },
+ {
+  "seedID": "press-inclinado-mancuernas",
+  "name": "Press inclinado con mancuernas",
+  "aliases": [
+   "press de banca inclinado con mancuernas",
+   "incline dumbbell press",
+   "incline db press",
+   "banca inclinada con mancuernas",
+   "pecho inclinado con mancuernas"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Press inclinado",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "pechoSuperior",
+    "pct": 40
+   },
+   {
+    "muscle": "pechoMedio",
+    "pct": 15
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 25
+   },
+   {
+    "muscle": "triceps",
+    "pct": 20
+   }
+  ],
+  "instructions": [
+   "Ajusta el banco a unos 30-45 grados y siéntate con las mancuernas sobre los muslos.",
+   "Recuéstate y lleva las mancuernas a la altura de la parte alta del pecho.",
+   "Empuja las mancuernas hacia arriba hasta extender los brazos sobre los hombros.",
+   "Baja despacio hasta notar el estiramiento en el pecho, con los codos a unos 45 grados.",
+   "Repite con las escápulas juntas y los pies firmes en el suelo."
+  ],
+  "tips": [
+   "No choques las mancuernas arriba; mantén la tensión.",
+   "Evita encoger los hombros hacia las orejas al empujar."
+  ]
+ },
+ {
+  "seedID": "press-declinado-barra",
+  "name": "Press declinado con barra",
+  "aliases": [
+   "press de banca declinado",
+   "banca declinada",
+   "decline bench press",
+   "decline barbell press",
+   "press declinado",
+   "pecho declinado"
+  ],
+  "kind": "pesas",
+  "equipment": "barraDiscos",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Press declinado",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "pechoInferior",
+    "pct": 40
+   },
+   {
+    "muscle": "pechoMedio",
+    "pct": 25
+   },
+   {
+    "muscle": "triceps",
+    "pct": 25
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Túmbate en el banco declinado y asegura los pies bajo los rodillos.",
+   "Agarra la barra algo más abierto que los hombros y junta las escápulas.",
+   "Saca la barra con ayuda y colócala sobre la parte baja del pecho con los brazos extendidos.",
+   "Baja la barra controlada hasta rozar la parte inferior del pecho.",
+   "Empuja hasta extender los brazos sin bloquear bruscamente los codos."
+  ],
+  "tips": [
+   "Pide ayuda para sacar y devolver la barra; la posición dificulta el control.",
+   "No bajes la barra hacia el cuello."
+  ]
+ },
+ {
+  "seedID": "press-pecho-maquina",
+  "name": "Press de pecho en máquina",
+  "aliases": [
+   "press en máquina",
+   "chest press",
+   "machine chest press",
+   "máquina de pecho",
+   "press plano en máquina",
+   "press de pecho sentado"
+  ],
+  "kind": "pesas",
+  "equipment": "maquina",
+  "extraEquipment": [],
+  "family": "Press banca",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "pechoMedio",
+    "pct": 45
+   },
+   {
+    "muscle": "pechoSuperior",
+    "pct": 10
+   },
+   {
+    "muscle": "pechoInferior",
+    "pct": 10
+   },
+   {
+    "muscle": "triceps",
+    "pct": 20
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 15
+   }
+  ],
+  "instructions": [
+   "Ajusta el asiento para que las empuñaduras queden a la altura de la mitad del pecho.",
+   "Siéntate con la espalda apoyada en el respaldo y las escápulas juntas.",
+   "Agarra las empuñaduras y empuja hacia delante hasta casi extender los brazos.",
+   "Vuelve despacio hasta notar un estiramiento en el pecho sin que las placas choquen."
+  ],
+  "tips": [
+   "No despegues la espalda del respaldo al empujar.",
+   "Evita bloquear los codos al final del recorrido."
+  ]
+ },
+ {
+  "seedID": "aperturas-mancuernas",
+  "name": "Aperturas con mancuernas",
+  "aliases": [
+   "aperturas planas",
+   "aperturas en banco plano",
+   "dumbbell fly",
+   "dumbbell flyes",
+   "flys con mancuernas",
+   "cristos con mancuernas"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Aperturas",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "pechoMedio",
+    "pct": 50
+   },
+   {
+    "muscle": "pechoSuperior",
+    "pct": 15
+   },
+   {
+    "muscle": "pechoInferior",
+    "pct": 15
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 20
+   }
+  ],
+  "instructions": [
+   "Túmbate en el banco plano con las mancuernas sobre el pecho y las palmas enfrentadas.",
+   "Flexiona ligeramente los codos y mantén ese ángulo durante todo el movimiento.",
+   "Abre los brazos en arco hasta notar un estiramiento en el pecho, a la altura del torso.",
+   "Cierra los brazos en el mismo arco hasta juntar las mancuernas sobre el pecho."
+  ],
+  "tips": [
+   "No bajes por debajo de la línea del torso para proteger el hombro.",
+   "Usa un peso moderado; si doblas mucho los codos se convierte en un press."
+  ]
+ },
+ {
+  "seedID": "aperturas-inclinadas-mancuernas",
+  "name": "Aperturas inclinadas con mancuernas",
+  "aliases": [
+   "aperturas en banco inclinado",
+   "incline dumbbell fly",
+   "incline flyes",
+   "cristos inclinados",
+   "flys inclinados"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Aperturas",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "pechoSuperior",
+    "pct": 50
+   },
+   {
+    "muscle": "pechoMedio",
+    "pct": 25
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 25
+   }
+  ],
+  "instructions": [
+   "Ajusta el banco a unos 30 grados y túmbate con las mancuernas sobre el pecho, palmas enfrentadas.",
+   "Mantén una ligera flexión de codos fija durante toda la serie.",
+   "Abre los brazos en arco hasta notar el estiramiento en la parte alta del pecho.",
+   "Cierra los brazos en el mismo arco hasta juntar las mancuernas sobre el pecho."
+  ],
+  "tips": [
+   "Controla la bajada; el estiramiento es donde más se arriesga el hombro.",
+   "Mantén las escápulas juntas y el pecho alto."
+  ]
+ },
+ {
+  "seedID": "cruce-poleas-alto",
+  "name": "Cruce de poleas de alto a bajo",
+  "aliases": [
+   "cruce de poleas",
+   "crossover en polea",
+   "cable crossover",
+   "high to low cable fly",
+   "cruces altos",
+   "aperturas en polea alta"
+  ],
+  "kind": "pesas",
+  "equipment": "polea",
+  "extraEquipment": [],
+  "family": "Aperturas",
+  "compound": false,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "pechoInferior",
+    "pct": 45
+   },
+   {
+    "muscle": "pechoMedio",
+    "pct": 40
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 15
+   }
+  ],
+  "instructions": [
+   "Coloca ambas poleas en la posición más alta y agarra un estribo con cada mano.",
+   "Da un paso al frente, inclina ligeramente el torso y adelanta un pie para estabilizarte.",
+   "Con los codos ligeramente flexionados, lleva las manos en arco hacia abajo y hacia delante.",
+   "Junta las manos a la altura de la cadera y aprieta el pecho un instante.",
+   "Vuelve despacio a la posición inicial hasta notar el estiramiento."
+  ],
+  "tips": [
+   "No conviertas el movimiento en un empuje doblando los codos.",
+   "Evita que el peso tire de los hombros hacia atrás al volver."
+  ]
+ },
+ {
+  "seedID": "cruce-poleas-bajo",
+  "name": "Cruce de poleas de bajo a alto",
+  "aliases": [
+   "low to high cable fly",
+   "cruces bajos",
+   "aperturas en polea baja",
+   "cruce de poleas inverso",
+   "crossover bajo"
+  ],
+  "kind": "pesas",
+  "equipment": "polea",
+  "extraEquipment": [],
+  "family": "Aperturas",
+  "compound": false,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "pechoSuperior",
+    "pct": 50
+   },
+   {
+    "muscle": "pechoMedio",
+    "pct": 25
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 25
+   }
+  ],
+  "instructions": [
+   "Coloca ambas poleas en la posición más baja y agarra un estribo con cada mano.",
+   "Colócate en el centro con un pie adelantado y el pecho alto.",
+   "Con los codos ligeramente flexionados, lleva las manos en arco hacia arriba y hacia delante.",
+   "Junta las manos a la altura de la barbilla y aprieta la parte alta del pecho.",
+   "Baja despacio a la posición inicial."
+  ],
+  "tips": [
+   "No subas las manos por encima de la cabeza.",
+   "Mantén los hombros abajo, lejos de las orejas."
+  ]
+ },
+ {
+  "seedID": "contractora-pec-deck",
+  "name": "Contractora (pec deck)",
+  "aliases": [
+   "pec deck",
+   "peck deck",
+   "máquina contractora",
+   "mariposa",
+   "butterfly",
+   "machine fly",
+   "aperturas en máquina"
+  ],
+  "kind": "pesas",
+  "equipment": "maquina",
+  "extraEquipment": [],
+  "family": "Aperturas",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "pechoMedio",
+    "pct": 60
+   },
+   {
+    "muscle": "pechoSuperior",
+    "pct": 15
+   },
+   {
+    "muscle": "pechoInferior",
+    "pct": 15
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Ajusta el asiento para que las empuñaduras queden a la altura del pecho.",
+   "Siéntate con la espalda pegada al respaldo y agarra las empuñaduras con los codos ligeramente flexionados.",
+   "Junta los brazos delante del pecho en un arco controlado.",
+   "Aprieta el pecho un instante y vuelve despacio hasta notar el estiramiento."
+  ],
+  "tips": [
+   "No dejes que los brazos vayan más atrás de la línea de los hombros.",
+   "Evita impulsarte despegando la espalda del respaldo."
+  ]
+ },
+ {
+  "seedID": "pullover-mancuerna",
+  "name": "Pullover con mancuerna",
+  "aliases": [
+   "pull over",
+   "pullover",
+   "dumbbell pullover",
+   "jalón por detrás de la cabeza con mancuerna",
+   "pullover en banco"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Pullover",
+  "compound": false,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "dorsal",
+    "pct": 35
+   },
+   {
+    "muscle": "pechoMedio",
+    "pct": 30
+   },
+   {
+    "muscle": "pechoInferior",
+    "pct": 15
+   },
+   {
+    "muscle": "triceps",
+    "pct": 10
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Túmbate en el banco y sujeta una mancuerna con ambas manos sobre el pecho, agarrando el disco interior.",
+   "Flexiona ligeramente los codos y mantén ese ángulo.",
+   "Baja la mancuerna en arco por detrás de la cabeza hasta notar el estiramiento en pecho y dorsal.",
+   "Vuelve en el mismo arco hasta situarla de nuevo sobre el pecho."
+  ],
+  "tips": [
+   "No bajes más allá de lo que tu movilidad de hombro permite.",
+   "Mantén las costillas abajo y no arquees en exceso la espalda.",
+   "Comprueba que la mancuerna está bien sujeta antes de empezar."
+  ]
+ },
+ {
+  "seedID": "flexiones",
+  "name": "Flexiones",
+  "aliases": [
+   "lagartijas",
+   "planchas",
+   "push ups",
+   "push-up",
+   "flexiones de pecho",
+   "flexiones de brazos"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Flexiones",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "pechoMedio",
+    "pct": 40
+   },
+   {
+    "muscle": "pechoInferior",
+    "pct": 10
+   },
+   {
+    "muscle": "triceps",
+    "pct": 25
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 15
+   },
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Apoya las manos en el suelo algo más abiertas que los hombros y extiende las piernas.",
+   "Forma una línea recta de la cabeza a los talones apretando abdomen y glúteos.",
+   "Baja el cuerpo flexionando los codos a unos 45 grados del torso hasta que el pecho casi toque el suelo.",
+   "Empuja el suelo hasta extender los brazos sin perder la línea del cuerpo."
+  ],
+  "tips": [
+   "No dejes caer la cadera ni la subas en pico.",
+   "Si no llegas al recorrido completo, empieza con las manos elevadas."
+  ]
+ },
+ {
+  "seedID": "flexiones-inclinadas",
+  "name": "Flexiones inclinadas (manos elevadas)",
+  "aliases": [
+   "flexiones con manos elevadas",
+   "flexiones en banco",
+   "incline push ups",
+   "lagartijas inclinadas",
+   "flexiones en pared"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Flexiones",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "pechoMedio",
+    "pct": 35
+   },
+   {
+    "muscle": "pechoInferior",
+    "pct": 25
+   },
+   {
+    "muscle": "triceps",
+    "pct": 25
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 10
+   },
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Apoya las manos en un banco o superficie estable, algo más abiertas que los hombros.",
+   "Retrasa los pies hasta formar una línea recta de la cabeza a los talones.",
+   "Baja el pecho hacia el borde del banco con los codos a unos 45 grados del torso.",
+   "Empuja hasta extender los brazos manteniendo el cuerpo rígido."
+  ],
+  "tips": [
+   "Cuanto más alta la superficie, más fácil el ejercicio.",
+   "Asegúrate de que el apoyo no se desliza."
+  ]
+ },
+ {
+  "seedID": "flexiones-declinadas",
+  "name": "Flexiones declinadas (pies elevados)",
+  "aliases": [
+   "flexiones con pies elevados",
+   "decline push ups",
+   "lagartijas declinadas",
+   "flexiones con pies en banco",
+   "planchas declinadas"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Flexiones",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "pechoSuperior",
+    "pct": 35
+   },
+   {
+    "muscle": "pechoMedio",
+    "pct": 20
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 20
+   },
+   {
+    "muscle": "triceps",
+    "pct": 20
+   },
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Apoya los pies sobre un banco y las manos en el suelo algo más abiertas que los hombros.",
+   "Aprieta abdomen y glúteos para mantener el cuerpo recto.",
+   "Baja el pecho hacia el suelo con los codos a unos 45 grados del torso.",
+   "Empuja el suelo hasta extender los brazos."
+  ],
+  "tips": [
+   "No hundas la zona lumbar.",
+   "Cuanto más altos los pies, más trabajo para el hombro."
+  ]
+ },
+ {
+  "seedID": "fondos-paralelas",
+  "name": "Fondos en paralelas",
+  "aliases": [
+   "dips",
+   "fondos",
+   "fondos de pecho",
+   "parallel bar dips",
+   "chest dips",
+   "fondos en barras paralelas"
+  ],
+  "kind": "calistenia",
+  "equipment": "paralelas",
+  "extraEquipment": [
+   "lastre"
+  ],
+  "family": "Fondos",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "pechoInferior",
+    "pct": 35
+   },
+   {
+    "muscle": "pechoMedio",
+    "pct": 10
+   },
+   {
+    "muscle": "triceps",
+    "pct": 35
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 20
+   }
+  ],
+  "instructions": [
+   "Sujétate en las paralelas con los brazos extendidos y los hombros abajo.",
+   "Inclina ligeramente el torso hacia delante y cruza o flexiona las piernas.",
+   "Baja flexionando los codos hasta que los hombros queden a la altura de los codos.",
+   "Empuja hasta extender los brazos sin bloquear bruscamente."
+  ],
+  "tips": [
+   "No bajes más de lo que tu hombro tolera sin dolor.",
+   "Torso inclinado enfatiza pecho; torso vertical enfatiza tríceps.",
+   "Evita encoger los hombros hacia las orejas en la parte baja."
+  ]
+ },
+ {
+  "seedID": "fondos-anillas",
+  "name": "Fondos en anillas",
+  "aliases": [
+   "ring dips",
+   "dips en anillas",
+   "fondos con anillas",
+   "fondos en aros",
+   "dips en aros"
+  ],
+  "kind": "calistenia",
+  "equipment": "anillas",
+  "extraEquipment": [],
+  "family": "Fondos",
+  "compound": true,
+  "level": "avanzado",
+  "muscles": [
+   {
+    "muscle": "pechoInferior",
+    "pct": 30
+   },
+   {
+    "muscle": "pechoMedio",
+    "pct": 10
+   },
+   {
+    "muscle": "triceps",
+    "pct": 35
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 20
+   },
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Sujétate en las anillas con los brazos extendidos, pegados al cuerpo, y las palmas hacia delante.",
+   "Estabiliza las anillas junto a la cadera antes de empezar.",
+   "Baja flexionando los codos, manteniendo las anillas cerca del torso, hasta que los hombros queden a la altura de los codos.",
+   "Empuja hasta extender los brazos y gira ligeramente las palmas hacia delante arriba."
+  ],
+  "tips": [
+   "Domina antes los fondos en paralelas y el soporte en anillas.",
+   "No dejes que las anillas se separen del cuerpo."
+  ]
+ },
+ {
+  "seedID": "press-banca-agarre-cerrado",
+  "name": "Press banca agarre cerrado",
+  "aliases": [
+   "press cerrado",
+   "close grip bench press",
+   "press de banca con agarre estrecho",
+   "press banca estrecho",
+   "cgbp"
+  ],
+  "kind": "pesas",
+  "equipment": "barraDiscos",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Press banca",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "triceps",
+    "pct": 45
+   },
+   {
+    "muscle": "pechoMedio",
+    "pct": 25
+   },
+   {
+    "muscle": "pechoInferior",
+    "pct": 10
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 20
+   }
+  ],
+  "instructions": [
+   "Túmbate en el banco con los ojos bajo la barra y los pies firmes en el suelo.",
+   "Agarra la barra con las manos a la anchura de los hombros.",
+   "Saca la barra y colócala sobre el pecho con los brazos extendidos.",
+   "Baja la barra hacia la parte baja del pecho con los codos pegados al cuerpo.",
+   "Empuja hasta extender los brazos."
+  ],
+  "tips": [
+   "No juntes demasiado las manos; forzarías las muñecas.",
+   "Mantén los codos cerca del torso durante todo el recorrido."
+  ]
+ },
+ {
+  "seedID": "flexiones-diamante",
+  "name": "Flexiones diamante",
+  "aliases": [
+   "diamond push ups",
+   "flexiones cerradas",
+   "lagartijas diamante",
+   "flexiones de tríceps",
+   "close grip push ups"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Flexiones",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "triceps",
+    "pct": 45
+   },
+   {
+    "muscle": "pechoMedio",
+    "pct": 30
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 15
+   },
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Apoya las manos juntas bajo el pecho formando un diamante con pulgares e índices.",
+   "Extiende las piernas y mantén el cuerpo en línea recta.",
+   "Baja el pecho hacia las manos con los codos pegados al cuerpo.",
+   "Empuja hasta extender los brazos."
+  ],
+  "tips": [
+   "Si notas molestias en las muñecas, separa un poco las manos.",
+   "No dejes caer la cadera."
+  ]
+ },
+ {
+  "seedID": "press-frances-ez",
+  "name": "Press francés con barra EZ",
+  "aliases": [
+   "press francés",
+   "rompecráneos",
+   "skull crushers",
+   "ez bar skull crusher",
+   "lying triceps extension",
+   "extensión de tríceps tumbado"
+  ],
+  "kind": "pesas",
+  "equipment": "barraEZ",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Extensión de tríceps",
+  "compound": false,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "triceps",
+    "pct": 90
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Túmbate en el banco sujetando la barra EZ con agarre prono estrecho sobre el pecho.",
+   "Extiende los brazos y inclínalos ligeramente hacia la cabeza.",
+   "Flexiona solo los codos para bajar la barra hacia la frente o justo detrás de la cabeza.",
+   "Extiende los codos hasta volver a la posición inicial sin mover los hombros."
+  ],
+  "tips": [
+   "Mantén los codos apuntando al techo; no los abras.",
+   "Baja despacio: la barra pasa cerca de la cara."
+  ]
+ },
+ {
+  "seedID": "extension-triceps-polea-cuerda",
+  "name": "Extensión de tríceps en polea con cuerda",
+  "aliases": [
+   "jalón de tríceps con cuerda",
+   "tríceps en polea con cuerda",
+   "rope pushdown",
+   "triceps rope pushdown",
+   "extensión con cuerda",
+   "pushdown con cuerda"
+  ],
+  "kind": "pesas",
+  "equipment": "polea",
+  "extraEquipment": [],
+  "family": "Extensión de tríceps",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "triceps",
+    "pct": 90
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Coloca la cuerda en la polea alta y agárrala con las palmas enfrentadas.",
+   "Ponte de pie con los codos pegados al costado y el torso ligeramente inclinado.",
+   "Extiende los codos llevando la cuerda hacia abajo y separa los extremos al final.",
+   "Vuelve despacio hasta que los antebrazos queden algo por encima de la horizontal."
+  ],
+  "tips": [
+   "No muevas los codos hacia delante ni hacia atrás.",
+   "Evita ayudarte con el peso del cuerpo."
+  ]
+ },
+ {
+  "seedID": "extension-triceps-polea-barra",
+  "name": "Extensión de tríceps en polea con barra",
+  "aliases": [
+   "jalón de tríceps con barra",
+   "tríceps en polea con barra",
+   "triceps pushdown",
+   "cable pushdown",
+   "pushdown con barra",
+   "tríceps en polea alta"
+  ],
+  "kind": "pesas",
+  "equipment": "polea",
+  "extraEquipment": [],
+  "family": "Extensión de tríceps",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "triceps",
+    "pct": 90
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Coloca una barra recta o en V en la polea alta y agárrala con agarre prono.",
+   "Ponte de pie con los codos pegados al costado.",
+   "Extiende los codos empujando la barra hasta los muslos.",
+   "Vuelve despacio hasta que los antebrazos queden algo por encima de la horizontal."
+  ],
+  "tips": [
+   "Mantén las muñecas rectas.",
+   "No encojas los hombros para mover más peso."
+  ]
+ },
+ {
+  "seedID": "extension-triceps-sobre-cabeza-mancuerna",
+  "name": "Extensión de tríceps sobre la cabeza con mancuerna",
+  "aliases": [
+   "extensión de tríceps por encima de la cabeza",
+   "press francés con mancuerna",
+   "overhead dumbbell triceps extension",
+   "copa con mancuerna",
+   "tríceps trasnuca con mancuerna",
+   "extensión trasnuca"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Extensión de tríceps",
+  "compound": false,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "triceps",
+    "pct": 90
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Siéntate en un banco con respaldo y sujeta una mancuerna con ambas manos sobre la cabeza.",
+   "Mantén los codos cerca de la cabeza, apuntando hacia arriba.",
+   "Baja la mancuerna por detrás de la cabeza flexionando solo los codos.",
+   "Extiende los codos hasta volver a la posición inicial."
+  ],
+  "tips": [
+   "No arquees la zona lumbar; aprieta el abdomen.",
+   "Evita que los codos se abran hacia los lados."
+  ]
+ },
+ {
+  "seedID": "extension-triceps-sobre-cabeza-polea",
+  "name": "Extensión de tríceps sobre la cabeza en polea",
+  "aliases": [
+   "overhead cable triceps extension",
+   "extensión de tríceps en polea por encima de la cabeza",
+   "tríceps trasnuca en polea",
+   "overhead rope extension",
+   "extensión francesa en polea"
+  ],
+  "kind": "pesas",
+  "equipment": "polea",
+  "extraEquipment": [],
+  "family": "Extensión de tríceps",
+  "compound": false,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "triceps",
+    "pct": 90
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Coloca una cuerda en la polea baja o media y agárrala con ambas manos.",
+   "Date la vuelta, da un paso al frente y lleva la cuerda por detrás de la cabeza con los codos hacia arriba.",
+   "Inclina ligeramente el torso y adelanta un pie para estabilizarte.",
+   "Extiende los codos hacia delante y arriba hasta estirar los brazos.",
+   "Vuelve despacio hasta notar el estiramiento del tríceps."
+  ],
+  "tips": [
+   "Mantén los codos fijos junto a la cabeza.",
+   "No arquees la espalda para completar el movimiento."
+  ]
+ },
+ {
+  "seedID": "patada-triceps",
+  "name": "Patada de tríceps con mancuerna",
+  "aliases": [
+   "patada de tríceps",
+   "triceps kickback",
+   "dumbbell kickback",
+   "kickback",
+   "extensión de tríceps inclinado"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Extensión de tríceps",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "triceps",
+    "pct": 85
+   },
+   {
+    "muscle": "deltoidePosterior",
+    "pct": 10
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Apoya una mano y una rodilla en el banco con la espalda recta y paralela al suelo.",
+   "Sujeta la mancuerna con la otra mano y pega el brazo al costado, con el codo a 90 grados.",
+   "Extiende el codo llevando la mancuerna hacia atrás hasta estirar el brazo.",
+   "Vuelve despacio a los 90 grados sin mover el brazo."
+  ],
+  "tips": [
+   "Mantén el brazo paralelo al suelo; solo se mueve el antebrazo.",
+   "Usa poco peso y evita balancear."
+  ]
+ },
+ {
+  "seedID": "fondos-banco",
+  "name": "Fondos en banco",
+  "aliases": [
+   "bench dips",
+   "fondos de tríceps en banco",
+   "fondos entre bancos",
+   "fondos en silla",
+   "tríceps en banco"
+  ],
+  "kind": "calistenia",
+  "equipment": "banco",
+  "extraEquipment": [],
+  "family": "Fondos",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "triceps",
+    "pct": 65
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 20
+   },
+   {
+    "muscle": "pechoInferior",
+    "pct": 15
+   }
+  ],
+  "instructions": [
+   "Siéntate en el borde del banco y apoya las manos junto a la cadera, dedos hacia delante.",
+   "Adelanta la cadera fuera del banco con las piernas extendidas o flexionadas.",
+   "Baja el cuerpo flexionando los codos hacia atrás hasta unos 90 grados.",
+   "Empuja con las manos hasta extender los brazos."
+  ],
+  "tips": [
+   "Mantén la espalda cerca del banco.",
+   "No bajes más de 90 grados si notas molestias en el hombro.",
+   "Flexionar las rodillas facilita el ejercicio."
+  ]
+ },
+ {
+  "seedID": "dominadas-pronas",
+  "name": "Dominadas pronas",
+  "aliases": [
+   "dominadas",
+   "pull-up",
+   "pull-ups",
+   "dominadas agarre prono",
+   "dominadas agarre ancho",
+   "jalones en barra fija",
+   "wide grip pull-up",
+   "pullups"
+  ],
+  "kind": "calistenia",
+  "equipment": "barraDominadas",
+  "extraEquipment": [],
+  "family": "Dominadas",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "dorsal",
+    "pct": 45
+   },
+   {
+    "muscle": "trapecioMedio",
+    "pct": 15
+   },
+   {
+    "muscle": "biceps",
+    "pct": 15
+   },
+   {
+    "muscle": "braquial",
+    "pct": 10
+   },
+   {
+    "muscle": "deltoidePosterior",
+    "pct": 5
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Cuélgate de la barra con las palmas hacia delante y las manos algo más abiertas que los hombros.",
+   "Deprime las escápulas y aprieta el abdomen para mantener el cuerpo firme.",
+   "Tira de los codos hacia abajo y hacia los costados hasta que la barbilla supere la barra.",
+   "Mantén el pecho alto y evita balancearte.",
+   "Baja de forma controlada hasta extender por completo los brazos."
+  ],
+  "tips": [
+   "No te impulses con las piernas (kipping) si buscas fuerza.",
+   "Piensa en llevar los codos a los bolsillos, no en subir la barbilla.",
+   "Completa el rango: brazos rectos abajo."
+  ]
+ },
+ {
+  "seedID": "dominadas-supinas",
+  "name": "Dominadas supinas (chin-up)",
+  "aliases": [
+   "chin-up",
+   "chin-ups",
+   "chinups",
+   "dominadas supinas",
+   "dominadas agarre supino",
+   "dominadas con palmas hacia ti",
+   "dominadas para bíceps"
+  ],
+  "kind": "calistenia",
+  "equipment": "barraDominadas",
+  "extraEquipment": [],
+  "family": "Dominadas",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "dorsal",
+    "pct": 40
+   },
+   {
+    "muscle": "biceps",
+    "pct": 25
+   },
+   {
+    "muscle": "braquial",
+    "pct": 10
+   },
+   {
+    "muscle": "trapecioMedio",
+    "pct": 10
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 10
+   },
+   {
+    "muscle": "deltoidePosterior",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Agarra la barra con las palmas hacia ti y las manos a la anchura de los hombros.",
+   "Cuélgate con los brazos extendidos y el abdomen activo.",
+   "Tira llevando los codos hacia abajo y pegados al cuerpo hasta pasar la barbilla sobre la barra.",
+   "Aprieta la espalda y los bíceps un instante arriba.",
+   "Desciende despacio hasta extender los brazos."
+  ],
+  "tips": [
+   "Evita encoger los hombros hacia las orejas.",
+   "No hiperextiendas la zona lumbar al subir.",
+   "Baja completo para no acortar el recorrido."
+  ]
+ },
+ {
+  "seedID": "dominadas-neutras",
+  "name": "Dominadas agarre neutro",
+  "aliases": [
+   "neutral grip pull-up",
+   "dominadas neutras",
+   "dominadas en paralelo",
+   "dominadas con agarre martillo",
+   "hammer grip pull-up",
+   "dominadas con agarre en v",
+   "v-bar pull-up"
+  ],
+  "kind": "calistenia",
+  "equipment": "barraDominadas",
+  "extraEquipment": [],
+  "family": "Dominadas",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "dorsal",
+    "pct": 45
+   },
+   {
+    "muscle": "braquial",
+    "pct": 15
+   },
+   {
+    "muscle": "biceps",
+    "pct": 15
+   },
+   {
+    "muscle": "trapecioMedio",
+    "pct": 10
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 10
+   },
+   {
+    "muscle": "deltoidePosterior",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Sujeta los agarres paralelos con las palmas enfrentadas.",
+   "Cuélgate con los brazos extendidos y las escápulas bajas.",
+   "Tira de los codos hacia abajo y atrás hasta que el pecho se acerque a los agarres.",
+   "Mantén el cuerpo quieto, sin balanceo.",
+   "Baja controlando hasta la extensión completa."
+  ],
+  "tips": [
+   "Agarre más amable con hombros y codos; úsalo si te molesta el prono.",
+   "No acortes el recorrido abajo.",
+   "Mantén el cuello neutro, sin estirar la barbilla."
+  ]
+ },
+ {
+  "seedID": "dominadas-asistidas-maquina",
+  "name": "Dominadas asistidas en máquina",
+  "aliases": [
+   "assisted pull-up machine",
+   "máquina de dominadas asistidas",
+   "gravitron",
+   "dominadas con contrapeso",
+   "assisted chin-up",
+   "máquina de asistencia para dominadas"
+  ],
+  "kind": "pesas",
+  "equipment": "maquina",
+  "extraEquipment": [],
+  "family": "Dominadas",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "dorsal",
+    "pct": 45
+   },
+   {
+    "muscle": "trapecioMedio",
+    "pct": 15
+   },
+   {
+    "muscle": "biceps",
+    "pct": 15
+   },
+   {
+    "muscle": "braquial",
+    "pct": 10
+   },
+   {
+    "muscle": "deltoidePosterior",
+    "pct": 5
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Selecciona el contrapeso: más peso significa más ayuda.",
+   "Apoya las rodillas o los pies en la plataforma y agarra los asideros superiores.",
+   "Tira de los codos hacia abajo hasta que la barbilla supere los agarres.",
+   "Mantén el pecho alto y los hombros lejos de las orejas.",
+   "Baja despacio hasta estirar los brazos por completo."
+  ],
+  "tips": [
+   "Reduce la asistencia de forma progresiva cada pocas semanas.",
+   "No dejes que la plataforma te lance hacia arriba; controla la subida.",
+   "Usa el mismo agarre que en la dominada libre."
+  ]
+ },
+ {
+  "seedID": "dominadas-asistidas-banda",
+  "name": "Dominadas asistidas con banda",
+  "aliases": [
+   "band assisted pull-up",
+   "dominadas con goma",
+   "dominadas con liga",
+   "dominadas con banda elástica",
+   "dominadas asistidas con goma",
+   "banded pull-up"
+  ],
+  "kind": "calistenia",
+  "equipment": "barraDominadas",
+  "extraEquipment": [
+   "bandaElastica"
+  ],
+  "family": "Dominadas",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "dorsal",
+    "pct": 45
+   },
+   {
+    "muscle": "trapecioMedio",
+    "pct": 15
+   },
+   {
+    "muscle": "biceps",
+    "pct": 15
+   },
+   {
+    "muscle": "braquial",
+    "pct": 10
+   },
+   {
+    "muscle": "deltoidePosterior",
+    "pct": 5
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Ata la banda en el centro de la barra con un nudo de alondra.",
+   "Mete una rodilla o ambos pies en el lazo sin que resbale.",
+   "Agarra la barra con las palmas hacia delante y cuélgate.",
+   "Tira de los codos hacia abajo hasta pasar la barbilla sobre la barra.",
+   "Baja de forma controlada hasta extender los brazos."
+  ],
+  "tips": [
+   "Usa bandas más finas conforme ganes fuerza.",
+   "La banda ayuda más abajo: no rebotes en la parte baja.",
+   "Sujeta la banda al subir y bajar para no soltarla bruscamente."
+  ]
+ },
+ {
+  "seedID": "jalon-pecho",
+  "name": "Jalón al pecho",
+  "aliases": [
+   "lat pulldown",
+   "jalón dorsal",
+   "jalón al frente",
+   "polea alta al pecho",
+   "jalón agarre ancho",
+   "pulldown",
+   "jalones en polea alta"
+  ],
+  "kind": "pesas",
+  "equipment": "polea",
+  "extraEquipment": [],
+  "family": "Jalón",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "dorsal",
+    "pct": 45
+   },
+   {
+    "muscle": "trapecioMedio",
+    "pct": 15
+   },
+   {
+    "muscle": "biceps",
+    "pct": 15
+   },
+   {
+    "muscle": "braquial",
+    "pct": 10
+   },
+   {
+    "muscle": "deltoidePosterior",
+    "pct": 5
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Siéntate y ajusta el rodillo para bloquear los muslos.",
+   "Agarra la barra con las palmas hacia delante y las manos más abiertas que los hombros.",
+   "Inclina el torso ligeramente hacia atrás con el pecho alto.",
+   "Tira de la barra hasta la parte alta del pecho llevando los codos abajo y atrás.",
+   "Aprieta la espalda y sube la barra controlando hasta estirar los brazos."
+  ],
+  "tips": [
+   "No tires la barra por detrás de la nuca.",
+   "Evita balancear el torso para mover más peso.",
+   "Inicia el tirón bajando las escápulas, no con los brazos."
+  ]
+ },
+ {
+  "seedID": "jalon-agarre-estrecho",
+  "name": "Jalón agarre estrecho neutro",
+  "aliases": [
+   "close grip lat pulldown",
+   "jalón con triángulo",
+   "jalón con agarre en v",
+   "jalón cerrado",
+   "v-bar pulldown",
+   "jalón agarre estrecho",
+   "jalón neutro"
+  ],
+  "kind": "pesas",
+  "equipment": "polea",
+  "extraEquipment": [],
+  "family": "Jalón",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "dorsal",
+    "pct": 45
+   },
+   {
+    "muscle": "braquial",
+    "pct": 15
+   },
+   {
+    "muscle": "biceps",
+    "pct": 15
+   },
+   {
+    "muscle": "trapecioMedio",
+    "pct": 15
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Engancha el triángulo o agarre en V en la polea alta.",
+   "Siéntate con los muslos fijos y agarra con las palmas enfrentadas.",
+   "Inclínate un poco hacia atrás manteniendo el pecho alto.",
+   "Tira del agarre hacia la parte alta del pecho con los codos pegados al cuerpo.",
+   "Vuelve arriba despacio hasta estirar los brazos."
+  ],
+  "tips": [
+   "Lleva los codos hacia las caderas.",
+   "No redondees la espalda al final del tirón.",
+   "Deja que los dorsales se estiren arriba."
+  ]
+ },
+ {
+  "seedID": "jalon-brazos-rectos",
+  "name": "Jalón con brazos rectos en polea",
+  "aliases": [
+   "straight-arm pulldown",
+   "pullover en polea",
+   "jalón brazos extendidos",
+   "pullover de pie en polea",
+   "straight arm lat pulldown",
+   "cable pullover"
+  ],
+  "kind": "pesas",
+  "equipment": "polea",
+  "extraEquipment": [],
+  "family": "Jalón",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "dorsal",
+    "pct": 60
+   },
+   {
+    "muscle": "deltoidePosterior",
+    "pct": 15
+   },
+   {
+    "muscle": "triceps",
+    "pct": 15
+   },
+   {
+    "muscle": "trapecioMedio",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Engancha una barra recta o cuerda en la polea alta.",
+   "Da uno o dos pasos atrás e inclina el torso unos 30 grados con la espalda recta.",
+   "Agarra con los brazos extendidos y una leve flexión de codos.",
+   "Baja la barra en arco hasta los muslos sin doblar los codos.",
+   "Aprieta los dorsales y vuelve arriba despacio."
+  ],
+  "tips": [
+   "No conviertas el movimiento en un jalón doblando los codos.",
+   "Mantén el torso quieto; no uses impulso.",
+   "Usa carga moderada y busca sentir el dorsal."
+  ]
+ },
+ {
+  "seedID": "remo-barra",
+  "name": "Remo con barra",
+  "aliases": [
+   "barbell row",
+   "remo inclinado con barra",
+   "bent-over row",
+   "remo pendlay",
+   "remo con barra olímpica",
+   "remo 90 grados"
+  ],
+  "kind": "pesas",
+  "equipment": "barraDiscos",
+  "extraEquipment": [],
+  "family": "Remo",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "dorsal",
+    "pct": 30
+   },
+   {
+    "muscle": "trapecioMedio",
+    "pct": 25
+   },
+   {
+    "muscle": "erectores",
+    "pct": 15
+   },
+   {
+    "muscle": "deltoidePosterior",
+    "pct": 10
+   },
+   {
+    "muscle": "biceps",
+    "pct": 10
+   },
+   {
+    "muscle": "braquial",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Agarra la barra con las palmas hacia ti, algo más abierta que los hombros.",
+   "Flexiona un poco las rodillas e inclina el torso hacia delante con la espalda neutra.",
+   "Deja la barra colgando con los brazos extendidos.",
+   "Tira de la barra hacia el abdomen llevando los codos atrás.",
+   "Aprieta las escápulas y baja la barra controlando."
+  ],
+  "tips": [
+   "Nunca redondees la zona lumbar.",
+   "No levantes el torso para ayudarte con el impulso.",
+   "Mantén el cuello alineado con la espalda."
+  ]
+ },
+ {
+  "seedID": "remo-mancuerna-una-mano",
+  "name": "Remo con mancuerna a una mano",
+  "aliases": [
+   "one-arm dumbbell row",
+   "remo unilateral",
+   "remo a una mano",
+   "remo serrucho",
+   "single arm row",
+   "remo con mancuerna en banco"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Remo",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "dorsal",
+    "pct": 40
+   },
+   {
+    "muscle": "trapecioMedio",
+    "pct": 25
+   },
+   {
+    "muscle": "deltoidePosterior",
+    "pct": 10
+   },
+   {
+    "muscle": "biceps",
+    "pct": 15
+   },
+   {
+    "muscle": "braquial",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Apoya una rodilla y la mano del mismo lado en el banco.",
+   "Coloca la espalda plana, casi paralela al suelo.",
+   "Sujeta la mancuerna con el brazo libre extendido.",
+   "Tira de la mancuerna hacia la cadera llevando el codo atrás y pegado.",
+   "Baja despacio hasta estirar el brazo y repite."
+  ],
+  "tips": [
+   "No gires el torso para subir más.",
+   "Tira hacia la cadera, no hacia el hombro.",
+   "Estira bien abajo para trabajar el dorsal completo."
+  ]
+ },
+ {
+  "seedID": "remo-polea-baja",
+  "name": "Remo en polea baja sentado",
+  "aliases": [
+   "seated cable row",
+   "remo sentado en polea",
+   "remo gironda",
+   "remo en polea con triángulo",
+   "cable row",
+   "remo bajo"
+  ],
+  "kind": "pesas",
+  "equipment": "polea",
+  "extraEquipment": [],
+  "family": "Remo",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "dorsal",
+    "pct": 35
+   },
+   {
+    "muscle": "trapecioMedio",
+    "pct": 30
+   },
+   {
+    "muscle": "deltoidePosterior",
+    "pct": 10
+   },
+   {
+    "muscle": "biceps",
+    "pct": 15
+   },
+   {
+    "muscle": "braquial",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Siéntate con los pies en la plataforma y las rodillas algo flexionadas.",
+   "Agarra el triángulo con los brazos extendidos y la espalda recta.",
+   "Tira hacia el abdomen llevando los codos atrás y pegados al cuerpo.",
+   "Junta las escápulas y saca pecho al final.",
+   "Vuelve adelante despacio hasta estirar los brazos sin redondear la espalda."
+  ],
+  "tips": [
+   "No balancees el torso adelante y atrás.",
+   "Evita encoger los hombros al tirar.",
+   "Mantén el torso casi vertical durante todo el tirón."
+  ]
+ },
+ {
+  "seedID": "remo-maquina",
+  "name": "Remo en máquina",
+  "aliases": [
+   "machine row",
+   "remo con apoyo en pecho",
+   "remo en máquina hammer",
+   "remo sentado en máquina",
+   "chest supported row machine",
+   "remo articulado"
+  ],
+  "kind": "pesas",
+  "equipment": "maquina",
+  "extraEquipment": [],
+  "family": "Remo",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "dorsal",
+    "pct": 35
+   },
+   {
+    "muscle": "trapecioMedio",
+    "pct": 30
+   },
+   {
+    "muscle": "deltoidePosterior",
+    "pct": 15
+   },
+   {
+    "muscle": "biceps",
+    "pct": 10
+   },
+   {
+    "muscle": "braquial",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Ajusta el asiento para que los agarres queden a la altura del pecho bajo.",
+   "Apoya el pecho en el respaldo y agarra los asideros.",
+   "Tira llevando los codos atrás hasta que las manos lleguen al torso.",
+   "Aprieta las escápulas un segundo.",
+   "Vuelve despacio hasta estirar los brazos."
+  ],
+  "tips": [
+   "No despegues el pecho del apoyo.",
+   "Agarre neutro: más dorsal; agarre prono y codos abiertos: más espalda alta.",
+   "Controla la fase de vuelta."
+  ]
+ },
+ {
+  "seedID": "remo-t",
+  "name": "Remo en T",
+  "aliases": [
+   "t-bar row",
+   "remo en punta",
+   "remo landmine",
+   "remo con barra en t",
+   "remo en esquina",
+   "remo con agarre en v en barra"
+  ],
+  "kind": "pesas",
+  "equipment": "barraDiscos",
+  "extraEquipment": [],
+  "family": "Remo",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "dorsal",
+    "pct": 35
+   },
+   {
+    "muscle": "trapecioMedio",
+    "pct": 25
+   },
+   {
+    "muscle": "erectores",
+    "pct": 10
+   },
+   {
+    "muscle": "deltoidePosterior",
+    "pct": 10
+   },
+   {
+    "muscle": "biceps",
+    "pct": 10
+   },
+   {
+    "muscle": "braquial",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Fija un extremo de la barra en un landmine o esquina y carga el otro extremo.",
+   "Colócate a horcajadas sobre la barra y pasa un agarre en V bajo ella.",
+   "Flexiona rodillas e inclina el torso con la espalda neutra.",
+   "Tira de la barra hacia el pecho bajo llevando los codos atrás.",
+   "Baja controlando hasta estirar los brazos."
+  ],
+  "tips": [
+   "Mantén la espalda neutra en todo momento.",
+   "No te incorpores para mover la carga.",
+   "Usa discos pequeños para ganar recorrido."
+  ]
+ },
+ {
+  "seedID": "remo-invertido",
+  "name": "Remo invertido (australiano)",
+  "aliases": [
+   "inverted row",
+   "remo australiano",
+   "australian pull-up",
+   "dominadas australianas",
+   "remo en barra baja",
+   "body row"
+  ],
+  "kind": "calistenia",
+  "equipment": "barraDiscos",
+  "extraEquipment": [],
+  "family": "Remo",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "dorsal",
+    "pct": 30
+   },
+   {
+    "muscle": "trapecioMedio",
+    "pct": 30
+   },
+   {
+    "muscle": "deltoidePosterior",
+    "pct": 15
+   },
+   {
+    "muscle": "biceps",
+    "pct": 15
+   },
+   {
+    "muscle": "braquial",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Coloca una barra en un rack o multipower a la altura de la cintura.",
+   "Túmbate debajo y agárrala con las manos algo más abiertas que los hombros.",
+   "Apoya los talones y alinea el cuerpo de cabeza a pies.",
+   "Tira del pecho hacia la barra llevando los codos atrás.",
+   "Baja despacio hasta estirar los brazos."
+  ],
+  "tips": [
+   "No dejes caer la cadera; aprieta glúteos y abdomen.",
+   "Cuanto más horizontal el cuerpo, más difícil.",
+   "Toca la barra con el pecho, no con la barbilla."
+  ]
+ },
+ {
+  "seedID": "remo-anillas",
+  "name": "Remo en anillas",
+  "aliases": [
+   "ring row",
+   "remo con anillas",
+   "remo en suspensión con anillas",
+   "gymnastic ring row",
+   "remo invertido en anillas"
+  ],
+  "kind": "calistenia",
+  "equipment": "anillas",
+  "extraEquipment": [],
+  "family": "Remo",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "dorsal",
+    "pct": 30
+   },
+   {
+    "muscle": "trapecioMedio",
+    "pct": 30
+   },
+   {
+    "muscle": "deltoidePosterior",
+    "pct": 15
+   },
+   {
+    "muscle": "biceps",
+    "pct": 15
+   },
+   {
+    "muscle": "braquial",
+    "pct": 5
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Ajusta las anillas a la altura de la cintura o más bajas.",
+   "Agarra una anilla con cada mano y reclínate con los brazos extendidos.",
+   "Mantén el cuerpo recto con los talones apoyados.",
+   "Tira del pecho hacia las anillas girando las palmas hacia ti.",
+   "Baja controlando hasta estirar los brazos."
+  ],
+  "tips": [
+   "Evita que las anillas se abran o tiemblen; controla el movimiento.",
+   "No dejes caer la cadera.",
+   "Aleja los pies para aumentar la dificultad."
+  ]
+ },
+ {
+  "seedID": "peso-muerto-convencional",
+  "name": "Peso muerto convencional",
+  "aliases": [
+   "deadlift",
+   "conventional deadlift",
+   "peso muerto",
+   "levantamiento de peso muerto",
+   "peso muerto con barra",
+   "muerto convencional"
+  ],
+  "kind": "pesas",
+  "equipment": "barraDiscos",
+  "extraEquipment": [],
+  "family": "Peso muerto",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "gluteoMayor",
+    "pct": 30
+   },
+   {
+    "muscle": "erectores",
+    "pct": 25
+   },
+   {
+    "muscle": "isquios",
+    "pct": 20
+   },
+   {
+    "muscle": "cuadriceps",
+    "pct": 10
+   },
+   {
+    "muscle": "trapecioSuperior",
+    "pct": 5
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Colócate con los pies a la anchura de la cadera y la barra sobre el medio del pie.",
+   "Baja la cadera y agarra la barra justo por fuera de las piernas.",
+   "Saca pecho, tensa la espalda y lleva los hombros ligeramente por delante de la barra.",
+   "Empuja el suelo y extiende cadera y rodillas a la vez, con la barra pegada al cuerpo.",
+   "Termina erguido sin hiperextender y baja la barra con el mismo recorrido."
+  ],
+  "tips": [
+   "Nunca redondees la espalda baja.",
+   "Mantén la barra rozando las piernas.",
+   "No tires con los brazos; son ganchos."
+  ]
+ },
+ {
+  "seedID": "hiperextensiones",
+  "name": "Hiperextensiones lumbares",
+  "aliases": [
+   "hyperextensions",
+   "back extension",
+   "extensiones lumbares",
+   "extensiones de espalda",
+   "banco romano",
+   "hiperextensiones en banco",
+   "extensión lumbar a 45 grados"
+  ],
+  "kind": "calistenia",
+  "equipment": "banco",
+  "extraEquipment": [],
+  "family": "Extensión lumbar",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "erectores",
+    "pct": 45
+   },
+   {
+    "muscle": "gluteoMayor",
+    "pct": 30
+   },
+   {
+    "muscle": "isquios",
+    "pct": 25
+   }
+  ],
+  "instructions": [
+   "Colócate boca abajo en el banco de hiperextensiones con los tobillos bajo los rodillos.",
+   "Ajusta el apoyo para que la cadera quede libre por delante.",
+   "Cruza los brazos sobre el pecho con el cuerpo recto.",
+   "Baja el torso flexionando la cadera con la espalda neutra.",
+   "Sube hasta alinear el torso con las piernas, sin pasarte."
+  ],
+  "tips": [
+   "No hiperextiendas la columna arriba.",
+   "Muévete de forma lenta y controlada.",
+   "Añade un disco al pecho cuando sea fácil."
+  ]
+ },
+ {
+  "seedID": "superman",
+  "name": "Superman en el suelo",
+  "aliases": [
+   "superman",
+   "superman boca abajo",
+   "extensión lumbar en el suelo",
+   "superman hold",
+   "vuelo de superman",
+   "floor back extension"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Extensión lumbar",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "erectores",
+    "pct": 55
+   },
+   {
+    "muscle": "gluteoMayor",
+    "pct": 25
+   },
+   {
+    "muscle": "isquios",
+    "pct": 10
+   },
+   {
+    "muscle": "trapecioMedio",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Túmbate boca abajo en una esterilla con los brazos extendidos al frente.",
+   "Aprieta glúteos y abdomen.",
+   "Eleva a la vez brazos, pecho y piernas unos centímetros del suelo.",
+   "Mantén la posición 2 segundos.",
+   "Baja despacio y repite."
+  ],
+  "tips": [
+   "No eches la cabeza atrás; mira al suelo.",
+   "Busca elevación moderada, no máxima.",
+   "Respira de forma continua."
+  ]
+ },
+ {
+  "seedID": "encogimientos-mancuernas",
+  "name": "Encogimientos con mancuernas",
+  "aliases": [
+   "dumbbell shrug",
+   "shrugs con mancuernas",
+   "encogimiento de hombros con mancuernas",
+   "elevación de hombros con mancuernas",
+   "trapecios con mancuernas"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [],
+  "family": "Encogimientos",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "trapecioSuperior",
+    "pct": 80
+   },
+   {
+    "muscle": "trapecioMedio",
+    "pct": 5
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 15
+   }
+  ],
+  "instructions": [
+   "Ponte de pie con una mancuerna en cada mano y las palmas hacia el cuerpo.",
+   "Deja los brazos extendidos a los lados.",
+   "Eleva los hombros hacia las orejas lo más alto posible.",
+   "Mantén la contracción un segundo arriba.",
+   "Baja despacio hasta estirar los trapecios."
+  ],
+  "tips": [
+   "No gires los hombros en círculo.",
+   "No dobles los codos para ayudarte.",
+   "Usa correas si el agarre falla antes que el trapecio."
+  ]
+ },
+ {
+  "seedID": "encogimientos-barra",
+  "name": "Encogimientos con barra",
+  "aliases": [
+   "barbell shrug",
+   "shrugs con barra",
+   "encogimiento de hombros con barra",
+   "elevación de hombros con barra",
+   "trapecios con barra"
+  ],
+  "kind": "pesas",
+  "equipment": "barraDiscos",
+  "extraEquipment": [],
+  "family": "Encogimientos",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "trapecioSuperior",
+    "pct": 80
+   },
+   {
+    "muscle": "trapecioMedio",
+    "pct": 5
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 15
+   }
+  ],
+  "instructions": [
+   "Ponte de pie con la barra delante de los muslos y agarre prono a la anchura de los hombros.",
+   "Mantén los brazos extendidos y el pecho alto.",
+   "Eleva los hombros hacia las orejas.",
+   "Aguanta un segundo arriba.",
+   "Baja controlando y repite."
+  ],
+  "tips": [
+   "No uses impulso de piernas.",
+   "Mantén la cabeza neutra, sin adelantarla.",
+   "Recorrido completo mejor que cargar de más."
+  ]
+ },
+ {
+  "seedID": "colgada-pasiva",
+  "name": "Colgada pasiva en barra",
+  "aliases": [
+   "dead hang",
+   "colgarse de la barra",
+   "suspensión pasiva",
+   "colgada en barra fija",
+   "passive hang",
+   "colgada de agarre"
+  ],
+  "kind": "calistenia",
+  "equipment": "barraDominadas",
+  "extraEquipment": [],
+  "family": "Colgada en barra",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "antebrazo",
+    "pct": 70
+   },
+   {
+    "muscle": "dorsal",
+    "pct": 20
+   },
+   {
+    "muscle": "braquial",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Agarra la barra con las palmas hacia delante a la anchura de los hombros.",
+   "Cuélgate con los brazos totalmente extendidos y los pies sin tocar el suelo.",
+   "Relaja los hombros y deja que el cuerpo se estire.",
+   "Respira con calma y mantén la posición el tiempo marcado.",
+   "Baja con control apoyando los pies."
+  ],
+  "tips": [
+   "Registra el tiempo en segundos.",
+   "Si duelen los hombros, activa un poco las escápulas.",
+   "Usa un banco para subir y bajar sin saltar."
+  ]
+ },
+ {
+  "seedID": "colgada-activa",
+  "name": "Colgada activa (escapular) en barra",
+  "aliases": [
+   "active hang",
+   "scapular pull-up",
+   "dominada escapular",
+   "colgada escapular",
+   "retracción escapular en barra",
+   "scap pull-up"
+  ],
+  "kind": "calistenia",
+  "equipment": "barraDominadas",
+  "extraEquipment": [],
+  "family": "Colgada en barra",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "antebrazo",
+    "pct": 40
+   },
+   {
+    "muscle": "dorsal",
+    "pct": 30
+   },
+   {
+    "muscle": "trapecioMedio",
+    "pct": 20
+   },
+   {
+    "muscle": "braquial",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Cuélgate de la barra con agarre prono a la anchura de los hombros.",
+   "Sin doblar los codos, baja los hombros alejándolos de las orejas.",
+   "Sube unos centímetros el cuerpo solo con las escápulas.",
+   "Mantén esa posición el tiempo marcado.",
+   "Relaja con control y baja."
+  ],
+  "tips": [
+   "Registra el tiempo en segundos.",
+   "Los codos se mantienen rectos todo el tiempo.",
+   "Piensa en meter las escápulas en los bolsillos traseros."
+  ]
+ },
+ {
+  "seedID": "curl-muneca",
+  "name": "Curl de muñeca con mancuerna",
+  "aliases": [
+   "wrist curl",
+   "flexión de muñeca",
+   "curl de muñeca",
+   "curl de antebrazo",
+   "dumbbell wrist curl",
+   "palms-up wrist curl"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Curl de muñeca",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "antebrazo",
+    "pct": 95
+   },
+   {
+    "muscle": "braquial",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Siéntate en el banco con una mancuerna en la mano y la palma hacia arriba.",
+   "Apoya el antebrazo en el muslo con la muñeca por fuera de la rodilla.",
+   "Deja que la mancuerna baje hasta los dedos.",
+   "Flexiona la muñeca subiendo la mancuerna lo más alto posible.",
+   "Baja despacio y repite."
+  ],
+  "tips": [
+   "Solo se mueve la muñeca; el antebrazo queda apoyado.",
+   "Usa repeticiones altas y peso ligero.",
+   "Controla la bajada."
+  ]
+ },
+ {
+  "seedID": "curl-muneca-invertido",
+  "name": "Curl de muñeca invertido",
+  "aliases": [
+   "reverse wrist curl",
+   "extensión de muñeca",
+   "curl de muñeca prono",
+   "palms-down wrist curl",
+   "curl de muñeca con palmas abajo",
+   "extensores de muñeca"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Curl de muñeca",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "antebrazo",
+    "pct": 90
+   },
+   {
+    "muscle": "braquial",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Siéntate en el banco con una mancuerna y la palma hacia abajo.",
+   "Apoya el antebrazo en el muslo con la muñeca por fuera de la rodilla.",
+   "Deja caer la mano de forma controlada.",
+   "Extiende la muñeca subiendo el dorso de la mano.",
+   "Baja despacio y repite."
+  ],
+  "tips": [
+   "Usa menos peso que en el curl normal.",
+   "No levantes el antebrazo del muslo.",
+   "Movimiento lento y sin rebotes."
+  ]
+ },
+ {
+  "seedID": "curl-invertido-barra",
+  "name": "Curl invertido con barra",
+  "aliases": [
+   "reverse barbell curl",
+   "reverse curl",
+   "curl prono con barra",
+   "curl con agarre prono",
+   "curl inverso",
+   "curl invertido"
+  ],
+  "kind": "pesas",
+  "equipment": "barraDiscos",
+  "extraEquipment": [],
+  "family": "Curl invertido",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "braquial",
+    "pct": 45
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 30
+   },
+   {
+    "muscle": "biceps",
+    "pct": 25
+   }
+  ],
+  "instructions": [
+   "Ponte de pie con la barra agarrada con las palmas hacia abajo a la anchura de los hombros.",
+   "Pega los codos al torso.",
+   "Flexiona los codos subiendo la barra hasta los hombros sin mover los brazos.",
+   "Aprieta arriba un instante.",
+   "Baja despacio hasta extender los brazos."
+  ],
+  "tips": [
+   "No balancees el cuerpo.",
+   "Mantén las muñecas rectas, sin doblarlas.",
+   "Una barra EZ reduce la tensión en las muñecas."
+  ]
+ },
+ {
+  "seedID": "paseo-granjero",
+  "name": "Paseo del granjero",
+  "aliases": [
+   "farmer's walk",
+   "farmer walk",
+   "farmer carry",
+   "caminata del granjero",
+   "acarreo con mancuernas",
+   "paseo con peso"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [
+   "kettlebell"
+  ],
+  "family": "Acarreos",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "antebrazo",
+    "pct": 40
+   },
+   {
+    "muscle": "trapecioSuperior",
+    "pct": 25
+   },
+   {
+    "muscle": "oblicuos",
+    "pct": 10
+   },
+   {
+    "muscle": "gluteoMedio",
+    "pct": 10
+   },
+   {
+    "muscle": "cuadriceps",
+    "pct": 10
+   },
+   {
+    "muscle": "gemelos",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Colócate entre dos mancuernas o kettlebells pesadas.",
+   "Agáchate con la espalda neutra y agárralas con fuerza.",
+   "Levántate empujando el suelo con cadera y piernas.",
+   "Camina con pasos cortos, hombros atrás y torso erguido.",
+   "Detente, agáchate con la espalda recta y deja las cargas."
+  ],
+  "tips": [
+   "No encorves los hombros hacia delante.",
+   "Evita inclinarte a un lado.",
+   "Aprieta el agarre al máximo durante todo el recorrido."
+  ]
+ },
+ {
+  "seedID": "press-militar-barra",
+  "name": "Press militar con barra",
+  "aliases": [
+   "press militar",
+   "press militar de pie",
+   "overhead press",
+   "barbell overhead press",
+   "OHP",
+   "press de hombros con barra",
+   "military press",
+   "press estricto"
+  ],
+  "kind": "pesas",
+  "equipment": "barraDiscos",
+  "extraEquipment": [],
+  "family": "Press de hombro",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 40
+   },
+   {
+    "muscle": "deltoideLateral",
+    "pct": 20
+   },
+   {
+    "muscle": "triceps",
+    "pct": 25
+   },
+   {
+    "muscle": "trapecioSuperior",
+    "pct": 10
+   },
+   {
+    "muscle": "pechoSuperior",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Colócate de pie con la barra apoyada sobre la parte alta del pecho y agarre algo más ancho que los hombros.",
+   "Aprieta glúteos y abdomen para mantener el tronco firme.",
+   "Empuja la barra hacia arriba en línea recta, apartando ligeramente la cabeza hacia atrás.",
+   "Al superar la frente, mete la cabeza bajo la barra y bloquea los codos arriba.",
+   "Baja la barra controlada hasta la clavícula y repite."
+  ],
+  "tips": [
+   "No arquees la zona lumbar para ayudarte; si ocurre, baja el peso.",
+   "Mantén los antebrazos verticales y los codos algo por delante de la barra.",
+   "Sopla el aire al final del empuje, no a mitad."
+  ]
+ },
+ {
+  "seedID": "press-hombro-mancuernas",
+  "name": "Press de hombro con mancuernas sentado",
+  "aliases": [
+   "press de hombros con mancuernas",
+   "press militar con mancuernas",
+   "seated dumbbell shoulder press",
+   "dumbbell overhead press",
+   "press sentado con mancuernas",
+   "press de deltoides con mancuernas"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Press de hombro",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 40
+   },
+   {
+    "muscle": "deltoideLateral",
+    "pct": 25
+   },
+   {
+    "muscle": "triceps",
+    "pct": 25
+   },
+   {
+    "muscle": "trapecioSuperior",
+    "pct": 5
+   },
+   {
+    "muscle": "pechoSuperior",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Siéntate en un banco con respaldo vertical y apoya bien la espalda.",
+   "Sube las mancuernas a la altura de los hombros con las palmas hacia delante.",
+   "Empuja las mancuernas hacia arriba hasta casi juntarlas sobre la cabeza.",
+   "Baja despacio hasta que las mancuernas queden a la altura de las orejas o algo más abajo.",
+   "Repite sin perder el contacto de la espalda con el respaldo."
+  ],
+  "tips": [
+   "No choques las mancuernas arriba; mantén la tensión.",
+   "Lleva los codos ligeramente por delante del cuerpo, no totalmente abiertos.",
+   "Evita despegar la zona lumbar del respaldo."
+  ]
+ },
+ {
+  "seedID": "press-arnold",
+  "name": "Press Arnold",
+  "aliases": [
+   "arnold press",
+   "press arnold con mancuernas",
+   "press de hombro con rotación",
+   "press rotacional de hombro",
+   "press Schwarzenegger"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Press de hombro",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 40
+   },
+   {
+    "muscle": "deltoideLateral",
+    "pct": 25
+   },
+   {
+    "muscle": "triceps",
+    "pct": 20
+   },
+   {
+    "muscle": "deltoidePosterior",
+    "pct": 5
+   },
+   {
+    "muscle": "trapecioSuperior",
+    "pct": 5
+   },
+   {
+    "muscle": "pechoSuperior",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Siéntate con la espalda apoyada y sujeta las mancuernas frente a los hombros con las palmas mirando hacia ti.",
+   "Empieza a empujar hacia arriba mientras giras las muñecas hacia fuera.",
+   "Termina con los brazos extendidos y las palmas mirando hacia delante.",
+   "Baja invirtiendo el giro hasta volver a la posición inicial.",
+   "Repite con un movimiento fluido y controlado."
+  ],
+  "tips": [
+   "Coordina el giro con la subida; no gires primero y empujes después.",
+   "Usa menos peso que en el press normal.",
+   "Mantén el abdomen firme y la espalda pegada al respaldo."
+  ]
+ },
+ {
+  "seedID": "press-hombro-maquina",
+  "name": "Press de hombro en máquina",
+  "aliases": [
+   "press militar en máquina",
+   "machine shoulder press",
+   "press de hombros en máquina",
+   "shoulder press machine",
+   "press de deltoides en máquina",
+   "press vertical en máquina"
+  ],
+  "kind": "pesas",
+  "equipment": "maquina",
+  "extraEquipment": [],
+  "family": "Press de hombro",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 45
+   },
+   {
+    "muscle": "deltoideLateral",
+    "pct": 20
+   },
+   {
+    "muscle": "triceps",
+    "pct": 30
+   },
+   {
+    "muscle": "pechoSuperior",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Ajusta el asiento para que las empuñaduras queden a la altura de los hombros.",
+   "Siéntate con la espalda apoyada y agarra las empuñaduras.",
+   "Empuja hacia arriba hasta extender los brazos sin bloquear del todo los codos.",
+   "Baja de forma controlada hasta la altura de los hombros.",
+   "Repite manteniendo la espalda contra el respaldo."
+  ],
+  "tips": [
+   "Un asiento demasiado bajo sobrecarga el hombro al inicio.",
+   "No dejes caer el peso entre repeticiones.",
+   "Mantén las muñecas rectas, alineadas con el antebrazo."
+  ]
+ },
+ {
+  "seedID": "elevaciones-laterales-mancuernas",
+  "name": "Elevaciones laterales con mancuernas",
+  "aliases": [
+   "laterales",
+   "elevación lateral",
+   "lateral raise",
+   "dumbbell lateral raise",
+   "vuelos laterales",
+   "aperturas laterales de hombro",
+   "side raise"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [],
+  "family": "Elevaciones laterales",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "deltoideLateral",
+    "pct": 70
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 10
+   },
+   {
+    "muscle": "trapecioSuperior",
+    "pct": 15
+   },
+   {
+    "muscle": "deltoidePosterior",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Ponte de pie con una mancuerna en cada mano a los lados del cuerpo.",
+   "Flexiona ligeramente los codos y mantén el torso un poco inclinado hacia delante.",
+   "Eleva los brazos hacia los lados hasta la altura de los hombros.",
+   "Mantén un instante arriba con los codos ligeramente por encima de las muñecas.",
+   "Baja despacio y repite."
+  ],
+  "tips": [
+   "No balancees el cuerpo para subir el peso.",
+   "No subas los hombros hacia las orejas; piensa en llevar las mancuernas lejos.",
+   "Usa un peso ligero y controla la bajada."
+  ]
+ },
+ {
+  "seedID": "elevaciones-laterales-polea",
+  "name": "Elevaciones laterales en polea",
+  "aliases": [
+   "elevación lateral en polea",
+   "cable lateral raise",
+   "laterales en polea",
+   "elevación lateral a una mano en polea",
+   "laterales en cable",
+   "vuelos laterales en polea"
+  ],
+  "kind": "pesas",
+  "equipment": "polea",
+  "extraEquipment": [],
+  "family": "Elevaciones laterales",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "deltoideLateral",
+    "pct": 70
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 10
+   },
+   {
+    "muscle": "trapecioSuperior",
+    "pct": 15
+   },
+   {
+    "muscle": "deltoidePosterior",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Coloca la polea en la posición más baja y ponte de lado a ella.",
+   "Agarra el estribo con la mano más alejada, cruzando el cable por delante del cuerpo.",
+   "Eleva el brazo hacia el lado hasta la altura del hombro con el codo ligeramente flexionado.",
+   "Mantén un instante arriba.",
+   "Baja controlando la resistencia y completa las repeticiones antes de cambiar de lado."
+  ],
+  "tips": [
+   "La polea da tensión también en la parte baja; no la pierdas acercando la mano al muslo.",
+   "Mantén el torso quieto y sin inclinarte hacia el lado contrario.",
+   "No subas por encima del hombro si te molesta."
+  ]
+ },
+ {
+  "seedID": "elevaciones-frontales",
+  "name": "Elevaciones frontales con mancuernas",
+  "aliases": [
+   "elevación frontal",
+   "front raise",
+   "dumbbell front raise",
+   "frontales",
+   "vuelos frontales",
+   "elevaciones al frente"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [],
+  "family": "Elevaciones frontales",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 65
+   },
+   {
+    "muscle": "deltoideLateral",
+    "pct": 10
+   },
+   {
+    "muscle": "pechoSuperior",
+    "pct": 15
+   },
+   {
+    "muscle": "trapecioSuperior",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Ponte de pie con las mancuernas delante de los muslos y las palmas hacia el cuerpo.",
+   "Mantén los codos ligeramente flexionados.",
+   "Eleva una o ambas mancuernas al frente hasta la altura de los ojos.",
+   "Haz una breve pausa arriba.",
+   "Baja despacio y repite."
+  ],
+  "tips": [
+   "No uses impulso de la cadera ni de la espalda.",
+   "Mantén los hombros bajos y el pecho abierto.",
+   "Si ya haces mucho press, este ejercicio suele necesitar poco volumen."
+  ]
+ },
+ {
+  "seedID": "pajaros-mancuernas",
+  "name": "Pájaros (elevaciones posteriores) con mancuernas",
+  "aliases": [
+   "pájaros",
+   "reverse fly",
+   "rear delt fly",
+   "bent-over reverse fly",
+   "vuelos posteriores",
+   "aperturas invertidas con mancuernas",
+   "elevaciones posteriores"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Deltoide posterior",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "deltoidePosterior",
+    "pct": 55
+   },
+   {
+    "muscle": "trapecioMedio",
+    "pct": 30
+   },
+   {
+    "muscle": "deltoideLateral",
+    "pct": 10
+   },
+   {
+    "muscle": "trapecioSuperior",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Inclina el torso hacia delante casi paralelo al suelo, de pie o sentado en el borde de un banco.",
+   "Deja colgar las mancuernas bajo el pecho con los codos ligeramente flexionados.",
+   "Abre los brazos hacia los lados llevando los codos hacia fuera.",
+   "Sube hasta que los brazos queden a la altura del torso.",
+   "Baja de forma controlada y repite."
+  ],
+  "tips": [
+   "Mantén la espalda recta y el cuello neutro.",
+   "No juntes en exceso las escápulas; busca que trabaje la parte posterior del hombro.",
+   "Evita dar tirones con el torso."
+  ]
+ },
+ {
+  "seedID": "pec-deck-invertido",
+  "name": "Pec deck invertido",
+  "aliases": [
+   "reverse pec deck",
+   "contractor posterior",
+   "aperturas invertidas en máquina",
+   "rear delt machine",
+   "peck deck posterior",
+   "máquina de deltoide posterior",
+   "reverse machine fly"
+  ],
+  "kind": "pesas",
+  "equipment": "maquina",
+  "extraEquipment": [],
+  "family": "Deltoide posterior",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "deltoidePosterior",
+    "pct": 60
+   },
+   {
+    "muscle": "trapecioMedio",
+    "pct": 30
+   },
+   {
+    "muscle": "deltoideLateral",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Siéntate mirando al respaldo de la máquina con el pecho apoyado.",
+   "Ajusta las palancas para que queden al frente a la altura de los hombros.",
+   "Agarra las empuñaduras con los brazos extendidos y los codos ligeramente flexionados.",
+   "Abre los brazos hacia atrás en arco hasta que queden alineados con el cuerpo.",
+   "Vuelve despacio a la posición inicial y repite."
+  ],
+  "tips": [
+   "No despegues el pecho del respaldo.",
+   "Piensa en empujar con los codos, no en tirar con las manos.",
+   "No bajes los hombros hacia delante al volver."
+  ]
+ },
+ {
+  "seedID": "face-pull",
+  "name": "Face pull en polea",
+  "aliases": [
+   "face pull",
+   "face pulls",
+   "jalón a la cara",
+   "tirón a la cara",
+   "rope face pull",
+   "tirón con cuerda a la cara"
+  ],
+  "kind": "pesas",
+  "equipment": "polea",
+  "extraEquipment": [],
+  "family": "Face pull",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "deltoidePosterior",
+    "pct": 45
+   },
+   {
+    "muscle": "trapecioMedio",
+    "pct": 30
+   },
+   {
+    "muscle": "trapecioSuperior",
+    "pct": 10
+   },
+   {
+    "muscle": "deltoideLateral",
+    "pct": 10
+   },
+   {
+    "muscle": "braquial",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Coloca la polea a la altura de la cara o algo más arriba con una cuerda.",
+   "Agarra los extremos de la cuerda con las palmas hacia abajo y da un paso atrás.",
+   "Tira de la cuerda hacia la cara separando las manos.",
+   "Termina con los codos altos y las manos a los lados de las orejas, rotando los hombros hacia fuera.",
+   "Vuelve despacio y repite."
+  ],
+  "tips": [
+   "Usa un peso moderado; la técnica importa más que la carga.",
+   "Mantén los codos a la altura de los hombros o por encima.",
+   "No te eches hacia atrás para ayudarte."
+  ]
+ },
+ {
+  "seedID": "remo-menton",
+  "name": "Remo al mentón",
+  "aliases": [
+   "upright row",
+   "remo vertical",
+   "remo al cuello",
+   "remo alto con barra",
+   "barbell upright row",
+   "tirón al mentón"
+  ],
+  "kind": "pesas",
+  "equipment": "barraDiscos",
+  "extraEquipment": [],
+  "family": "Remo al mentón",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "deltoideLateral",
+    "pct": 40
+   },
+   {
+    "muscle": "trapecioSuperior",
+    "pct": 30
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 15
+   },
+   {
+    "muscle": "braquial",
+    "pct": 10
+   },
+   {
+    "muscle": "biceps",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Ponte de pie con la barra delante de los muslos y un agarre prono algo más ancho que los hombros.",
+   "Mantén la barra pegada al cuerpo.",
+   "Tira hacia arriba llevando los codos hacia los lados y por encima de las manos.",
+   "Sube hasta que la barra llegue a la parte baja del pecho.",
+   "Baja de forma controlada y repite."
+  ],
+  "tips": [
+   "Un agarre ancho reduce la molestia en el hombro frente a uno estrecho.",
+   "No subas por encima de la altura de los hombros si notas pinzamiento.",
+   "Evita el balanceo del tronco."
+  ]
+ },
+ {
+  "seedID": "pike-push-up",
+  "name": "Flexiones pica (pike push-up)",
+  "aliases": [
+   "pike push-up",
+   "flexiones en pica",
+   "flexiones en V invertida",
+   "pike push ups",
+   "flexiones de hombro",
+   "lagartijas en pica"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Flexiones de hombro",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 45
+   },
+   {
+    "muscle": "triceps",
+    "pct": 30
+   },
+   {
+    "muscle": "deltoideLateral",
+    "pct": 10
+   },
+   {
+    "muscle": "pechoSuperior",
+    "pct": 10
+   },
+   {
+    "muscle": "trapecioSuperior",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Colócate en posición de flexión y eleva la cadera hasta formar una V invertida.",
+   "Apoya las manos algo más anchas que los hombros y acerca los pies hacia ellas.",
+   "Flexiona los codos y baja la cabeza hacia el suelo, por delante de las manos.",
+   "Empuja el suelo hasta extender los brazos.",
+   "Repite manteniendo la cadera alta."
+  ],
+  "tips": [
+   "Cuanto más cerca estén los pies de las manos, más difícil será.",
+   "Lleva los codos hacia atrás en diagonal, no abiertos a los lados.",
+   "Eleva los pies sobre un banco para progresar."
+  ]
+ },
+ {
+  "seedID": "flexiones-pino-pared",
+  "name": "Flexiones en pino contra la pared",
+  "aliases": [
+   "handstand push-up",
+   "HSPU",
+   "flexiones en vertical",
+   "flexiones de pino",
+   "wall handstand push-up",
+   "lagartijas en parada de manos"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Flexiones de hombro",
+  "compound": true,
+  "level": "avanzado",
+  "muscles": [
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 45
+   },
+   {
+    "muscle": "triceps",
+    "pct": 30
+   },
+   {
+    "muscle": "deltoideLateral",
+    "pct": 10
+   },
+   {
+    "muscle": "trapecioSuperior",
+    "pct": 10
+   },
+   {
+    "muscle": "pechoSuperior",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Coloca las manos a unos 20 cm de la pared, algo más anchas que los hombros.",
+   "Sube al pino con los talones apoyados en la pared y el cuerpo recto.",
+   "Flexiona los codos y baja la cabeza de forma controlada hasta rozar el suelo.",
+   "Empuja con fuerza hasta extender los brazos por completo.",
+   "Repite manteniendo el abdomen y los glúteos apretados."
+  ],
+  "tips": [
+   "Pon una colchoneta o toalla bajo la cabeza.",
+   "No te dejes caer; controla toda la bajada.",
+   "Forma un triángulo entre la cabeza y las manos al bajar."
+  ]
+ },
+ {
+  "seedID": "vertical-pared",
+  "name": "Vertical contra la pared (handstand hold)",
+  "aliases": [
+   "handstand hold",
+   "pino contra la pared",
+   "parada de manos en la pared",
+   "wall handstand",
+   "pino isométrico",
+   "vertical en pared"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Pino",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 40
+   },
+   {
+    "muscle": "trapecioSuperior",
+    "pct": 20
+   },
+   {
+    "muscle": "triceps",
+    "pct": 15
+   },
+   {
+    "muscle": "deltoideLateral",
+    "pct": 10
+   },
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 10
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Apoya las manos en el suelo a un palmo de la pared, a la anchura de los hombros.",
+   "Sube al pino con impulso de una pierna hasta apoyar los talones en la pared.",
+   "Extiende los brazos por completo y empuja el suelo elevando los hombros hacia las orejas.",
+   "Aprieta abdomen y glúteos para mantener el cuerpo en línea.",
+   "Aguanta el tiempo marcado y baja con control una pierna tras otra."
+  ],
+  "tips": [
+   "Reparte el peso por toda la mano y usa los dedos para equilibrarte.",
+   "Evita arquear la zona lumbar; mete las costillas.",
+   "Registra el tiempo en segundos y progresa poco a poco."
+  ]
+ },
+ {
+  "seedID": "curl-barra",
+  "name": "Curl de bíceps con barra",
+  "aliases": [
+   "curl con barra",
+   "barbell curl",
+   "curl de pie con barra",
+   "curl con barra recta",
+   "curl de bíceps de pie",
+   "standing barbell curl"
+  ],
+  "kind": "pesas",
+  "equipment": "barraDiscos",
+  "extraEquipment": [],
+  "family": "Curl de bíceps",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "biceps",
+    "pct": 60
+   },
+   {
+    "muscle": "braquial",
+    "pct": 25
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 10
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Ponte de pie con la barra agarrada en supino a la anchura de los hombros.",
+   "Pega los codos a los costados del cuerpo.",
+   "Flexiona los codos y sube la barra hacia los hombros.",
+   "Aprieta los bíceps arriba un instante.",
+   "Baja despacio hasta extender los brazos y repite."
+  ],
+  "tips": [
+   "No balancees el torso para subir el peso.",
+   "Mantén los codos quietos; que no se vayan hacia delante.",
+   "Controla la bajada, no dejes caer la barra."
+  ]
+ },
+ {
+  "seedID": "curl-barra-ez",
+  "name": "Curl de bíceps con barra EZ",
+  "aliases": [
+   "curl con barra EZ",
+   "EZ bar curl",
+   "curl con barra Z",
+   "curl con barra zeta",
+   "curl con barra W",
+   "curl con barra romana"
+  ],
+  "kind": "pesas",
+  "equipment": "barraEZ",
+  "extraEquipment": [],
+  "family": "Curl de bíceps",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "biceps",
+    "pct": 55
+   },
+   {
+    "muscle": "braquial",
+    "pct": 30
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 10
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Agarra la barra EZ por las curvas interiores o exteriores con las palmas hacia arriba.",
+   "Ponte de pie con los codos junto al cuerpo.",
+   "Sube la barra flexionando los codos hasta la altura del pecho.",
+   "Aprieta arriba sin adelantar los codos.",
+   "Baja de forma controlada y repite."
+  ],
+  "tips": [
+   "La barra EZ reduce la tensión en las muñecas frente a la barra recta.",
+   "Evita inclinarte hacia atrás al final de la serie.",
+   "Extiende del todo los brazos abajo para trabajar todo el recorrido."
+  ]
+ },
+ {
+  "seedID": "curl-mancuernas-alterno",
+  "name": "Curl de bíceps alterno con mancuernas",
+  "aliases": [
+   "curl alterno",
+   "alternating dumbbell curl",
+   "curl con mancuernas",
+   "dumbbell curl",
+   "curl alterno con supinación",
+   "curl de bíceps con mancuernas"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [],
+  "family": "Curl de bíceps",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "biceps",
+    "pct": 60
+   },
+   {
+    "muscle": "braquial",
+    "pct": 25
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 10
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Ponte de pie con una mancuerna en cada mano y las palmas hacia el cuerpo.",
+   "Sube una mancuerna flexionando el codo mientras giras la palma hacia arriba.",
+   "Aprieta el bíceps arriba un instante.",
+   "Baja despacio mientras la otra mano empieza a subir.",
+   "Alterna los brazos hasta completar las repeticiones."
+  ],
+  "tips": [
+   "Mantén el codo pegado al costado durante toda la subida.",
+   "No gires el torso para ayudarte.",
+   "Termina la supinación arriba para máxima contracción."
+  ]
+ },
+ {
+  "seedID": "curl-martillo",
+  "name": "Curl martillo",
+  "aliases": [
+   "hammer curl",
+   "curl con agarre neutro",
+   "curl martillo con mancuernas",
+   "dumbbell hammer curl",
+   "curl neutro",
+   "curl tipo martillo"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [],
+  "family": "Curl de bíceps",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "braquial",
+    "pct": 55
+   },
+   {
+    "muscle": "biceps",
+    "pct": 30
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 15
+   }
+  ],
+  "instructions": [
+   "Ponte de pie con una mancuerna en cada mano y las palmas mirando hacia el cuerpo.",
+   "Pega los codos a los costados.",
+   "Sube las mancuernas sin girar las muñecas, como si dieras un martillazo.",
+   "Aprieta arriba un instante.",
+   "Baja de forma controlada y repite, a la vez o alternando."
+  ],
+  "tips": [
+   "Mantén el agarre neutro todo el recorrido.",
+   "No eleves los codos al subir.",
+   "Trabaja mucho el braquial y el antebrazo; útil para grosor del brazo."
+  ]
+ },
+ {
+  "seedID": "curl-inclinado",
+  "name": "Curl inclinado con mancuernas",
+  "aliases": [
+   "incline dumbbell curl",
+   "curl en banco inclinado",
+   "curl inclinado",
+   "incline curl",
+   "curl sentado inclinado"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Curl de bíceps",
+  "compound": false,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "biceps",
+    "pct": 70
+   },
+   {
+    "muscle": "braquial",
+    "pct": 20
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Ajusta un banco a unos 45-60 grados y túmbate con la espalda apoyada.",
+   "Deja colgar los brazos rectos hacia el suelo con las palmas hacia delante.",
+   "Flexiona los codos y sube las mancuernas sin adelantar los brazos.",
+   "Aprieta los bíceps arriba.",
+   "Baja despacio hasta estirar por completo y repite."
+  ],
+  "tips": [
+   "El estiramiento es intenso; empieza con poco peso.",
+   "Mantén la cabeza y los hombros apoyados en el banco.",
+   "Que los codos apunten al suelo durante toda la serie."
+  ]
+ },
+ {
+  "seedID": "curl-predicador",
+  "name": "Curl predicador (Scott)",
+  "aliases": [
+   "curl Scott",
+   "preacher curl",
+   "curl en banco Scott",
+   "curl en pupitre",
+   "curl en atril",
+   "curl predicador con barra EZ"
+  ],
+  "kind": "pesas",
+  "equipment": "barraEZ",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Curl de bíceps",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "biceps",
+    "pct": 60
+   },
+   {
+    "muscle": "braquial",
+    "pct": 30
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Siéntate en el banco Scott con la parte trasera de los brazos apoyada en el cojín.",
+   "Agarra la barra con las palmas hacia arriba a la anchura de los hombros.",
+   "Sube la barra flexionando los codos hasta que los antebrazos queden casi verticales.",
+   "Aprieta arriba un instante.",
+   "Baja despacio hasta casi extender los brazos y repite."
+  ],
+  "tips": [
+   "No extiendas los codos de golpe abajo; es la zona de más riesgo.",
+   "Mantén las axilas pegadas al borde del cojín.",
+   "No levantes el trasero del asiento para ayudarte."
+  ]
+ },
+ {
+  "seedID": "curl-polea",
+  "name": "Curl de bíceps en polea",
+  "aliases": [
+   "cable curl",
+   "curl en polea baja",
+   "curl con cable",
+   "curl en polea con barra",
+   "curl de bíceps en cable",
+   "cable biceps curl"
+  ],
+  "kind": "pesas",
+  "equipment": "polea",
+  "extraEquipment": [],
+  "family": "Curl de bíceps",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "biceps",
+    "pct": 60
+   },
+   {
+    "muscle": "braquial",
+    "pct": 25
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 10
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Coloca una barra corta en la polea baja y agárrala en supino.",
+   "Ponte de pie cerca de la polea con los codos junto al cuerpo.",
+   "Sube la barra flexionando los codos hacia los hombros.",
+   "Aprieta los bíceps arriba.",
+   "Baja controlando la tensión del cable y repite."
+  ],
+  "tips": [
+   "La polea mantiene tensión constante; no descanses abajo.",
+   "No adelantes los codos al subir.",
+   "Da un paso atrás si el cable roza o tira de ti."
+  ]
+ },
+ {
+  "seedID": "curl-concentrado",
+  "name": "Curl concentrado",
+  "aliases": [
+   "concentration curl",
+   "curl de concentración",
+   "curl concentrado con mancuerna",
+   "curl sentado a una mano",
+   "curl apoyado en el muslo"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Curl de bíceps",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "biceps",
+    "pct": 70
+   },
+   {
+    "muscle": "braquial",
+    "pct": 20
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Siéntate en un banco con las piernas abiertas y una mancuerna en una mano.",
+   "Apoya la parte trasera del brazo en la cara interna del muslo.",
+   "Sube la mancuerna hacia el hombro girando la palma hacia arriba.",
+   "Aprieta el bíceps arriba un instante.",
+   "Baja despacio hasta extender el brazo y cambia de lado al terminar."
+  ],
+  "tips": [
+   "Mantén el brazo fijo contra el muslo durante todo el movimiento.",
+   "No muevas el torso para subir la mancuerna.",
+   "Ideal para peso moderado y buena contracción."
+  ]
+ },
+ {
+  "seedID": "curl-anillas",
+  "name": "Curl de bíceps en anillas",
+  "aliases": [
+   "ring curl",
+   "curl en anillas",
+   "curl con anillas",
+   "curl de bíceps con peso corporal",
+   "bodyweight biceps curl",
+   "curl en TRX"
+  ],
+  "kind": "calistenia",
+  "equipment": "anillas",
+  "extraEquipment": [],
+  "family": "Curl de bíceps",
+  "compound": false,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "biceps",
+    "pct": 55
+   },
+   {
+    "muscle": "braquial",
+    "pct": 25
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 10
+   },
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 5
+   },
+   {
+    "muscle": "deltoidePosterior",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Agarra las anillas con las palmas hacia arriba y échate hacia atrás con los brazos extendidos.",
+   "Mantén el cuerpo recto de talones a cabeza, apretando abdomen y glúteos.",
+   "Flexiona los codos llevando las manos hacia la frente.",
+   "Mantén los codos a la altura de los hombros y aprieta arriba.",
+   "Vuelve despacio a la posición inicial y repite."
+  ],
+  "tips": [
+   "Cuanto más horizontal esté el cuerpo, más difícil.",
+   "No dejes caer la cadera.",
+   "No tires con la espalda; que solo se muevan los codos."
+  ]
+ },
+ {
+  "seedID": "sentadilla-barra",
+  "name": "Sentadilla con barra",
+  "aliases": [
+   "back squat",
+   "sentadilla trasera",
+   "sentadilla libre",
+   "squat con barra",
+   "sentadilla tradicional",
+   "sentadilla high bar",
+   "sentadilla low bar"
+  ],
+  "kind": "pesas",
+  "equipment": "barraDiscos",
+  "extraEquipment": [],
+  "family": "Sentadilla",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "cuadriceps",
+    "pct": 45
+   },
+   {
+    "muscle": "gluteoMayor",
+    "pct": 30
+   },
+   {
+    "muscle": "aductores",
+    "pct": 15
+   },
+   {
+    "muscle": "erectores",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Colócate bajo la barra en el rack y apóyala sobre los trapecios, no sobre el cuello.",
+   "Saca la barra, da dos pasos atrás y separa los pies a la anchura de los hombros con las puntas algo abiertas.",
+   "Toma aire, aprieta el abdomen y baja flexionando cadera y rodillas a la vez.",
+   "Desciende hasta que la cadera quede a la altura de las rodillas o algo por debajo, manteniendo la espalda neutra.",
+   "Empuja el suelo con todo el pie y sube hasta extender cadera y rodillas."
+  ],
+  "tips": [
+   "Las rodillas siguen la dirección de las puntas; no dejes que se metan hacia dentro.",
+   "No despegues los talones ni cargues el peso en las puntas.",
+   "Usa topes de seguridad en el rack si entrenas solo."
+  ]
+ },
+ {
+  "seedID": "sentadilla-frontal",
+  "name": "Sentadilla frontal con barra",
+  "aliases": [
+   "front squat",
+   "sentadilla delantera",
+   "sentadilla frontal",
+   "sentadilla al frente",
+   "squat frontal",
+   "front squat con barra"
+  ],
+  "kind": "pesas",
+  "equipment": "barraDiscos",
+  "extraEquipment": [],
+  "family": "Sentadilla",
+  "compound": true,
+  "level": "avanzado",
+  "muscles": [
+   {
+    "muscle": "cuadriceps",
+    "pct": 55
+   },
+   {
+    "muscle": "gluteoMayor",
+    "pct": 20
+   },
+   {
+    "muscle": "aductores",
+    "pct": 10
+   },
+   {
+    "muscle": "erectores",
+    "pct": 15
+   }
+  ],
+  "instructions": [
+   "Apoya la barra sobre la parte delantera de los hombros, cerca del cuello.",
+   "Sujétala con agarre de gancho (codos altos) o con los brazos cruzados.",
+   "Separa los pies a la anchura de los hombros y aprieta el abdomen.",
+   "Baja manteniendo el torso lo más vertical posible y los codos arriba.",
+   "Desciende hasta la profundidad que controles y sube empujando con todo el pie."
+  ],
+  "tips": [
+   "Si los codos caen, la barra rueda hacia delante: mantenlos altos todo el recorrido.",
+   "No redondees la zona dorsal; el pecho va orgulloso.",
+   "Empieza con poco peso hasta dominar la posición de rack."
+  ]
+ },
+ {
+  "seedID": "sentadilla-goblet",
+  "name": "Sentadilla goblet",
+  "aliases": [
+   "goblet squat",
+   "sentadilla copa",
+   "sentadilla de copa",
+   "sentadilla con mancuerna al pecho",
+   "sentadilla goblet con kettlebell",
+   "sentadilla cáliz"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [
+   "kettlebell"
+  ],
+  "family": "Sentadilla",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "cuadriceps",
+    "pct": 50
+   },
+   {
+    "muscle": "gluteoMayor",
+    "pct": 30
+   },
+   {
+    "muscle": "aductores",
+    "pct": 15
+   },
+   {
+    "muscle": "erectores",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Sujeta una mancuerna en vertical por un extremo, pegada al pecho.",
+   "Separa los pies algo más que la anchura de los hombros con las puntas un poco abiertas.",
+   "Baja la cadera entre los talones manteniendo el pecho alto.",
+   "Llega abajo con los codos por dentro de las rodillas.",
+   "Sube empujando el suelo hasta quedar de pie."
+  ],
+  "tips": [
+   "Mantén el peso pegado al cuerpo; si se aleja, la espalda se redondea.",
+   "Ideal para aprender el patrón de sentadilla antes de pasar a la barra."
+  ]
+ },
+ {
+  "seedID": "sentadilla-bulgara",
+  "name": "Sentadilla búlgara con mancuernas",
+  "aliases": [
+   "bulgarian split squat",
+   "split squat búlgaro",
+   "zancada búlgara",
+   "sentadilla búlgara",
+   "sentadilla dividida con pie elevado",
+   "rear foot elevated split squat",
+   "RFESS"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Sentadilla",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "cuadriceps",
+    "pct": 45
+   },
+   {
+    "muscle": "gluteoMayor",
+    "pct": 35
+   },
+   {
+    "muscle": "aductores",
+    "pct": 10
+   },
+   {
+    "muscle": "gluteoMedio",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Colócate de espaldas a un banco con una mancuerna en cada mano.",
+   "Apoya el empeine de un pie sobre el banco y adelanta el otro pie una zancada larga.",
+   "Baja flexionando la rodilla delantera hasta que el muslo quede casi paralelo al suelo.",
+   "Mantén el torso estable y la rodilla alineada con el pie.",
+   "Sube empujando con el talón delantero y completa las repeticiones antes de cambiar de pierna."
+  ],
+  "tips": [
+   "Si el pie delantero está muy cerca, la rodilla se adelanta demasiado; ajusta la distancia.",
+   "Inclinar algo el torso carga más el glúteo; más vertical, más cuádriceps.",
+   "La pierna de atrás solo apoya, no empuja."
+  ]
+ },
+ {
+  "seedID": "sentadilla-peso-corporal",
+  "name": "Sentadilla con peso corporal",
+  "aliases": [
+   "air squat",
+   "bodyweight squat",
+   "sentadilla al aire",
+   "sentadilla sin peso",
+   "sentadilla sin carga",
+   "sentadilla básica"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Sentadilla",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "cuadriceps",
+    "pct": 50
+   },
+   {
+    "muscle": "gluteoMayor",
+    "pct": 35
+   },
+   {
+    "muscle": "aductores",
+    "pct": 15
+   }
+  ],
+  "instructions": [
+   "Ponte de pie con los pies a la anchura de los hombros y las puntas algo abiertas.",
+   "Extiende los brazos al frente para equilibrarte.",
+   "Baja llevando la cadera atrás y abajo, con el pecho alto.",
+   "Desciende hasta que los muslos queden al menos paralelos al suelo.",
+   "Sube empujando con todo el pie hasta extender las piernas."
+  ],
+  "tips": [
+   "No dejes que las rodillas se junten al subir.",
+   "Mantén los talones apoyados todo el tiempo."
+  ]
+ },
+ {
+  "seedID": "sentadilla-pistol",
+  "name": "Sentadilla pistol",
+  "aliases": [
+   "pistol squat",
+   "pistol",
+   "sentadilla pistola",
+   "sentadilla a una pierna",
+   "sentadilla unilateral",
+   "one leg squat"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Sentadilla",
+  "compound": true,
+  "level": "avanzado",
+  "muscles": [
+   {
+    "muscle": "cuadriceps",
+    "pct": 50
+   },
+   {
+    "muscle": "gluteoMayor",
+    "pct": 30
+   },
+   {
+    "muscle": "gluteoMedio",
+    "pct": 10
+   },
+   {
+    "muscle": "aductores",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Ponte de pie sobre una pierna con la otra extendida al frente.",
+   "Lleva los brazos al frente para contrarrestar el peso.",
+   "Baja despacio flexionando la rodilla de apoyo y llevando la cadera atrás.",
+   "Desciende hasta abajo sin que la pierna libre toque el suelo.",
+   "Sube empujando con el talón de apoyo y cambia de pierna al terminar."
+  ],
+  "tips": [
+   "Progresa bajando a un banco o sujetándote a un poste antes de hacerla libre.",
+   "Mantén el talón pegado al suelo y la rodilla alineada con el pie."
+  ]
+ },
+ {
+  "seedID": "sentadilla-hack",
+  "name": "Sentadilla hack en máquina",
+  "aliases": [
+   "hack squat",
+   "máquina hack",
+   "sentadilla jaca",
+   "hack squat machine",
+   "sentadilla en hack"
+  ],
+  "kind": "pesas",
+  "equipment": "maquina",
+  "extraEquipment": [],
+  "family": "Sentadilla",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "cuadriceps",
+    "pct": 65
+   },
+   {
+    "muscle": "gluteoMayor",
+    "pct": 25
+   },
+   {
+    "muscle": "aductores",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Colócate en la máquina con la espalda y los hombros apoyados en los respaldos.",
+   "Sitúa los pies en la plataforma a la anchura de los hombros.",
+   "Quita los seguros y baja flexionando las rodillas de forma controlada.",
+   "Desciende hasta que los muslos queden paralelos a la plataforma o algo más.",
+   "Empuja con todo el pie hasta casi extender las rodillas y repite."
+  ],
+  "tips": [
+   "Pies más bajos en la plataforma cargan más el cuádriceps; más altos, más glúteo.",
+   "No bloquees las rodillas de golpe arriba.",
+   "Pon los seguros al terminar antes de salir."
+  ]
+ },
+ {
+  "seedID": "prensa-piernas",
+  "name": "Prensa de piernas",
+  "aliases": [
+   "leg press",
+   "prensa 45",
+   "prensa inclinada",
+   "prensa de pierna",
+   "máquina de prensa",
+   "prensa 45 grados"
+  ],
+  "kind": "pesas",
+  "equipment": "maquina",
+  "extraEquipment": [],
+  "family": "Prensa",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "cuadriceps",
+    "pct": 55
+   },
+   {
+    "muscle": "gluteoMayor",
+    "pct": 30
+   },
+   {
+    "muscle": "aductores",
+    "pct": 15
+   }
+  ],
+  "instructions": [
+   "Siéntate en la máquina con la espalda y la cadera bien apoyadas.",
+   "Coloca los pies en la plataforma a la anchura de los hombros.",
+   "Empuja para quitar los seguros y baja la plataforma flexionando las rodillas.",
+   "Desciende hasta unos 90 grados de rodilla sin que la pelvis se despegue del asiento.",
+   "Empuja con todo el pie hasta casi extender las piernas."
+  ],
+  "tips": [
+   "Si la zona lumbar se levanta del respaldo, has bajado demasiado.",
+   "Nunca bloquees las rodillas con mucha carga.",
+   "Mantén las rodillas en línea con los pies."
+  ]
+ },
+ {
+  "seedID": "zancadas-mancuernas",
+  "name": "Zancadas con mancuernas",
+  "aliases": [
+   "dumbbell lunges",
+   "lunges con mancuernas",
+   "estocadas con mancuernas",
+   "desplantes con mancuernas",
+   "zancada frontal con mancuernas",
+   "walking lunges",
+   "zancadas caminando"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [],
+  "family": "Zancada",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "cuadriceps",
+    "pct": 45
+   },
+   {
+    "muscle": "gluteoMayor",
+    "pct": 35
+   },
+   {
+    "muscle": "aductores",
+    "pct": 10
+   },
+   {
+    "muscle": "gluteoMedio",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Ponte de pie con una mancuerna en cada mano a los lados del cuerpo.",
+   "Da un paso largo al frente con una pierna.",
+   "Baja hasta que la rodilla trasera quede cerca del suelo y ambas rodillas formen unos 90 grados.",
+   "Empuja con el talón delantero para volver a la posición inicial o avanzar.",
+   "Alterna las piernas en cada repetición."
+  ],
+  "tips": [
+   "Mantén el torso erguido y el abdomen firme.",
+   "No dejes que la rodilla delantera se vaya hacia dentro.",
+   "Un paso demasiado corto sobrecarga la rodilla."
+  ]
+ },
+ {
+  "seedID": "zancada-inversa",
+  "name": "Zancada inversa",
+  "aliases": [
+   "reverse lunge",
+   "zancada hacia atrás",
+   "zancada trasera",
+   "estocada inversa",
+   "desplante inverso",
+   "lunge inverso"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [
+   "mancuernas"
+  ],
+  "family": "Zancada",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "cuadriceps",
+    "pct": 40
+   },
+   {
+    "muscle": "gluteoMayor",
+    "pct": 40
+   },
+   {
+    "muscle": "aductores",
+    "pct": 10
+   },
+   {
+    "muscle": "gluteoMedio",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Ponte de pie con los pies a la anchura de la cadera.",
+   "Da un paso largo hacia atrás con una pierna.",
+   "Baja hasta que la rodilla trasera casi toque el suelo, con el torso erguido.",
+   "Empuja con el talón delantero para volver a juntar los pies.",
+   "Alterna las piernas o completa una serie por lado."
+  ],
+  "tips": [
+   "Es más amable con la rodilla que la zancada al frente.",
+   "Controla la bajada; no dejes caer la rodilla contra el suelo.",
+   "Añade mancuernas cuando domines el equilibrio."
+  ]
+ },
+ {
+  "seedID": "step-up",
+  "name": "Subida al cajón (step-up) con mancuernas",
+  "aliases": [
+   "step up",
+   "dumbbell step-up",
+   "subida al banco",
+   "subidas al cajón",
+   "subida a escalón",
+   "step-up al cajón"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Zancada",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "cuadriceps",
+    "pct": 45
+   },
+   {
+    "muscle": "gluteoMayor",
+    "pct": 40
+   },
+   {
+    "muscle": "gluteoMedio",
+    "pct": 10
+   },
+   {
+    "muscle": "aductores",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Colócate frente a un cajón o banco estable con una mancuerna en cada mano.",
+   "Apoya un pie entero sobre el cajón.",
+   "Empuja con esa pierna hasta quedar de pie encima, sin impulsarte con la de abajo.",
+   "Baja de forma controlada con la misma pierna que subió último.",
+   "Completa las repeticiones y cambia de pierna."
+  ],
+  "tips": [
+   "La altura ideal deja la rodilla a unos 90 grados al apoyar el pie.",
+   "Si empujas con la pierna de abajo, el ejercicio pierde efecto."
+  ]
+ },
+ {
+  "seedID": "extension-cuadriceps",
+  "name": "Extensión de cuádriceps en máquina",
+  "aliases": [
+   "leg extension",
+   "extensiones de pierna",
+   "extensión de piernas",
+   "sillón de cuádriceps",
+   "máquina de extensiones",
+   "extensión de rodilla en máquina"
+  ],
+  "kind": "pesas",
+  "equipment": "maquina",
+  "extraEquipment": [],
+  "family": "Extensión de cuádriceps",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "cuadriceps",
+    "pct": 100
+   }
+  ],
+  "instructions": [
+   "Ajusta el respaldo para que las rodillas queden alineadas con el eje de la máquina.",
+   "Coloca el rodillo sobre la parte baja de las espinillas, justo encima de los tobillos.",
+   "Agarra los asideros y extiende las rodillas hasta tener las piernas rectas.",
+   "Aprieta el cuádriceps un segundo arriba.",
+   "Baja despacio sin dejar que las placas choquen."
+  ],
+  "tips": [
+   "No te impulses con la cadera ni despegues el trasero del asiento.",
+   "Controla la bajada; la fase excéntrica cuenta."
+  ]
+ },
+ {
+  "seedID": "sentadilla-sissy",
+  "name": "Sentadilla sissy",
+  "aliases": [
+   "sissy squat",
+   "sentadilla sisy",
+   "sentadilla de Sísifo",
+   "sentadilla Gironda",
+   "sissy squat con peso corporal",
+   "bodyweight sissy squat",
+   "sissy squat con apoyo",
+   "sentadilla con rodillas adelante",
+   "sentadilla inclinada hacia atrás"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Extensión de cuádriceps",
+  "compound": false,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "cuadriceps",
+    "pct": 80
+   },
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 10
+   },
+   {
+    "muscle": "gluteoMayor",
+    "pct": 5
+   },
+   {
+    "muscle": "gemelos",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Ponte de pie con los pies a la anchura de la cadera y sujétate a un poste o rack con una mano.",
+   "Sube a las puntas de los pies y aprieta glúteos y abdomen para que rodillas, cadera y hombros formen una línea.",
+   "Lleva las rodillas hacia delante y abajo mientras inclinas el tronco hacia atrás, sin doblar la cadera.",
+   "Baja hasta que las rodillas queden cerca del suelo o hasta donde controles el movimiento.",
+   "Sube empujando con los cuádriceps, manteniendo la misma línea recta, hasta volver a estar de pie."
+  ],
+  "tips": [
+   "La cadera no se dobla: si te sientas hacia atrás, se convierte en una sentadilla normal.",
+   "Empieza con poco recorrido y con apoyo; la carga sobre la rodilla es alta.",
+   "Para progresar, sujeta un disco contra el pecho o usa un banco de sissy que fije los tobillos.",
+   "Evítala o limita el recorrido si tienes dolor de rodilla."
+  ]
+ },
+ {
+  "seedID": "curl-femoral-tumbado",
+  "name": "Curl femoral tumbado",
+  "aliases": [
+   "lying leg curl",
+   "curl femoral acostado",
+   "curl de isquios acostado",
+   "femoral tumbado",
+   "leg curl tumbado",
+   "curl de piernas boca abajo"
+  ],
+  "kind": "pesas",
+  "equipment": "maquina",
+  "extraEquipment": [],
+  "family": "Curl femoral",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "isquios",
+    "pct": 85
+   },
+   {
+    "muscle": "gemelos",
+    "pct": 15
+   }
+  ],
+  "instructions": [
+   "Túmbate boca abajo en la máquina con las rodillas justo fuera del borde del banco.",
+   "Coloca el rodillo sobre los tobillos, por encima de los talones.",
+   "Agarra los asideros y flexiona las rodillas llevando los talones hacia los glúteos.",
+   "Aprieta los isquios un segundo arriba.",
+   "Baja despacio hasta casi extender las piernas."
+  ],
+  "tips": [
+   "No levantes la cadera del banco para ayudarte.",
+   "Controla la bajada en unos 2-3 segundos."
+  ]
+ },
+ {
+  "seedID": "curl-femoral-sentado",
+  "name": "Curl femoral sentado",
+  "aliases": [
+   "seated leg curl",
+   "femoral sentado",
+   "curl de isquios sentado",
+   "leg curl sentado",
+   "curl de piernas sentado"
+  ],
+  "kind": "pesas",
+  "equipment": "maquina",
+  "extraEquipment": [],
+  "family": "Curl femoral",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "isquios",
+    "pct": 90
+   },
+   {
+    "muscle": "gemelos",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Siéntate con la espalda apoyada y las rodillas alineadas con el eje de la máquina.",
+   "Coloca el rodillo inferior bajo los tobillos y baja el rodillo superior sobre los muslos.",
+   "Flexiona las rodillas llevando los talones hacia abajo y atrás.",
+   "Aprieta un segundo al final del recorrido.",
+   "Vuelve despacio hasta casi extender las piernas."
+  ],
+  "tips": [
+   "Ajusta bien el rodillo de los muslos para que no se levanten.",
+   "Al trabajar con la cadera flexionada, estira más los isquios que la versión tumbada."
+  ]
+ },
+ {
+  "seedID": "peso-muerto-rumano-barra",
+  "name": "Peso muerto rumano con barra",
+  "aliases": [
+   "romanian deadlift",
+   "RDL",
+   "PMR",
+   "peso muerto rumano",
+   "rumano con barra",
+   "peso muerto con piernas semirrígidas"
+  ],
+  "kind": "pesas",
+  "equipment": "barraDiscos",
+  "extraEquipment": [],
+  "family": "Peso muerto",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "isquios",
+    "pct": 45
+   },
+   {
+    "muscle": "gluteoMayor",
+    "pct": 30
+   },
+   {
+    "muscle": "erectores",
+    "pct": 15
+   },
+   {
+    "muscle": "aductores",
+    "pct": 5
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Ponte de pie con la barra en las manos, agarre prono a la anchura de los hombros.",
+   "Flexiona un poco las rodillas y mantenlas así durante todo el movimiento.",
+   "Lleva la cadera hacia atrás y baja la barra pegada a los muslos con la espalda neutra.",
+   "Baja hasta notar un estiramiento fuerte en los isquios, normalmente a media espinilla.",
+   "Sube empujando la cadera hacia delante y aprieta los glúteos arriba."
+  ],
+  "tips": [
+   "La barra roza las piernas todo el recorrido.",
+   "El movimiento sale de la cadera, no de doblar la espalda.",
+   "No bajes más de lo que tu espalda neutra permite."
+  ]
+ },
+ {
+  "seedID": "peso-muerto-rumano-mancuernas",
+  "name": "Peso muerto rumano con mancuernas",
+  "aliases": [
+   "dumbbell romanian deadlift",
+   "dumbbell RDL",
+   "RDL con mancuernas",
+   "rumano con mancuernas",
+   "peso muerto rumano con mancuerna"
+  ],
+  "kind": "pesas",
+  "equipment": "mancuernas",
+  "extraEquipment": [],
+  "family": "Peso muerto",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "isquios",
+    "pct": 45
+   },
+   {
+    "muscle": "gluteoMayor",
+    "pct": 30
+   },
+   {
+    "muscle": "erectores",
+    "pct": 15
+   },
+   {
+    "muscle": "aductores",
+    "pct": 5
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Ponte de pie con una mancuerna en cada mano delante de los muslos.",
+   "Flexiona un poco las rodillas y bloquea esa posición.",
+   "Lleva la cadera atrás y baja las mancuernas cerca de las piernas con la espalda neutra.",
+   "Baja hasta sentir el estiramiento en los isquios.",
+   "Vuelve arriba empujando la cadera al frente y apretando los glúteos."
+  ],
+  "tips": [
+   "Mantén los hombros atrás y las mancuernas cerca del cuerpo.",
+   "No conviertas el movimiento en una sentadilla: las rodillas apenas se mueven."
+  ]
+ },
+ {
+  "seedID": "peso-muerto-sumo",
+  "name": "Peso muerto sumo",
+  "aliases": [
+   "sumo deadlift",
+   "deadlift sumo",
+   "peso muerto estilo sumo",
+   "sumo",
+   "peso muerto con piernas abiertas"
+  ],
+  "kind": "pesas",
+  "equipment": "barraDiscos",
+  "extraEquipment": [],
+  "family": "Peso muerto",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "gluteoMayor",
+    "pct": 30
+   },
+   {
+    "muscle": "cuadriceps",
+    "pct": 20
+   },
+   {
+    "muscle": "aductores",
+    "pct": 20
+   },
+   {
+    "muscle": "isquios",
+    "pct": 15
+   },
+   {
+    "muscle": "erectores",
+    "pct": 10
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Colócate con los pies muy separados y las puntas abiertas, con la barra sobre la mitad del pie.",
+   "Agarra la barra por dentro de las piernas con los brazos verticales.",
+   "Baja la cadera, saca el pecho y empuja las rodillas hacia fuera.",
+   "Tensa la espalda y empuja el suelo separándolo con los pies para despegar la barra.",
+   "Sube la barra pegada al cuerpo hasta extender cadera y rodillas, y bájala controlada."
+  ],
+  "tips": [
+   "Las rodillas deben ir en la dirección de las puntas de los pies.",
+   "No tires con la espalda: la cadera y las piernas inician el movimiento.",
+   "Quita la holgura de la barra antes de tirar."
+  ]
+ },
+ {
+  "seedID": "buenos-dias",
+  "name": "Buenos días con barra",
+  "aliases": [
+   "good morning",
+   "good mornings",
+   "buenos días",
+   "good morning con barra",
+   "inclinación con barra en la espalda"
+  ],
+  "kind": "pesas",
+  "equipment": "barraDiscos",
+  "extraEquipment": [],
+  "family": "Buenos días",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "isquios",
+    "pct": 45
+   },
+   {
+    "muscle": "erectores",
+    "pct": 30
+   },
+   {
+    "muscle": "gluteoMayor",
+    "pct": 25
+   }
+  ],
+  "instructions": [
+   "Coloca la barra sobre los trapecios como en una sentadilla.",
+   "Separa los pies a la anchura de la cadera y flexiona un poco las rodillas.",
+   "Lleva la cadera atrás e inclina el torso manteniendo la espalda neutra.",
+   "Baja hasta que el torso quede casi paralelo al suelo o hasta donde mantengas la espalda recta.",
+   "Vuelve arriba empujando la cadera al frente."
+  ],
+  "tips": [
+   "Empieza con muy poco peso; la palanca sobre la zona lumbar es grande.",
+   "Nunca redondees la espalda para bajar más."
+  ]
+ },
+ {
+  "seedID": "nordic-curl",
+  "name": "Curl nórdico",
+  "aliases": [
+   "nordic hamstring curl",
+   "nordic curl",
+   "curl nórdico de isquios",
+   "nórdicos",
+   "curl ruso",
+   "russian hamstring curl"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [
+   "otro"
+  ],
+  "family": "Curl femoral",
+  "compound": false,
+  "level": "avanzado",
+  "muscles": [
+   {
+    "muscle": "isquios",
+    "pct": 90
+   },
+   {
+    "muscle": "gemelos",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Arrodíllate sobre una superficie acolchada con los tobillos sujetos por un compañero o un anclaje.",
+   "Mantén el cuerpo recto desde las rodillas hasta la cabeza y aprieta glúteos y abdomen.",
+   "Inclínate hacia delante lo más despacio posible resistiendo con los isquios.",
+   "Cuando no puedas frenar más, apoya las manos en el suelo.",
+   "Impúlsate ligeramente con las manos y vuelve arriba contrayendo los isquios."
+  ],
+  "tips": [
+   "No dobles la cadera: el cuerpo baja como una tabla.",
+   "Es muy exigente; empieza con pocas repeticiones y solo la fase de bajada."
+  ]
+ },
+ {
+  "seedID": "hip-thrust-barra",
+  "name": "Hip thrust con barra",
+  "aliases": [
+   "hip thrust",
+   "barbell hip thrust",
+   "empuje de cadera",
+   "empuje de cadera con barra",
+   "elevación de cadera con barra",
+   "levantamiento de cadera con barra"
+  ],
+  "kind": "pesas",
+  "equipment": "barraDiscos",
+  "extraEquipment": [
+   "banco"
+  ],
+  "family": "Hip thrust",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "gluteoMayor",
+    "pct": 60
+   },
+   {
+    "muscle": "isquios",
+    "pct": 15
+   },
+   {
+    "muscle": "cuadriceps",
+    "pct": 10
+   },
+   {
+    "muscle": "aductores",
+    "pct": 10
+   },
+   {
+    "muscle": "gluteoMedio",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Siéntate en el suelo con la parte alta de la espalda apoyada en el borde de un banco.",
+   "Rueda la barra hasta la cadera, con una almohadilla para protegerla.",
+   "Apoya los pies en el suelo a la anchura de la cadera, con las rodillas flexionadas.",
+   "Empuja con los talones y eleva la cadera hasta que el torso quede paralelo al suelo.",
+   "Aprieta los glúteos arriba un segundo y baja controlado."
+  ],
+  "tips": [
+   "Arriba, las espinillas deben quedar verticales; ajusta los pies si no.",
+   "Mete la barbilla y mira al frente para no arquear la zona lumbar.",
+   "No hiperextiendas la espalda: el final lo marca la cadera."
+  ]
+ },
+ {
+  "seedID": "puente-gluteo",
+  "name": "Puente de glúteo",
+  "aliases": [
+   "glute bridge",
+   "hip bridge",
+   "puente de cadera",
+   "puente pélvico",
+   "elevación de pelvis",
+   "puente glúteo en suelo"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Hip thrust",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "gluteoMayor",
+    "pct": 65
+   },
+   {
+    "muscle": "isquios",
+    "pct": 20
+   },
+   {
+    "muscle": "aductores",
+    "pct": 10
+   },
+   {
+    "muscle": "gluteoMedio",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Túmbate boca arriba con las rodillas flexionadas y los pies apoyados cerca de los glúteos.",
+   "Deja los brazos a los lados con las palmas en el suelo.",
+   "Empuja con los talones y eleva la cadera hasta alinear rodillas, cadera y hombros.",
+   "Aprieta los glúteos un segundo arriba.",
+   "Baja despacio hasta casi tocar el suelo y repite."
+  ],
+  "tips": [
+   "Si notas los isquios más que el glúteo, acerca los pies.",
+   "No arquees la zona lumbar para subir más."
+  ]
+ },
+ {
+  "seedID": "patada-gluteo-polea",
+  "name": "Patada de glúteo en polea",
+  "aliases": [
+   "cable kickback",
+   "glute kickback",
+   "patada trasera en polea",
+   "coz en polea",
+   "patada de burro en polea",
+   "extensión de cadera en polea"
+  ],
+  "kind": "pesas",
+  "equipment": "polea",
+  "extraEquipment": [],
+  "family": "Patada de glúteo",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "gluteoMayor",
+    "pct": 75
+   },
+   {
+    "muscle": "isquios",
+    "pct": 15
+   },
+   {
+    "muscle": "gluteoMedio",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Coloca una tobillera en la polea baja y sujétala al tobillo.",
+   "Ponte de frente a la máquina y agárrate con las manos, con el torso algo inclinado.",
+   "Lleva la pierna hacia atrás extendiendo la cadera, con la rodilla casi recta.",
+   "Aprieta el glúteo al final sin arquear la espalda.",
+   "Vuelve despacio y completa la serie antes de cambiar de pierna."
+  ],
+  "tips": [
+   "El recorrido es corto: si arqueas la zona lumbar, has ido demasiado lejos.",
+   "Mantén la cadera cuadrada, sin girarla hacia fuera."
+  ]
+ },
+ {
+  "seedID": "abduccion-maquina",
+  "name": "Abducción de cadera en máquina",
+  "aliases": [
+   "hip abduction machine",
+   "máquina de abductores",
+   "abductores en máquina",
+   "máquina abductora",
+   "abductor",
+   "aperturas de cadera en máquina"
+  ],
+  "kind": "pesas",
+  "equipment": "maquina",
+  "extraEquipment": [],
+  "family": "Abducción de cadera",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "gluteoMedio",
+    "pct": 70
+   },
+   {
+    "muscle": "gluteoMayor",
+    "pct": 30
+   }
+  ],
+  "instructions": [
+   "Siéntate en la máquina con la espalda apoyada y las almohadillas por fuera de las rodillas.",
+   "Agarra los asideros laterales.",
+   "Separa las piernas empujando hacia fuera de forma controlada.",
+   "Aguanta un segundo en la apertura máxima.",
+   "Vuelve despacio sin dejar que las placas choquen."
+  ],
+  "tips": [
+   "Inclinar un poco el torso hacia delante implica más glúteo mayor.",
+   "Evita los rebotes; controla la vuelta."
+  ]
+ },
+ {
+  "seedID": "aduccion-maquina",
+  "name": "Aducción de cadera en máquina",
+  "aliases": [
+   "hip adduction machine",
+   "máquina de aductores",
+   "aductores en máquina",
+   "máquina aductora",
+   "adductor",
+   "cierre de piernas en máquina"
+  ],
+  "kind": "pesas",
+  "equipment": "maquina",
+  "extraEquipment": [],
+  "family": "Aducción de cadera",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "aductores",
+    "pct": 100
+   }
+  ],
+  "instructions": [
+   "Siéntate en la máquina con la espalda apoyada y las almohadillas por dentro de las rodillas.",
+   "Ajusta la apertura inicial a un estiramiento cómodo.",
+   "Junta las piernas de forma controlada.",
+   "Aprieta un segundo al cerrar.",
+   "Vuelve despacio a la posición abierta."
+  ],
+  "tips": [
+   "No abras más de lo que tu movilidad permite al empezar.",
+   "Mantén la espalda apoyada y no te ayudes con el torso."
+  ]
+ },
+ {
+  "seedID": "swing-kettlebell",
+  "name": "Swing con kettlebell",
+  "aliases": [
+   "kettlebell swing",
+   "kb swing",
+   "swing ruso",
+   "russian swing",
+   "swing con pesa rusa",
+   "balanceo con kettlebell"
+  ],
+  "kind": "pesas",
+  "equipment": "kettlebell",
+  "extraEquipment": [],
+  "family": "Swing",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "gluteoMayor",
+    "pct": 40
+   },
+   {
+    "muscle": "isquios",
+    "pct": 30
+   },
+   {
+    "muscle": "erectores",
+    "pct": 15
+   },
+   {
+    "muscle": "cuadriceps",
+    "pct": 5
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 5
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Colócate con los pies algo más separados que los hombros y la kettlebell un paso por delante.",
+   "Inclínate desde la cadera, agárrala con ambas manos y llévala hacia atrás entre las piernas.",
+   "Extiende la cadera con fuerza para proyectar la kettlebell al frente hasta la altura del pecho.",
+   "Deja que caiga y acompáñala llevando la cadera atrás.",
+   "Encadena las repeticiones con ritmo y termina dejándola en el suelo controlada."
+  ],
+  "tips": [
+   "Es una bisagra de cadera, no una sentadilla: las rodillas se flexionan poco.",
+   "Los brazos solo guían; la fuerza sale del golpe de cadera.",
+   "Mantén la espalda neutra al recibir la pesa abajo."
+  ]
+ },
+ {
+  "seedID": "gemelos-de-pie",
+  "name": "Elevación de gemelos de pie",
+  "aliases": [
+   "standing calf raise",
+   "calf raise",
+   "gemelos de pie en máquina",
+   "pantorrillas de pie",
+   "pantorrilla parado",
+   "elevación de talones de pie"
+  ],
+  "kind": "pesas",
+  "equipment": "maquina",
+  "extraEquipment": [
+   "mancuernas"
+  ],
+  "family": "Gemelos",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "gemelos",
+    "pct": 100
+   }
+  ],
+  "instructions": [
+   "Colócate en la máquina con las almohadillas sobre los hombros y la punta de los pies en el borde de la plataforma.",
+   "Mantén las rodillas casi rectas durante todo el movimiento.",
+   "Baja los talones por debajo de la plataforma hasta notar el estiramiento.",
+   "Sube sobre las puntas lo más alto posible.",
+   "Aguanta un segundo arriba y baja despacio."
+  ],
+  "tips": [
+   "Usa el recorrido completo; los rebotes cortos rinden poco.",
+   "Apoya sobre la base de los dedos gordos, sin que el tobillo se vaya hacia fuera."
+  ]
+ },
+ {
+  "seedID": "gemelos-sentado",
+  "name": "Elevación de gemelos sentado",
+  "aliases": [
+   "seated calf raise",
+   "pantorrillas sentado",
+   "gemelos sentado en máquina",
+   "elevación de talones sentado",
+   "sóleo sentado",
+   "máquina de sóleo"
+  ],
+  "kind": "pesas",
+  "equipment": "maquina",
+  "extraEquipment": [],
+  "family": "Gemelos",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "gemelos",
+    "pct": 100
+   }
+  ],
+  "instructions": [
+   "Siéntate en la máquina con la almohadilla sobre la parte baja de los muslos.",
+   "Apoya la punta de los pies en la plataforma con los talones fuera.",
+   "Quita el seguro y baja los talones hasta notar el estiramiento.",
+   "Sube sobre las puntas lo más alto posible.",
+   "Aguanta un segundo y baja de forma controlada."
+  ],
+  "tips": [
+   "Con la rodilla flexionada trabaja sobre todo el sóleo.",
+   "Haz pausas arriba y abajo en lugar de rebotar."
+  ]
+ },
+ {
+  "seedID": "gemelos-prensa",
+  "name": "Elevación de gemelos en prensa",
+  "aliases": [
+   "calf press",
+   "leg press calf raise",
+   "gemelos en prensa",
+   "pantorrillas en prensa",
+   "extensión de tobillo en prensa"
+  ],
+  "kind": "pesas",
+  "equipment": "maquina",
+  "extraEquipment": [],
+  "family": "Gemelos",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "gemelos",
+    "pct": 100
+   }
+  ],
+  "instructions": [
+   "Siéntate en la prensa y apoya solo la punta de los pies en el borde inferior de la plataforma.",
+   "Extiende las piernas sin bloquear del todo las rodillas y sin quitar los seguros.",
+   "Deja que la plataforma empuje los dedos hacia ti para estirar los gemelos.",
+   "Empuja con las puntas extendiendo los tobillos todo lo posible.",
+   "Vuelve despacio y repite."
+  ],
+  "tips": [
+   "Deja los seguros puestos si la máquina lo permite: si el pie resbala, la plataforma no cae.",
+   "Mantén las rodillas fijas; el movimiento es solo del tobillo."
+  ]
+ },
+ {
+  "seedID": "elevacion-tibial",
+  "name": "Elevación tibial",
+  "aliases": [
+   "tibialis raise",
+   "tib raise",
+   "elevación de puntas",
+   "tibiales en pared",
+   "dorsiflexión de tobillo",
+   "elevación de dedos de los pies"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Tibial",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "tibial",
+    "pct": 100
+   }
+  ],
+  "instructions": [
+   "Apoya la espalda en una pared con los talones a unos 30-50 cm de ella.",
+   "Mantén las piernas rectas y el peso sobre los talones.",
+   "Levanta la punta de los pies hacia las espinillas lo más alto posible.",
+   "Aguanta un segundo arriba.",
+   "Baja despacio sin llegar a apoyar del todo y repite."
+  ],
+  "tips": [
+   "Cuanto más lejos estén los pies de la pared, más difícil.",
+   "Haz series largas, de 15 a 25 repeticiones."
+  ]
+ },
+ {
+  "seedID": "plancha",
+  "name": "Plancha",
+  "aliases": [
+   "plank",
+   "plancha frontal",
+   "plancha abdominal",
+   "plancha sobre antebrazos",
+   "front plank",
+   "puente ventral",
+   "plancha isométrica"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Plancha",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 50
+   },
+   {
+    "muscle": "oblicuos",
+    "pct": 25
+   },
+   {
+    "muscle": "gluteoMayor",
+    "pct": 10
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 10
+   },
+   {
+    "muscle": "cuadriceps",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Apoya los antebrazos en el suelo con los codos justo debajo de los hombros.",
+   "Estira las piernas hacia atrás y apóyate sobre las puntas de los pies.",
+   "Alinea cabeza, espalda y talones en una línea recta.",
+   "Aprieta abdomen y glúteos, y lleva la pelvis ligeramente hacia atrás.",
+   "Mantén la posición respirando de forma controlada durante el tiempo marcado."
+  ],
+  "tips": [
+   "No dejes caer la cadera ni la subas en pico.",
+   "Empuja el suelo con los antebrazos para no hundir los hombros.",
+   "Mejor 20 segundos perfectos que un minuto con la espalda arqueada."
+  ]
+ },
+ {
+  "seedID": "plancha-lateral",
+  "name": "Plancha lateral",
+  "aliases": [
+   "side plank",
+   "plancha de costado",
+   "plancha lateral sobre antebrazo",
+   "puente lateral",
+   "plancha oblicua",
+   "lateral plank"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Plancha",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "oblicuos",
+    "pct": 55
+   },
+   {
+    "muscle": "gluteoMedio",
+    "pct": 20
+   },
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 15
+   },
+   {
+    "muscle": "deltoideLateral",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Túmbate de lado y apoya el antebrazo con el codo bajo el hombro.",
+   "Coloca un pie encima del otro con las piernas estiradas.",
+   "Eleva la cadera hasta que el cuerpo forme una línea recta de la cabeza a los pies.",
+   "Mantén la posición sin rotar el tronco hacia delante ni hacia atrás.",
+   "Baja con control y repite hacia el otro lado."
+  ],
+  "tips": [
+   "Si cuesta, apoya la rodilla de abajo para acortar la palanca.",
+   "No dejes que la cadera se hunda hacia el suelo.",
+   "Aleja el hombro de la oreja durante todo el ejercicio."
+  ]
+ },
+ {
+  "seedID": "crunch",
+  "name": "Crunch abdominal",
+  "aliases": [
+   "crunch",
+   "abdominales",
+   "encogimientos abdominales",
+   "abdominal corto",
+   "sit-up corto",
+   "crunches",
+   "encogimiento en suelo"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Crunch",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 80
+   },
+   {
+    "muscle": "oblicuos",
+    "pct": 20
+   }
+  ],
+  "instructions": [
+   "Túmbate boca arriba con las rodillas flexionadas y los pies apoyados en el suelo.",
+   "Coloca las manos cruzadas sobre el pecho o tocando suavemente las sienes.",
+   "Exhala y enrolla el tronco despegando los omóplatos del suelo.",
+   "Aguanta un instante apretando el abdomen arriba.",
+   "Baja despacio sin apoyar del todo la cabeza y repite."
+  ],
+  "tips": [
+   "No tires del cuello con las manos.",
+   "El recorrido es corto: sube hasta despegar los omóplatos, no hasta sentarte.",
+   "Mantén la zona lumbar en contacto con el suelo."
+  ]
+ },
+ {
+  "seedID": "crunch-polea",
+  "name": "Crunch en polea (de rodillas)",
+  "aliases": [
+   "cable crunch",
+   "crunch de rodillas en polea",
+   "encogimiento en polea alta",
+   "kneeling cable crunch",
+   "abdominales en polea",
+   "crunch con cuerda",
+   "rezo en polea"
+  ],
+  "kind": "pesas",
+  "equipment": "polea",
+  "extraEquipment": [],
+  "family": "Crunch",
+  "compound": false,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 75
+   },
+   {
+    "muscle": "oblicuos",
+    "pct": 25
+   }
+  ],
+  "instructions": [
+   "Coloca una cuerda en la polea alta y arrodíllate frente a ella.",
+   "Sujeta la cuerda con las manos junto a la frente o a los lados de la cabeza.",
+   "Con la cadera fija, flexiona el tronco llevando los codos hacia los muslos.",
+   "Contrae el abdomen abajo durante un segundo.",
+   "Vuelve despacio a la posición inicial sin perder la tensión."
+  ],
+  "tips": [
+   "Enrolla la columna; no te limites a sentarte sobre los talones.",
+   "Los brazos no tiran: mantenlos quietos junto a la cabeza.",
+   "Usa una carga que te permita controlar la subida."
+  ]
+ },
+ {
+  "seedID": "elevacion-piernas-colgado",
+  "name": "Elevación de piernas colgado",
+  "aliases": [
+   "hanging leg raise",
+   "elevaciones de piernas en barra",
+   "levantamiento de piernas colgado",
+   "elevación de piernas en barra fija",
+   "leg raise colgado",
+   "piernas rectas colgado"
+  ],
+  "kind": "calistenia",
+  "equipment": "barraDominadas",
+  "extraEquipment": [],
+  "family": "Elevación de piernas",
+  "compound": true,
+  "level": "avanzado",
+  "muscles": [
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 50
+   },
+   {
+    "muscle": "oblicuos",
+    "pct": 20
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 15
+   },
+   {
+    "muscle": "cuadriceps",
+    "pct": 10
+   },
+   {
+    "muscle": "dorsal",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Cuélgate de la barra con agarre prono y los brazos estirados.",
+   "Activa los hombros y aprieta el abdomen para evitar el balanceo.",
+   "Eleva las piernas estiradas hasta que queden al menos paralelas al suelo.",
+   "Inclina ligeramente la pelvis hacia arriba al final del recorrido.",
+   "Baja las piernas despacio y controla la bajada antes de repetir."
+  ],
+  "tips": [
+   "No uses impulso ni balanceo para subir.",
+   "Si no llegas con las piernas rectas, empieza por la versión con rodillas flexionadas.",
+   "El agarre suele fallar antes: usa straps si hace falta."
+  ]
+ },
+ {
+  "seedID": "elevacion-rodillas-colgado",
+  "name": "Elevación de rodillas colgado",
+  "aliases": [
+   "hanging knee raise",
+   "rodillas al pecho colgado",
+   "encogimiento de rodillas en barra",
+   "knee raise",
+   "elevaciones de rodillas en barra",
+   "recogimiento de piernas colgado"
+  ],
+  "kind": "calistenia",
+  "equipment": "barraDominadas",
+  "extraEquipment": [],
+  "family": "Elevación de piernas",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 50
+   },
+   {
+    "muscle": "oblicuos",
+    "pct": 20
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 20
+   },
+   {
+    "muscle": "cuadriceps",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Cuélgate de la barra con los brazos estirados y el cuerpo quieto.",
+   "Aprieta el abdomen y lleva las rodillas hacia el pecho.",
+   "Enrolla la pelvis hacia arriba al final para trabajar el abdomen, no solo la cadera.",
+   "Mantén un instante arriba.",
+   "Baja las piernas despacio hasta estirarlas y repite."
+  ],
+  "tips": [
+   "Evita balancearte; frena el cuerpo antes de cada repetición.",
+   "Sube las rodillas por encima de la cadera.",
+   "Exhala al subir."
+  ]
+ },
+ {
+  "seedID": "elevacion-piernas-suelo",
+  "name": "Elevación de piernas tumbado",
+  "aliases": [
+   "lying leg raise",
+   "elevación de piernas en el suelo",
+   "levantamiento de piernas tumbado",
+   "elevaciones de piernas acostado",
+   "leg raises",
+   "abdominal inferior en suelo"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Elevación de piernas",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 60
+   },
+   {
+    "muscle": "oblicuos",
+    "pct": 20
+   },
+   {
+    "muscle": "cuadriceps",
+    "pct": 20
+   }
+  ],
+  "instructions": [
+   "Túmbate boca arriba con las piernas estiradas y los brazos junto al cuerpo.",
+   "Pega la zona lumbar al suelo apretando el abdomen.",
+   "Eleva las piernas juntas hasta que queden en vertical.",
+   "Baja despacio hasta casi rozar el suelo sin arquear la espalda.",
+   "Repite manteniendo la tensión abdominal en todo momento."
+  ],
+  "tips": [
+   "Si la lumbar se despega, no bajes tanto o flexiona un poco las rodillas.",
+   "Coloca las manos bajo los glúteos si necesitas más apoyo.",
+   "Controla la bajada; es la parte que más trabaja."
+  ]
+ },
+ {
+  "seedID": "rueda-abdominal",
+  "name": "Rueda abdominal",
+  "aliases": [
+   "ab wheel",
+   "ab roller",
+   "rodillo abdominal",
+   "ab wheel rollout",
+   "rollout",
+   "rueda de abdominales",
+   "rodillo de abdominales"
+  ],
+  "kind": "calistenia",
+  "equipment": "ruedaAbdominal",
+  "extraEquipment": [],
+  "family": "Rueda abdominal",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 50
+   },
+   {
+    "muscle": "oblicuos",
+    "pct": 20
+   },
+   {
+    "muscle": "dorsal",
+    "pct": 15
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 10
+   },
+   {
+    "muscle": "triceps",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Arrodíllate y sujeta la rueda con ambas manos bajo los hombros.",
+   "Aprieta abdomen y glúteos y lleva la pelvis ligeramente hacia atrás.",
+   "Rueda hacia delante despacio, extendiendo el cuerpo todo lo que puedas controlar.",
+   "Detente antes de que la zona lumbar se arquee.",
+   "Vuelve tirando con el abdomen hasta la posición inicial."
+  ],
+  "tips": [
+   "La espalda nunca debe hundirse; acorta el recorrido si ocurre.",
+   "Empieza rodando contra una pared para limitar la distancia.",
+   "No flexiones la cadera primero al volver; sube como un bloque."
+  ]
+ },
+ {
+  "seedID": "l-sit",
+  "name": "L-sit",
+  "aliases": [
+   "escuadra",
+   "sentado en L",
+   "escuadra en paralelas",
+   "posición en L",
+   "l-sit en paralelas",
+   "l-sit hold"
+  ],
+  "kind": "calistenia",
+  "equipment": "paralelas",
+  "extraEquipment": [],
+  "family": "L-sit",
+  "compound": true,
+  "level": "avanzado",
+  "muscles": [
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 40
+   },
+   {
+    "muscle": "cuadriceps",
+    "pct": 25
+   },
+   {
+    "muscle": "triceps",
+    "pct": 15
+   },
+   {
+    "muscle": "oblicuos",
+    "pct": 10
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Colócate entre las paralelas y sujétalas con los brazos estirados.",
+   "Empuja hacia abajo alejando los hombros de las orejas.",
+   "Eleva las piernas estiradas y juntas hasta dejarlas paralelas al suelo.",
+   "Apunta con los pies y aprieta los cuádriceps.",
+   "Mantén la posición el tiempo marcado respirando con calma."
+  ],
+  "tips": [
+   "Si no aguantas las piernas rectas, empieza con las rodillas recogidas.",
+   "No encojas los hombros; deben estar hundidos y activos.",
+   "Bloquea los codos durante todo el ejercicio."
+  ]
+ },
+ {
+  "seedID": "hollow-body",
+  "name": "Hollow body (posición hueca)",
+  "aliases": [
+   "hollow hold",
+   "posición hueca",
+   "hollow",
+   "barquito",
+   "banana hold",
+   "canoa abdominal"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Hollow body",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 65
+   },
+   {
+    "muscle": "oblicuos",
+    "pct": 20
+   },
+   {
+    "muscle": "cuadriceps",
+    "pct": 15
+   }
+  ],
+  "instructions": [
+   "Túmbate boca arriba con los brazos estirados por encima de la cabeza.",
+   "Pega la zona lumbar al suelo apretando el abdomen.",
+   "Despega hombros y piernas del suelo manteniéndolas estiradas y juntas.",
+   "Forma una curva suave, como una barca, con solo la zona lumbar apoyada.",
+   "Mantén la posición el tiempo marcado sin dejar de respirar."
+  ],
+  "tips": [
+   "Si la lumbar se levanta, sube más las piernas o flexiona las rodillas.",
+   "Brazos junto a las orejas para hacerlo más difícil.",
+   "No contengas la respiración."
+  ]
+ },
+ {
+  "seedID": "dead-bug",
+  "name": "Dead bug (bicho muerto)",
+  "aliases": [
+   "dead bug",
+   "bicho muerto",
+   "insecto muerto",
+   "cucaracha",
+   "bicho muerto alterno"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Dead bug",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 55
+   },
+   {
+    "muscle": "oblicuos",
+    "pct": 35
+   },
+   {
+    "muscle": "cuadriceps",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Túmbate boca arriba con los brazos estirados hacia el techo.",
+   "Eleva las piernas con cadera y rodillas a 90 grados.",
+   "Pega la zona lumbar al suelo y mantenla así.",
+   "Estira a la vez un brazo hacia atrás y la pierna contraria hacia delante.",
+   "Vuelve al centro y repite con el otro lado de forma alterna."
+  ],
+  "tips": [
+   "Muévete despacio; la calidad importa más que el número.",
+   "Si la espalda se arquea, reduce el recorrido.",
+   "Exhala al estirar brazo y pierna."
+  ]
+ },
+ {
+  "seedID": "pallof-press",
+  "name": "Pallof press",
+  "aliases": [
+   "press pallof",
+   "press antirrotación",
+   "anti-rotation press",
+   "pallof",
+   "press de pallof en polea",
+   "empuje antirrotación"
+  ],
+  "kind": "pesas",
+  "equipment": "polea",
+  "extraEquipment": [
+   "bandaElastica"
+  ],
+  "family": "Antirrotación",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "oblicuos",
+    "pct": 55
+   },
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 25
+   },
+   {
+    "muscle": "gluteoMedio",
+    "pct": 10
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Coloca la polea a la altura del pecho y ponte de lado a ella.",
+   "Sujeta el agarre con ambas manos pegado al esternón y aléjate hasta notar tensión.",
+   "Separa los pies a la anchura de la cadera y flexiona un poco las rodillas.",
+   "Estira los brazos al frente sin dejar que el tronco gire hacia la polea.",
+   "Aguanta un segundo, vuelve a llevar las manos al pecho y repite por ambos lados."
+  ],
+  "tips": [
+   "El objetivo es no girar: resiste la rotación.",
+   "Mantén caderas y hombros mirando al frente.",
+   "Aprieta glúteos para estabilizar la pelvis."
+  ]
+ },
+ {
+  "seedID": "russian-twist",
+  "name": "Giros rusos (russian twist)",
+  "aliases": [
+   "russian twist",
+   "giro ruso",
+   "rotaciones rusas",
+   "giros de tronco sentado",
+   "twist ruso",
+   "giros con balón medicinal"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [
+   "balonMedicinal"
+  ],
+  "family": "Rotación de tronco",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "oblicuos",
+    "pct": 60
+   },
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 30
+   },
+   {
+    "muscle": "cuadriceps",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Siéntate en el suelo con las rodillas flexionadas y los talones apoyados.",
+   "Inclina el tronco hacia atrás con la espalda recta hasta notar el abdomen.",
+   "Junta las manos o sujeta un balón delante del pecho.",
+   "Gira el tronco hacia un lado llevando las manos junto a la cadera.",
+   "Pasa al otro lado de forma controlada y alterna."
+  ],
+  "tips": [
+   "Gira desde el tronco, no solo moviendo los brazos.",
+   "No redondees la espalda.",
+   "Levanta los pies del suelo para aumentar la dificultad."
+  ]
+ },
+ {
+  "seedID": "bicicleta-abdominal",
+  "name": "Bicicleta abdominal",
+  "aliases": [
+   "bicycle crunch",
+   "crunch bicicleta",
+   "abdominales bicicleta",
+   "bicicleta",
+   "codo a rodilla",
+   "crunch cruzado alterno"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Crunch",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 50
+   },
+   {
+    "muscle": "oblicuos",
+    "pct": 40
+   },
+   {
+    "muscle": "cuadriceps",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Túmbate boca arriba con las manos tocando suavemente la cabeza.",
+   "Despega los omóplatos y eleva las piernas con las rodillas flexionadas.",
+   "Lleva un codo hacia la rodilla contraria mientras estiras la otra pierna.",
+   "Cambia de lado con un movimiento de pedaleo controlado.",
+   "Alterna sin apoyar los hombros ni los pies en el suelo."
+  ],
+  "tips": [
+   "Gira el tronco; no basta con mover el codo.",
+   "No tires del cuello con las manos.",
+   "Ve despacio: la velocidad resta trabajo al abdomen."
+  ]
+ },
+ {
+  "seedID": "v-up",
+  "name": "V-up (abdominal en V)",
+  "aliases": [
+   "v-up",
+   "v-ups",
+   "v sit up",
+   "v-sit up",
+   "abdominales en V",
+   "abdominal en V",
+   "abdominal navaja",
+   "navaja",
+   "jackknife sit-up",
+   "jackknife",
+   "cortaplumas",
+   "crujido de navaja",
+   "toque de pies en V"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Crunch",
+  "compound": false,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 65
+   },
+   {
+    "muscle": "cuadriceps",
+    "pct": 20
+   },
+   {
+    "muscle": "oblicuos",
+    "pct": 15
+   }
+  ],
+  "instructions": [
+   "Túmbate boca arriba con las piernas estiradas y los brazos extendidos por encima de la cabeza.",
+   "Aprieta el abdomen y pega la zona lumbar al suelo.",
+   "Sube a la vez el tronco y las piernas rectas, llevando las manos hacia los pies.",
+   "Arriba, equilíbrate sobre los glúteos con el cuerpo en forma de V y toca o acerca las manos a las puntas.",
+   "Baja despacio las dos partes a la vez hasta quedar casi estirado, sin apoyar del todo, y repite."
+  ],
+  "tips": [
+   "Sube con el abdomen, no a tirones con los brazos o el cuello.",
+   "Si no llegas con las piernas rectas, flexiona un poco las rodillas (versión tuck-up).",
+   "Controla la bajada: es donde más se trabaja y donde la zona lumbar tiende a arquearse."
+  ]
+ },
+ {
+  "seedID": "dragon-flag",
+  "name": "Dragon flag",
+  "aliases": [
+   "bandera del dragón",
+   "dragon flags",
+   "bandera de dragón en banco",
+   "dragón",
+   "bandera de Bruce Lee"
+  ],
+  "kind": "calistenia",
+  "equipment": "banco",
+  "extraEquipment": [],
+  "family": "Dragon flag",
+  "compound": true,
+  "level": "avanzado",
+  "muscles": [
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 50
+   },
+   {
+    "muscle": "oblicuos",
+    "pct": 20
+   },
+   {
+    "muscle": "dorsal",
+    "pct": 15
+   },
+   {
+    "muscle": "gluteoMayor",
+    "pct": 10
+   },
+   {
+    "muscle": "deltoidePosterior",
+    "pct": 5
+   }
+  ],
+  "instructions": [
+   "Túmbate en un banco y agárrate con las manos al borde por detrás de la cabeza.",
+   "Eleva piernas y cadera hasta apoyarte sobre la parte alta de la espalda.",
+   "Mantén el cuerpo recto y rígido desde los hombros hasta los pies.",
+   "Baja el cuerpo despacio como una sola pieza sin doblar la cadera.",
+   "Detente antes de tocar el banco y vuelve a subir con control."
+  ],
+  "tips": [
+   "Empieza solo con la fase de bajada (negativas).",
+   "No dobles la cadera: si se flexiona, el ejercicio pierde su efecto.",
+   "Apoya el peso en la parte alta de la espalda, nunca en el cuello."
+  ]
+ },
+ {
+  "seedID": "mountain-climbers",
+  "name": "Escaladores (mountain climbers)",
+  "aliases": [
+   "mountain climbers",
+   "escalador",
+   "escaladores de montaña",
+   "alpinista",
+   "trepadores",
+   "rodillas al pecho en plancha"
+  ],
+  "kind": "calistenia",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Escaladores",
+  "compound": true,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 35
+   },
+   {
+    "muscle": "cuadriceps",
+    "pct": 25
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 15
+   },
+   {
+    "muscle": "oblicuos",
+    "pct": 15
+   },
+   {
+    "muscle": "gluteoMayor",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Colócate en plancha alta con las manos bajo los hombros.",
+   "Aprieta el abdomen y alinea el cuerpo de la cabeza a los talones.",
+   "Lleva una rodilla hacia el pecho sin levantar la cadera.",
+   "Devuelve la pierna atrás mientras llevas la otra rodilla hacia delante.",
+   "Alterna las piernas a ritmo constante durante el tiempo marcado."
+  ],
+  "tips": [
+   "La cadera no debe subir ni rebotar.",
+   "Mantén los hombros encima de las manos.",
+   "Empieza despacio y acelera solo si mantienes la postura."
+  ]
+ },
+ {
+  "seedID": "estiramiento-isquios",
+  "name": "Estiramiento de isquiotibiales",
+  "aliases": [
+   "hamstring stretch",
+   "estiramiento de femorales",
+   "estiramiento de isquios",
+   "estiramiento de la parte posterior del muslo",
+   "tocarse las puntas",
+   "estiramiento de isquiotibiales de pie"
+  ],
+  "kind": "movilidad",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Estiramiento de isquiotibiales",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "isquios",
+    "pct": 70
+   },
+   {
+    "muscle": "gemelos",
+    "pct": 15
+   },
+   {
+    "muscle": "erectores",
+    "pct": 15
+   }
+  ],
+  "instructions": [
+   "Ponte de pie y apoya el talón de una pierna en un escalón o banco bajo.",
+   "Mantén la pierna estirada y la punta del pie hacia arriba.",
+   "Inclina el tronco hacia delante desde la cadera con la espalda recta.",
+   "Detente al notar tensión en la parte posterior del muslo.",
+   "Mantén 20-30 segundos respirando con calma y cambia de pierna."
+  ],
+  "tips": [
+   "Bisagra de cadera: no redondees la espalda para llegar más lejos.",
+   "Nunca rebotes; estira de forma progresiva.",
+   "La tensión debe ser moderada, nunca dolor."
+  ]
+ },
+ {
+  "seedID": "gato-camello",
+  "name": "Gato-camello (cat-cow)",
+  "aliases": [
+   "cat-cow",
+   "gato vaca",
+   "cat camel",
+   "movilidad de columna en cuadrupedia",
+   "gato y vaca",
+   "flexo-extensión de columna"
+  ],
+  "kind": "movilidad",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Movilidad de columna",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "erectores",
+    "pct": 50
+   },
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 20
+   },
+   {
+    "muscle": "trapecioMedio",
+    "pct": 15
+   },
+   {
+    "muscle": "dorsal",
+    "pct": 15
+   }
+  ],
+  "instructions": [
+   "Colócate a cuatro patas con las manos bajo los hombros y las rodillas bajo la cadera.",
+   "Exhala y redondea la espalda llevando el ombligo hacia dentro y la barbilla al pecho.",
+   "Inhala y arquea la espalda llevando el pecho adelante y la mirada al frente.",
+   "Mueve la columna vértebra a vértebra de forma lenta.",
+   "Alterna las dos posiciones durante 8-12 repeticiones."
+  ],
+  "tips": [
+   "Coordina el movimiento con la respiración.",
+   "No fuerces el final del recorrido; busca fluidez.",
+   "Mantén los brazos estirados sin hundir los hombros."
+  ]
+ },
+ {
+  "seedID": "cadera-90-90",
+  "name": "Movilidad de cadera 90/90",
+  "aliases": [
+   "90/90",
+   "90 90 hip switch",
+   "estiramiento 90/90",
+   "cambios de cadera 90-90",
+   "hip 90/90",
+   "rotación de cadera sentado"
+  ],
+  "kind": "movilidad",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Movilidad de cadera",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "gluteoMayor",
+    "pct": 40
+   },
+   {
+    "muscle": "gluteoMedio",
+    "pct": 30
+   },
+   {
+    "muscle": "aductores",
+    "pct": 30
+   }
+  ],
+  "instructions": [
+   "Siéntate en el suelo con una pierna delante y otra al lado, ambas rodillas a 90 grados.",
+   "Mantén el tronco erguido y las manos apoyadas detrás si lo necesitas.",
+   "Inclínate un poco hacia la pierna de delante con la espalda recta.",
+   "Gira las dos rodillas hacia el otro lado para cambiar de posición.",
+   "Alterna lentamente o mantén cada lado 20-30 segundos."
+  ],
+  "tips": [
+   "Mantén la espalda recta; no te dobles sobre la pierna.",
+   "Si no llegas, apoya las manos detrás o siéntate sobre un cojín.",
+   "Cualquier molestia en la rodilla indica que debes reducir el recorrido."
+  ]
+ },
+ {
+  "seedID": "dislocaciones-hombro",
+  "name": "Dislocaciones de hombro con banda o pica",
+  "aliases": [
+   "shoulder dislocates",
+   "pase de hombros con pica",
+   "shoulder pass-through",
+   "dislocaciones con palo",
+   "circunducción de hombros con banda",
+   "dislocates"
+  ],
+  "kind": "movilidad",
+  "equipment": "bandaElastica",
+  "extraEquipment": [
+   "otro"
+  ],
+  "family": "Movilidad de hombro",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 30
+   },
+   {
+    "muscle": "pechoMedio",
+    "pct": 25
+   },
+   {
+    "muscle": "dorsal",
+    "pct": 20
+   },
+   {
+    "muscle": "pechoSuperior",
+    "pct": 15
+   },
+   {
+    "muscle": "biceps",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Sujeta una banda o una pica con agarre muy abierto delante de la cadera.",
+   "Con los brazos estirados, elévala por delante hasta pasar por encima de la cabeza.",
+   "Continúa el arco hasta llevarla detrás, a la altura de los glúteos.",
+   "Vuelve por el mismo camino hasta la posición inicial.",
+   "Repite 10-15 veces y cierra el agarre poco a poco si lo permite tu movilidad."
+  ],
+  "tips": [
+   "Si necesitas doblar los codos, abre más el agarre.",
+   "No arquees la zona lumbar para pasar la pica.",
+   "Muévete despacio y sin tirones."
+  ]
+ },
+ {
+  "seedID": "sentadilla-profunda-mantenida",
+  "name": "Sentadilla profunda mantenida",
+  "aliases": [
+   "deep squat hold",
+   "sentadilla asiática",
+   "asian squat",
+   "sentadilla de movilidad",
+   "cuclillas",
+   "goblet squat hold",
+   "sentadilla profunda isométrica"
+  ],
+  "kind": "movilidad",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Movilidad de cadera",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "aductores",
+    "pct": 35
+   },
+   {
+    "muscle": "gluteoMayor",
+    "pct": 25
+   },
+   {
+    "muscle": "gemelos",
+    "pct": 25
+   },
+   {
+    "muscle": "erectores",
+    "pct": 15
+   }
+  ],
+  "instructions": [
+   "Colócate de pie con los pies algo más abiertos que la cadera y las puntas un poco hacia fuera.",
+   "Baja la cadera todo lo posible manteniendo los talones apoyados.",
+   "Junta las manos delante del pecho y usa los codos para abrir las rodillas.",
+   "Mantén el pecho alto y la espalda lo más recta que puedas.",
+   "Aguanta 30-60 segundos respirando con calma y sube despacio."
+  ],
+  "tips": [
+   "Si se levantan los talones, pon un disco pequeño debajo.",
+   "Agárrate a un soporte para ayudarte a mantener el equilibrio.",
+   "Las rodillas siguen la dirección de las puntas de los pies."
+  ]
+ },
+ {
+  "seedID": "apertura-toracica",
+  "name": "Rotación torácica (apertura de libro)",
+  "aliases": [
+   "open book",
+   "apertura de libro",
+   "rotación torácica tumbado",
+   "thoracic rotation",
+   "libro abierto",
+   "rotación de columna dorsal"
+  ],
+  "kind": "movilidad",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Movilidad de columna",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "pechoMedio",
+    "pct": 30
+   },
+   {
+    "muscle": "oblicuos",
+    "pct": 30
+   },
+   {
+    "muscle": "erectores",
+    "pct": 20
+   },
+   {
+    "muscle": "dorsal",
+    "pct": 20
+   }
+  ],
+  "instructions": [
+   "Túmbate de lado con las rodillas flexionadas a 90 grados, una encima de otra.",
+   "Estira los brazos al frente con las palmas juntas.",
+   "Abre el brazo de arriba en arco hacia el otro lado siguiéndolo con la mirada.",
+   "Deja que el pecho gire mientras las rodillas siguen juntas y en el suelo.",
+   "Mantén un par de segundos, vuelve a cerrar y repite 8-10 veces por lado."
+  ],
+  "tips": [
+   "Las rodillas no se separan: así la rotación sale de la zona dorsal.",
+   "Exhala al abrir el brazo.",
+   "No fuerces el hombro para tocar el suelo."
+  ]
+ },
+ {
+  "seedID": "estiramiento-flexor-cadera",
+  "name": "Estiramiento de flexor de cadera (couch stretch)",
+  "aliases": [
+   "couch stretch",
+   "estiramiento de psoas",
+   "hip flexor stretch",
+   "estiramiento de sofá",
+   "estiramiento de cuádriceps en pared",
+   "estiramiento de psoas de rodillas"
+  ],
+  "kind": "movilidad",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Estiramiento de flexores de cadera",
+  "compound": false,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "cuadriceps",
+    "pct": 80
+   },
+   {
+    "muscle": "aductores",
+    "pct": 20
+   }
+  ],
+  "instructions": [
+   "Arrodíllate de espaldas a una pared o sofá y apoya el empeine de un pie en ella.",
+   "Adelanta la otra pierna y apoya el pie con la rodilla a 90 grados.",
+   "Aprieta el glúteo de la pierna de atrás y lleva la pelvis hacia delante.",
+   "Eleva el tronco poco a poco hasta quedar erguido.",
+   "Mantén 30-60 segundos y cambia de lado."
+  ],
+  "tips": [
+   "Pon un cojín bajo la rodilla de apoyo.",
+   "No arquees la zona lumbar; la pelvis debe quedar neutra.",
+   "Si es muy intenso, aléjate un poco de la pared."
+  ]
+ },
+ {
+  "seedID": "worlds-greatest-stretch",
+  "name": "El mejor estiramiento del mundo (world's greatest stretch)",
+  "aliases": [
+   "world's greatest stretch",
+   "wgs",
+   "estiramiento más completo",
+   "zancada con rotación torácica",
+   "spiderman con rotación",
+   "mejor estiramiento del mundo"
+  ],
+  "kind": "movilidad",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Movilidad general",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "isquios",
+    "pct": 25
+   },
+   {
+    "muscle": "aductores",
+    "pct": 20
+   },
+   {
+    "muscle": "cuadriceps",
+    "pct": 20
+   },
+   {
+    "muscle": "gluteoMayor",
+    "pct": 15
+   },
+   {
+    "muscle": "oblicuos",
+    "pct": 10
+   },
+   {
+    "muscle": "pechoMedio",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Da una zancada larga hacia delante y apoya ambas manos en el suelo por dentro del pie adelantado.",
+   "Baja el codo de ese lado hacia el tobillo manteniendo la pierna de atrás estirada.",
+   "Gira el tronco y eleva ese brazo hacia el techo siguiéndolo con la mirada.",
+   "Vuelve a apoyar la mano, lleva la cadera atrás y estira la pierna delantera.",
+   "Regresa a la zancada y repite 3-5 veces antes de cambiar de lado."
+  ],
+  "tips": [
+   "Mantén la rodilla de atrás estirada y el glúteo activo.",
+   "Haz cada fase despacio, aguantando 2-3 segundos.",
+   "Gira desde el pecho, no solo con el brazo."
+  ]
+ },
+ {
+  "seedID": "estiramiento-pectoral-pared",
+  "name": "Estiramiento de pectoral en pared",
+  "aliases": [
+   "doorway chest stretch",
+   "estiramiento de pecho en marco de puerta",
+   "chest stretch",
+   "estiramiento de pectorales",
+   "estiramiento de pecho en pared",
+   "wall pec stretch"
+  ],
+  "kind": "movilidad",
+  "equipment": "pesoCorporal",
+  "extraEquipment": [],
+  "family": "Estiramiento de pecho",
+  "compound": false,
+  "level": "principiante",
+  "muscles": [
+   {
+    "muscle": "pechoMedio",
+    "pct": 45
+   },
+   {
+    "muscle": "deltoideAnterior",
+    "pct": 25
+   },
+   {
+    "muscle": "pechoSuperior",
+    "pct": 20
+   },
+   {
+    "muscle": "biceps",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Colócate de lado junto a una pared o marco de puerta.",
+   "Apoya el antebrazo en la pared con el codo a la altura del hombro.",
+   "Da un pequeño paso adelante y gira el tronco en sentido contrario al brazo.",
+   "Detente al notar el estiramiento en el pecho y la parte delantera del hombro.",
+   "Mantén 20-30 segundos y cambia de lado."
+  ],
+  "tips": [
+   "Cambia la altura del codo para estirar distintas zonas del pecho.",
+   "No encojas el hombro hacia la oreja.",
+   "Si notas hormigueo en el brazo, reduce la intensidad."
+  ]
+ }
+]

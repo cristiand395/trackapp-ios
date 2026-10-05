@@ -2,61 +2,13 @@
 //  TrainingModels.swift
 //  TrackApp-IOS
 //
-//  Modelo de datos de la sección Entreno: banco de ejercicios propio (con alias
-//  multiidioma y músculos), sesiones y series. El banco empieza VACÍO: el usuario
-//  crea cada ejercicio y la IA lo reconoce (nombre canónico + alias + músculos).
+//  Modelo de datos de la sección Entreno: banco de ejercicios (alias multiidioma,
+//  equipo, implicación % por músculo, técnica), sesiones y series (con tempo y
+//  modo excéntrico). Los tipos puros viven en ExerciseTaxonomy.swift.
 //
 
 import Foundation
 import SwiftData
-
-// MARK: - Taxonomía
-
-/// Grupos musculares (taxonomía simple: suficiente para contar volumen semanal).
-enum MuscleGroup: String, Codable, CaseIterable, Identifiable {
-    case pecho, espalda, hombros, biceps, triceps, antebrazos,
-         cuadriceps, isquios, gluteos, gemelos, core
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .pecho: "Pecho"
-        case .espalda: "Espalda"
-        case .hombros: "Hombros"
-        case .biceps: "Bíceps"
-        case .triceps: "Tríceps"
-        case .antebrazos: "Antebrazos"
-        case .cuadriceps: "Cuádriceps"
-        case .isquios: "Isquios"
-        case .gluteos: "Glúteos"
-        case .gemelos: "Gemelos"
-        case .core: "Core"
-        }
-    }
-}
-
-/// Tipo de ejercicio: decide qué campos tiene una serie.
-enum ExerciseKind: String, Codable, CaseIterable, Identifiable {
-    case pesas        // peso externo × reps
-    case calistenia   // corporal: reps (+lastre) o aguante en segundos
-    case movilidad    // sin series; duración/zonas a nivel de sesión
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .pesas: "Pesas"
-        case .calistenia: "Calistenia"
-        case .movilidad: "Movilidad"
-        }
-    }
-    var icon: String {
-        switch self {
-        case .pesas: "dumbbell.fill"
-        case .calistenia: "figure.play"
-        case .movilidad: "figure.flexibility"
-        }
-    }
-}
 
 /// Tipo de sesión.
 enum WorkoutKind: String, Codable, CaseIterable, Identifiable {
@@ -78,10 +30,27 @@ enum WorkoutKind: String, Codable, CaseIterable, Identifiable {
 final class GymExercise {
     var id: UUID
     @Attribute(.unique) var name: String     // nombre canónico (español)
-    var aliases: [String]                    // otros nombres (cualquier idioma)
+    var aliases: [String]                    // otros nombres (cualquier idioma, jerga de gym)
     var kindRaw: String
-    var primaryMusclesRaw: [String]
-    var secondaryMusclesRaw: [String]
+    /// Implicación por músculo: listas paralelas (token de `Muscle`, %). Suman 100.
+    var involvementMusclesRaw: [String] = []
+    var involvementPcts: [Int] = []
+    /// Equipo principal y extras (ej. press banca: barra con discos + banco).
+    var equipmentRaw: String = Equipment.otro.rawValue
+    var extraEquipmentRaw: [String] = []
+    /// Familia de variantes (ej. "Press banca" agrupa barra y mancuernas).
+    var family: String?
+    var isCompound: Bool = true
+    var levelRaw: String?
+    /// Técnica paso a paso y consejos/errores comunes (español).
+    var instructions: [String] = []
+    var tips: [String] = []
+    /// Id estable del banco precargado; nil = creado por el usuario.
+    var seedID: String?
+    /// true si el usuario lo editó: el seeder ya no lo sobrescribe.
+    var userEdited: Bool = false
+    /// Reservado para el video/animación propio del ejercicio (fase posterior).
+    var mediaID: String?
     /// Incremento de carga de la máquina/barra (para la progresión, fase 2).
     var incrementKg: Double
     var notes: String?
@@ -91,14 +60,33 @@ final class GymExercise {
         get { ExerciseKind(rawValue: kindRaw) ?? .pesas }
         set { kindRaw = newValue.rawValue }
     }
-    var primaryMuscles: [MuscleGroup] {
-        get { primaryMusclesRaw.compactMap(MuscleGroup.init) }
-        set { primaryMusclesRaw = newValue.map(\.rawValue) }
+    var equipment: Equipment {
+        get { Equipment(rawValue: equipmentRaw) ?? .otro }
+        set { equipmentRaw = newValue.rawValue }
     }
-    var secondaryMuscles: [MuscleGroup] {
-        get { secondaryMusclesRaw.compactMap(MuscleGroup.init) }
-        set { secondaryMusclesRaw = newValue.map(\.rawValue) }
+    var extraEquipment: [Equipment] {
+        get { extraEquipmentRaw.compactMap(Equipment.init) }
+        set { extraEquipmentRaw = newValue.map(\.rawValue) }
     }
+    var level: ExerciseLevel? {
+        get { levelRaw.flatMap(ExerciseLevel.init) }
+        set { levelRaw = newValue?.rawValue }
+    }
+    /// Implicación ordenada de mayor a menor.
+    var involvement: [MuscleShare] {
+        get {
+            zip(involvementMusclesRaw, involvementPcts)
+                .compactMap { raw, pct in Muscle(rawValue: raw).map { MuscleShare(muscle: $0, pct: pct) } }
+                .sorted { $0.pct > $1.pct }
+        }
+        set {
+            let clean = newValue.normalized()
+            involvementMusclesRaw = clean.map(\.muscle.rawValue)
+            involvementPcts = clean.map(\.pct)
+        }
+    }
+    var primaryMuscles: [Muscle] { involvement.primary }
+    var secondaryMuscles: [Muscle] { involvement.secondary }
 
     /// ¿El texto coincide con el nombre o cualquiera de los alias?
     func matches(_ query: String) -> Bool {
@@ -109,17 +97,76 @@ final class GymExercise {
     }
 
     init(id: UUID = UUID(), name: String, aliases: [String] = [], kind: ExerciseKind = .pesas,
-         primaryMuscles: [MuscleGroup] = [], secondaryMuscles: [MuscleGroup] = [],
-         incrementKg: Double = 2.5, notes: String? = nil, createdAt: Date = .now) {
+         involvement: [MuscleShare] = [], equipment: Equipment = .otro,
+         extraEquipment: [Equipment] = [], family: String? = nil, isCompound: Bool = true,
+         level: ExerciseLevel? = nil, instructions: [String] = [], tips: [String] = [],
+         seedID: String? = nil, incrementKg: Double = 2.5, notes: String? = nil,
+         createdAt: Date = .now) {
         self.id = id
         self.name = name
         self.aliases = aliases
         self.kindRaw = kind.rawValue
-        self.primaryMusclesRaw = primaryMuscles.map(\.rawValue)
-        self.secondaryMusclesRaw = secondaryMuscles.map(\.rawValue)
+        let clean = involvement.normalized()
+        self.involvementMusclesRaw = clean.map(\.muscle.rawValue)
+        self.involvementPcts = clean.map(\.pct)
+        self.equipmentRaw = equipment.rawValue
+        self.extraEquipmentRaw = extraEquipment.map(\.rawValue)
+        self.family = family
+        self.isCompound = isCompound
+        self.levelRaw = level?.rawValue
+        self.instructions = instructions
+        self.tips = tips
+        self.seedID = seedID
         self.incrementKg = incrementKg
         self.notes = notes
         self.createdAt = createdAt
+    }
+}
+
+extension GymExercise {
+    var searchEntry: ExerciseSearch.Entry<PersistentIdentifier> {
+        ExerciseSearch.Entry(id: persistentModelID, name: name, aliases: aliases)
+    }
+
+    /// Ejercicios ordenados por relevancia (consulta vacía = todos, sin reordenar).
+    static func search(_ query: String, in exercises: [GymExercise]) -> [GymExercise] {
+        guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return exercises }
+        let byID = Dictionary(exercises.map { ($0.persistentModelID, $0) }, uniquingKeysWith: { a, _ in a })
+        return ExerciseSearch.rank(query, in: exercises.map(\.searchEntry)).compactMap { byID[$0.id] }
+    }
+
+    /// Parecidos razonables (todas las palabras encajan, aunque con errores) para
+    /// preguntar "¿es este?" antes de crear un duplicado.
+    static func candidates(for query: String, in exercises: [GymExercise], limit: Int = 3) -> [GymExercise] {
+        let byID = Dictionary(exercises.map { ($0.persistentModelID, $0) }, uniquingKeysWith: { a, _ in a })
+        return ExerciseSearch.rank(query, in: exercises.map(\.searchEntry))
+            .filter { $0.score >= ExerciseSearch.Score.allTokens }
+            .prefix(limit)
+            .compactMap { byID[$0.id] }
+    }
+
+    /// Añade un alias si no es ya el nombre o un alias (sin tildes ni mayúsculas).
+    func learnAlias(_ alias: String) {
+        let trimmed = alias.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        let key = SeedExercise.key(trimmed)
+        guard key != SeedExercise.key(name), !aliases.contains(where: { SeedExercise.key($0) == key }) else { return }
+        aliases.append(trimmed)
+    }
+
+    /// Lista "canónico — alias" para dar contexto del banco a la IA.
+    static func promptList(_ exercises: [GymExercise]) -> [String] {
+        exercises.map { ex in
+            ex.aliases.isEmpty ? ex.name : "\(ex.name) — \(ex.aliases.prefix(6).joined(separator: ", "))"
+        }
+    }
+
+    /// Mejor coincidencia si es fiable (nombre/alias casi exacto), para reutilizar
+    /// un ejercicio existente sin preguntar.
+    static func strongMatch(_ query: String, in exercises: [GymExercise]) -> GymExercise? {
+        guard let hit = ExerciseSearch.rank(query, in: exercises.map(\.searchEntry)).first,
+              hit.score >= ExerciseSearch.Score.strong else { return nil }
+        return exercises.first { $0.persistentModelID == hit.id }
     }
 }
 
@@ -176,11 +223,48 @@ final class WorkoutSetEntry {
     var holdSeconds: Int?     // isométricos (colgadas, L-sit, vertical…)
     var rir: Int?             // reps en reserva (opcional)
     var isWarmup: Bool
+    /// Tempo por repetición (bajada-pausa-subida-pausa, s). nil = no registrado.
+    var tempoEccentric: Int?
+    var tempoPauseBottom: Int?
+    var tempoConcentric: Int?
+    var tempoPauseTop: Int?
+    /// Énfasis excéntrico (`EccentricMode`).
+    var eccentricModeRaw: String = EccentricMode.normal.rawValue
+    /// Superserie: series con el mismo grupo se hacen alternadas por rondas.
+    var supersetGroup: String?
+    /// Descanso previsto entre rondas de la superserie (s).
+    var plannedRestSeconds: Int?
+    /// Descanso real tomado después de esta serie (s): cronometrado o escrito a mano.
+    var restSeconds: Int?
     var createdAt: Date
+
+    var tempo: Tempo? {
+        get {
+            guard let e = tempoEccentric, let pb = tempoPauseBottom,
+                  let c = tempoConcentric, let pt = tempoPauseTop else { return nil }
+            return Tempo(eccentric: e, pauseBottom: pb, concentric: c, pauseTop: pt)
+        }
+        set {
+            tempoEccentric = newValue?.eccentric
+            tempoPauseBottom = newValue?.pauseBottom
+            tempoConcentric = newValue?.concentric
+            tempoPauseTop = newValue?.pauseTop
+        }
+    }
+    var eccentricMode: EccentricMode {
+        get { EccentricMode(rawValue: eccentricModeRaw) ?? .normal }
+        set { eccentricModeRaw = newValue.rawValue }
+    }
+    /// Tiempo bajo tensión (s) si hay tempo y reps.
+    var timeUnderTension: Int? {
+        guard let tempo, let reps else { return nil }
+        return tempo.timeUnderTension(reps: reps)
+    }
 
     init(id: UUID = UUID(), exerciseID: UUID, exerciseName: String, order: Int,
          weightKg: Double? = nil, reps: Int? = nil, holdSeconds: Int? = nil,
-         rir: Int? = nil, isWarmup: Bool = false, createdAt: Date = .now) {
+         rir: Int? = nil, isWarmup: Bool = false, tempo: Tempo? = nil,
+         eccentricMode: EccentricMode = .normal, createdAt: Date = .now) {
         self.id = id
         self.exerciseID = exerciseID
         self.exerciseName = exerciseName
@@ -190,6 +274,11 @@ final class WorkoutSetEntry {
         self.holdSeconds = holdSeconds
         self.rir = rir
         self.isWarmup = isWarmup
+        self.tempoEccentric = tempo?.eccentric
+        self.tempoPauseBottom = tempo?.pauseBottom
+        self.tempoConcentric = tempo?.concentric
+        self.tempoPauseTop = tempo?.pauseTop
+        self.eccentricModeRaw = eccentricMode.rawValue
         self.createdAt = createdAt
     }
 }

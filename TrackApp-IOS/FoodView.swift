@@ -81,9 +81,7 @@ struct FoodView: View {
 
                 // Segmented + escáner — ocultos mientras hay borrador (§10.1).
                 if draft == nil {
-                    scanButton
-                    weekPlanLink
-                    shoppingPlanLink
+                    quickActionsRow
 
                     Picker("Modo", selection: $mode) {
                         ForEach(FoodMode.allCases) { m in Text(m.label).tag(m) }
@@ -144,49 +142,57 @@ struct FoodView: View {
         }
     }
 
+    // MARK: - Acciones rápidas
+
+    /// Tres accesos en una sola fila: dejan sitio al contenido del modo y evitan
+    /// tener que desplazarse cada vez que se adjunta una foto.
+    private var quickActionsRow: some View {
+        HStack(spacing: 10) {
+            scanButton
+            weekPlanLink
+            shoppingPlanLink
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    /// Tarjeta compacta común a las tres acciones: icono arriba, rótulo debajo.
+    private func quickActionTile(icon: String, title: String, showsSpinner: Bool = false) -> some View {
+        VStack(spacing: 6) {
+            ZStack {
+                if showsSpinner {
+                    ProgressView()
+                } else {
+                    Image(systemName: icon)
+                        .font(.body(20, weight: .medium))
+                        .foregroundStyle(Color.brand)
+                }
+            }
+            .frame(height: 24)
+            Text(title)
+                .font(.body(11, weight: .medium))
+                .foregroundStyle(Color.appForeground)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.85)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .padding(.horizontal, 8)
+        .background(Color.card, in: .rect(cornerRadius: Radius.base))
+        .overlay(RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.hairline))
+    }
+
     private var shoppingPlanLink: some View {
         NavigationLink { ShoppingPlanView() } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "cart.fill")
-                    .font(.body(20, weight: .medium))
-                    .foregroundStyle(Color.brand)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Plan de compra")
-                        .font(.body(15, weight: .medium))
-                        .foregroundStyle(Color.appForeground)
-                    Text("Días × tus guardados → cuánto comprar")
-                        .font(.body(11))
-                        .foregroundStyle(Color.mutedForeground)
-                }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.body(13, weight: .semibold))
-                    .foregroundStyle(Color.mutedForeground)
-            }
-            .padding(14)
-            .background(Color.card, in: .rect(cornerRadius: Radius.base))
-            .overlay(RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.hairline))
+            quickActionTile(icon: "cart.fill", title: "Plan de compra")
         }
         .buttonStyle(.plain)
     }
 
     private var weekPlanLink: some View {
         NavigationLink { WeekPlanView() } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "calendar.badge.clock")
-                    .font(.body(20, weight: .medium))
-                    .foregroundStyle(Color.brand)
-                Text("Plan semanal de comidas")
-                    .font(.body(15, weight: .medium))
-                    .foregroundStyle(Color.appForeground)
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.body(13, weight: .semibold))
-                    .foregroundStyle(Color.mutedForeground)
-            }
-            .padding(14)
-            .background(Color.card, in: .rect(cornerRadius: Radius.base))
-            .overlay(RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.hairline))
+            quickActionTile(icon: "calendar.badge.clock", title: "Plan semanal")
         }
         .buttonStyle(.plain)
     }
@@ -195,25 +201,9 @@ struct FoodView: View {
 
     private var scanButton: some View {
         Button { showScanner = true } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "barcode.viewfinder")
-                    .font(.body(20, weight: .medium))
-                    .foregroundStyle(Color.brand)
-                Text(isLookingUp ? "Buscando producto…" : "Escanear código de barras")
-                    .font(.body(15, weight: .medium))
-                    .foregroundStyle(Color.appForeground)
-                Spacer()
-                if isLookingUp {
-                    ProgressView()
-                } else {
-                    Image(systemName: "chevron.right")
-                        .font(.body(13, weight: .semibold))
-                        .foregroundStyle(Color.mutedForeground)
-                }
-            }
-            .padding(14)
-            .background(Color.card, in: .rect(cornerRadius: Radius.base))
-            .overlay(RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.hairline))
+            quickActionTile(icon: "barcode.viewfinder",
+                            title: isLookingUp ? "Buscando…" : "Escanear código",
+                            showsSpinner: isLookingUp)
         }
         .buttonStyle(.plain)
         .disabled(isLookingUp)
@@ -236,26 +226,30 @@ struct FoodView: View {
 
     private var dateTimeCard: some View {
         Card(padding: 0) {
-            VStack(spacing: 0) {
-                HStack {
-                    Label("Fecha", systemImage: "calendar")
+            HStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    Image(systemName: "calendar")
                         .font(.body(15))
                         .foregroundStyle(Color.mutedForeground)
-                    Spacer()
                     DatePicker("", selection: $date, in: ...Date(), displayedComponents: .date)
                         .labelsHidden()
                 }
-                .padding(16)
-                Divider().overlay(Color.hairline).padding(.leading, 16)
-                HStack {
-                    Label("Hora", systemImage: "clock")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 12)
+                .padding(.horizontal, 14)
+
+                Divider().overlay(Color.hairline).frame(height: 28)
+
+                HStack(spacing: 8) {
+                    Image(systemName: "clock")
                         .font(.body(15))
                         .foregroundStyle(Color.mutedForeground)
-                    Spacer()
                     DatePicker("", selection: $time, displayedComponents: .hourAndMinute)
                         .labelsHidden()
                 }
-                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 12)
+                .padding(.horizontal, 14)
             }
         }
     }

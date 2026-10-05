@@ -3,7 +3,7 @@
 //  TrackApp-IOS
 //
 //  Pantalla "Hoy" (§9): columna única scrolleable con header, energía (ring +
-//  balance 7 días), peso/composición, macros, actividad y comidas del día.
+//  balance 7 días), macros, actividad y comidas del día.
 //
 //  Todos los valores proceden de SwiftData, HealthKit y del motor de objetivos;
 //  cuando falta un dato se muestra su estado vacío en vez de inventar una muestra.
@@ -22,8 +22,7 @@ struct TodayView: View {
     @Query private var todaysMeals: [FoodLog]
 
     @State private var showGoalSheet = false
-    @State private var showWaistLog = false
-
+    @State private var showSleepDetail = false
     init() {
         let (start, end) = Self.todayBounds()
         _todaysMeals = Query(
@@ -41,6 +40,7 @@ struct TodayView: View {
         GoalProjection.current(
             weighIns: health.weighIns, waistSamples: health.waistSamples,
             kcalByDay: foodTotals.kcalByDay, healthTDEE: health.averageTDEE(),
+            stepsByDay: health.stepsByDay,
             profile: profile)
     }
 
@@ -122,9 +122,6 @@ struct TodayView: View {
         return m
     }
 
-    /// Tendencia de composición real (HealthKit). Sin pesajes → estado vacío.
-    private var compositionTrend: CompositionTrend { health.compositionTrend() }
-
     // MARK: - Body
 
     var body: some View {
@@ -154,34 +151,18 @@ struct TodayView: View {
                     eatenKcal: eatenKcal,
                     baseGoalKcal: baseGoalKcal,
                     adjustedGoalKcal: adjustedGoal,
-                    activityBonus: activityBonus,
-                    remaining: remaining,
-                    balance: weeklyBalance,
-                    hint: energyHint,
+                    macros: macros,
                     onTapGoal: { showGoalSheet = true },
                     onConfigureGoal: { router.go(to: .settings) }
                 )
-                WeightCompositionTile(
-                    trend: compositionTrend,
-                    waist: WaistTrendMath.compute(samples: health.waistSamples),
-                    onAdjust: { router.go(to: .settings) },
-                    onLogWaist: { showWaistLog = true })
-
-                // MACROS
-                SectionHeader("Macros")
-                MacrosSection(macros: macros)
-
                 // ACTIVIDAD
                 SectionHeader("Actividad")
-                ActivitySection(steps: steps, activeKcal: activeKcal, sleepMinutes: sleepMinutes, sleepSegments: sleepSegments)
-
-                // DESCANSO (sueño como factor de composición)
-                SectionHeader("Descanso")
-                RestSection(insight: health.sleepInsight())
-
-                // RECUPERACIÓN (pulso en reposo + HRV vs línea base)
-                SectionHeader("Recuperación")
-                RecoverySection(insight: health.recoveryInsight())
+                ActivitySection(
+                    steps: steps,
+                    activeKcal: activeKcal,
+                    sleepMinutes: sleepMinutes,
+                    sleepSegments: sleepSegments,
+                    onTapSleep: { showSleepDetail = true })
 
                 SupplementsSection()
 
@@ -206,20 +187,20 @@ struct TodayView: View {
         }
         .screenBackground()
         .refreshable { await forceSync() }
-        .sheet(isPresented: $showWaistLog) {
-            NavigationStack {
-                WaistLogView()
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Listo") { showWaistLog = false } } }
-            }
-        }
         .sheet(isPresented: $showGoalSheet) {
             TodayGoalSheet(
                 baseGoalKcal: baseGoalKcal ?? 0,
                 activityBonus: activityBonus,
                 activeKcalToday: health.activeKcalToday(),
                 avgActiveKcal: health.avgActiveKcalExcludingToday(),
-                eatenKcal: eatenKcal
+                eatenKcal: eatenKcal,
+                macros: macros,
+                balance: weeklyBalance,
+                hint: energyHint
             )
+        }
+        .sheet(isPresented: $showSleepDetail) {
+            SleepDetailSheet(insight: health.sleepInsight())
         }
     }
 
@@ -237,16 +218,36 @@ struct TodayView: View {
 
     // MARK: - Header (§9.1)
 
+    /// Cuánto le queda a la firma. Solo grita cuando de verdad toca renovarla.
+    @ViewBuilder
+    private var expiryBadge: some View {
+        if let days = BuildExpiry.daysLeft() {
+            let urgent = days <= BuildExpiry.warningThresholdDays
+            let label = days < 0 ? "caducada"
+                      : (days == 0 ? "caduca hoy" : "\(days) d")
+            Text(label.uppercased())
+                .font(.body(10, weight: .bold))
+                .tracking(0.6)
+                .foregroundStyle(urgent ? Color.destructive : Color.mutedForeground)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background((urgent ? Color.destructive : Color.mutedForeground).opacity(0.12),
+                            in: .capsule)
+                .accessibilityLabel(days < 0 ? "La firma ha caducado"
+                                             : "Quedan \(days) días de firma")
+        }
+    }
+
     private var header: some View {
         HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(Fmt.longDate(Date()).uppercased())
-                    .font(.body(12, weight: .medium))
-                    .tracking(1.2)
-                    .foregroundStyle(Color.mutedForeground)
-                Text("Hoy")
-                    .font(.display(34))
-                    .foregroundStyle(Color.appForeground)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 8) {
+                    Text(Fmt.longDate(Date()).uppercased())
+                        .font(.body(12, weight: .medium))
+                        .tracking(1.2)
+                        .foregroundStyle(Color.mutedForeground)
+                    expiryBadge
+                }
                 if let last = health.lastRefreshedAt {
                     Text("Actualizado \(updatedText(last))")
                         .font(.body(12))

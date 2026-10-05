@@ -8,6 +8,64 @@
 
 import SwiftUI
 
+/// Resumen denso para la tarjeta principal de energía. Enseña lo necesario para
+/// decidir la siguiente comida sin competir visualmente con el anillo de kcal.
+struct CompactMacrosSummary: View {
+    let macros: TodayMacros
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text("MACROS")
+                .font(.body(11, weight: .medium))
+                .tracking(0.6)
+                .foregroundStyle(Color.mutedForeground)
+            CompactMacroRow(label: "Proteína", color: .protein, macro: macros.protein)
+            CompactMacroRow(label: "Carbos", color: .carbs, macro: macros.carbs)
+            CompactMacroRow(label: "Grasas", color: .fat, macro: macros.fat)
+            CompactMacroRow(label: "Fibra", color: .brand, macro: macros.fiber, overIsGood: true)
+        }
+        .padding(.top, 4)
+    }
+}
+
+private struct CompactMacroRow: View {
+    let label: String
+    let color: Color
+    let macro: MacroProgress
+    var overIsGood = false
+
+    private var isOver: Bool {
+        guard !overIsGood, let goal = macro.goal, goal > 0 else { return false }
+        return macro.eaten > goal
+    }
+    private var fraction: Double {
+        guard let goal = macro.goal, goal > 0 else { return 0 }
+        return min(1, Double(macro.eaten) / Double(goal))
+    }
+
+    var body: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 5) {
+                Circle().fill(color).frame(width: 6, height: 6)
+                Text(label)
+                    .font(.body(10, weight: .medium))
+                    .foregroundStyle(Color.appForeground)
+                Spacer(minLength: 3)
+                Text(valueText)
+                    .font(.body(10, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(isOver ? Color.destructive : Color.mutedForeground)
+            }
+            AppProgressBar(fraction: fraction, color: isOver ? .destructive : color, height: 5)
+        }
+    }
+
+    private var valueText: String {
+        guard let goal = macro.goal else { return "\(macro.eaten) g" }
+        return "\(macro.eaten)/\(goal) g"
+    }
+}
+
 struct MacrosSection: View {
     let macros: TodayMacros
 

@@ -109,6 +109,15 @@ final class AppSettings {
         didSet { UserDefaults.standard.set(avatarData, forKey: "avatarData") }
     }
 
+    /// Ajustes del entrenamiento (JSON en UserDefaults).
+    var training: TrainingPreferences {
+        didSet {
+            if let data = try? JSONEncoder().encode(training) {
+                UserDefaults.standard.set(data, forKey: "trainingPreferences")
+            }
+        }
+    }
+
     /// Aviso efímero tras una actualización automática de objetivo (no se persiste).
     var goalFlash: String?
 
@@ -126,6 +135,8 @@ final class AppSettings {
         let storedWeekday = UserDefaults.standard.integer(forKey: "goalUpdateWeekday")
         goalUpdateWeekday = (1...7).contains(storedWeekday) ? storedWeekday : 2  // lunes por defecto
         avatarData = UserDefaults.standard.data(forKey: "avatarData")
+        training = UserDefaults.standard.data(forKey: "trainingPreferences")
+            .flatMap { try? JSONDecoder().decode(TrainingPreferences.self, from: $0) } ?? TrainingPreferences()
     }
 
     /// Aproxima si la UI está en oscuro (para el icono del botón sol/luna).

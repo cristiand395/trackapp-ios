@@ -45,6 +45,9 @@ struct TrainingView: View {
                 }
 
                 if !workouts.isEmpty {
+                    SectionHeader("Semana por músculo")
+                    WeeklyMuscleCard(workouts: workouts, exercises: exercises)
+
                     SectionHeader("Historial")
                     historyList
                 }
@@ -91,6 +94,14 @@ struct TrainingView: View {
                     .foregroundStyle(Color.appForeground)
             }
             Spacer()
+            NavigationLink { TrainingSettingsView() } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.body(17, weight: .semibold))
+                    .foregroundStyle(Color.appForeground)
+                    .frame(width: 44, height: 44)
+                    .background(Color.card, in: .circle)
+            }
+            .accessibilityLabel("Ajustes del entrenamiento")
         }
     }
 
@@ -182,9 +193,7 @@ struct TrainingView: View {
         let text = summaryText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         isAnalyzing = true
-        let known = exercises.map { ex in
-            ex.aliases.isEmpty ? ex.name : "\(ex.name) — \(ex.aliases.joined(separator: ", "))"
-        }
+        let known = GymExercise.promptList(exercises)
         Task {
             do {
                 let parse = try await gemini.parseWorkout(text: text, knownExercises: known)
@@ -287,7 +296,9 @@ struct WorkoutDetailSheet: View {
     var onDeleted: () -> Void
 
     @Environment(\.modelContext) private var context
+    @Query private var bank: [GymExercise]
     @State private var confirmDelete = false
+    @State private var expanded: Set<String> = []
 
     /// Series agrupadas por ejercicio en orden.
     private var groups: [(name: String, sets: [WorkoutSetEntry])] {
@@ -302,10 +313,16 @@ struct WorkoutDetailSheet: View {
         return out
     }
 
+    private func exercise(for sets: [WorkoutSetEntry]) -> GymExercise? {
+        guard let first = sets.first else { return nil }
+        return bank.first { $0.id == first.exerciseID }
+            ?? bank.first { SeedExercise.key($0.name) == SeedExercise.key(first.exerciseName) }
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 24) {
                     Text("\(Fmt.shortDate(workout.date)) · \(workout.kind.label)" +
                          (workout.durationMin.map { " · \($0) min" } ?? ""))
                         .font(.body(13)).foregroundStyle(Color.mutedForeground)
@@ -314,33 +331,53 @@ struct WorkoutDetailSheet: View {
                         mobilitySummary
                     }
 
-                    ForEach(groups, id: \.name) { group in
-                        exerciseCard(group)
+                    let shares = SessionSummary.groupShares(groups.map { g in
+                        (exercise(for: g.sets)?.involvement ?? [], g.sets.filter { !$0.isWarmup }.count)
+                    })
+                    if !shares.isEmpty { SessionMuscleTiles(title: "Músculos trabajados", shares: shares) }
+
+                    if !groups.isEmpty {
+                        VStack(alignment: .leading, spacing: 16) {
+                            Text("\(groups.count) ejercicio\(groups.count == 1 ? "" : "s")")
+                                .font(.display(22)).foregroundStyle(Color.appForeground)
+                            ForEach(groups, id: \.name) { group in
+                                exerciseRow(group)
+                            }
+                        }
                     }
 
                     if let notes = workout.notes, !notes.isEmpty {
-                        Text(notes).font(.body(13)).foregroundStyle(Color.mutedForeground)
-                    }
-
-                    HStack(spacing: 10) {
-                        Button { onRepeat() } label: {
-                            Label("Repetir hoy", systemImage: "arrow.counterclockwise")
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Notas").font(.body(16, weight: .semibold)).foregroundStyle(Color.appForeground)
+                            Text(notes).font(.body(15)).foregroundStyle(Color.mutedForeground)
                         }
-                        .buttonStyle(PrimaryButtonStyle())
-                        Button(role: .destructive) { confirmDelete = true } label: {
-                            Image(systemName: "trash")
-                        }
-                        .buttonStyle(SecondaryButtonStyle())
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.card, in: .rect(cornerRadius: Radius.base))
                     }
                 }
                 .padding(.horizontal, Metrics.hPadding)
                 .padding(.vertical, 16)
             }
             .background(Color.appBackground)
+            .safeAreaInset(edge: .bottom) {
+                Button { onRepeat() } label: {
+                    Label("Repetir hoy", systemImage: "arrow.counterclockwise").font(.body(17, weight: .semibold))
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .frame(maxWidth: 280)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity)
+            }
             .navigationTitle(workout.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Listo") { onDeleted() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Listo") { onDeleted() } }
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button("Borrar sesión", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                    } label: { Image(systemName: "ellipsis") }
+                }
             }
             .confirmationDialog("¿Borrar esta sesión?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Borrar", role: .destructive) {
@@ -367,19 +404,49 @@ struct WorkoutDetailSheet: View {
         }
     }
 
-    private func exerciseCard(_ group: (name: String, sets: [WorkoutSetEntry])) -> some View {
-        Card(padding: 12) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(group.name).font(.body(14, weight: .semibold)).foregroundStyle(Color.appForeground)
-                ForEach(group.sets) { s in
-                    HStack(spacing: 8) {
-                        if s.isWarmup {
-                            Text("CAL").font(.body(9, weight: .bold)).foregroundStyle(Color.carbs)
+    /// Fila con miniatura y resumen; al tocarla despliega el detalle de cada serie.
+    private func exerciseRow(_ group: (name: String, sets: [WorkoutSetEntry])) -> some View {
+        let ex = exercise(for: group.sets)
+        let isOpen = expanded.contains(group.name)
+        return VStack(alignment: .leading, spacing: 10) {
+                SessionExerciseRow(
+                    name: group.name,
+                    summary: SessionSummary.line(group.sets.map {
+                        SessionSetInfo(reps: $0.reps, weightKg: $0.weightKg,
+                                       holdSeconds: $0.holdSeconds, isWarmup: $0.isWarmup)
+                    }),
+                    equipment: ex?.equipment ?? .otro, kind: ex?.kind ?? .pesas,
+                    group: ex?.involvement.first?.muscle.group,
+                    tag: group.sets.contains { $0.supersetGroup != nil } ? "SUPERSERIE" : nil,
+                    onTap: {
+                        withAnimation(.snappy) {
+                            if isOpen { expanded.remove(group.name) } else { expanded.insert(group.name) }
                         }
-                        Text(setLine(s)).font(.body(13)).monospacedDigit()
-                            .foregroundStyle(s.isWarmup ? Color.mutedForeground : Color.appForeground)
+                    }
+                ) {
+                    Image(systemName: "chevron.down")
+                        .font(.body(14, weight: .semibold))
+                        .foregroundStyle(Color.mutedForeground)
+                        .rotationEffect(.degrees(isOpen ? 180 : 0))
+                        .frame(width: 40, height: 40)
+                }
+
+            if isOpen {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(Array(group.sets.enumerated()), id: \.element.id) { i, s in
+                        HStack(spacing: 10) {
+                            Text(s.isWarmup ? "C" : "\(i + 1)")
+                                .font(.body(13, weight: .semibold))
+                                .foregroundStyle(s.isWarmup ? Color.carbs : Color.mutedForeground)
+                                .frame(width: 22)
+                            Text(setLine(s)).font(.body(14)).monospacedDigit()
+                                .foregroundStyle(s.isWarmup ? Color.mutedForeground : Color.appForeground)
+                        }
                     }
                 }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.card, in: .rect(cornerRadius: Radius.base))
             }
         }
     }
@@ -389,6 +456,11 @@ struct WorkoutDetailSheet: View {
         if let w = s.weightKg, w > 0 { parts.append("\(Fmt.decimal(w)) kg") }
         if let r = s.reps { parts.append("\(r) reps") }
         if let h = s.holdSeconds { parts.append("\(h) seg") }
-        return parts.isEmpty ? "—" : parts.joined(separator: " × ")
+        var line = parts.isEmpty ? "—" : parts.joined(separator: " × ")
+        if let tempo = s.tempo { line += " · \(tempo.notation)" }
+        if let tut = s.timeUnderTension { line += " · TUT \(tut) s" }
+        if s.eccentricMode != .normal { line += " · \(s.eccentricMode.label.lowercased())" }
+        if let rest = s.restSeconds { line += " · desc. \(RestInput.text(rest))" }
+        return line
     }
 }

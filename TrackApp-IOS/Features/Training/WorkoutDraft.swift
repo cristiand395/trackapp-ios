@@ -17,19 +17,72 @@ struct DraftSet: Identifiable, Equatable {
     var weightKg: Double?
     var holdSeconds: Int?
     var isWarmup = false
+    var tempo: Tempo?
+    var eccentricMode: EccentricMode = .normal
+    /// Descanso real después de esta serie (s).
+    var restSeconds: Int?
 }
 
 struct DraftExercise: Identifiable, Equatable {
     var id = UUID()
     var name: String
     var kind: ExerciseKind
-    var primary: [MuscleGroup]
-    var secondary: [MuscleGroup]
+    var involvement: [MuscleShare]
+    var equipment: Equipment = .otro
     /// Alias propuestos (solo relevantes si el ejercicio es nuevo).
     var aliases: [String] = []
+    /// Datos propuestos por la IA para un ejercicio nuevo.
+    var family: String?
+    var isCompound = true
+    var instructions: [String] = []
+    var tips: [String] = []
     /// id del ejercicio del banco si ya existe; nil = se creará al guardar.
     var bankID: UUID?
     var sets: [DraftSet]
+    /// Ejercicios del banco parecidos (para preguntar "¿es este?" antes de crear uno nuevo).
+    var suggestions: [UUID] = []
+    /// Nombre tal como lo dijo el usuario; se guarda como alias si confirma una sugerencia.
+    var learnAlias: String?
+    /// Superserie a la que pertenece (nil = ejercicio único).
+    var supersetID: UUID?
+}
+
+extension DraftExercise {
+    /// Ejercicio nuevo a partir del reconocimiento IA. El nombre que escribió el
+    /// usuario se guarda como alias si difiere del canónico.
+    init(match: GeminiClient.ExerciseMatch, typedName: String) {
+        var aliases = match.aliases ?? []
+        let typed = typedName.trimmingCharacters(in: .whitespaces)
+        if !typed.isEmpty, match.canonical.lowercased() != typed.lowercased(),
+           !aliases.contains(where: { $0.lowercased() == typed.lowercased() }) {
+            aliases.append(typed)
+        }
+        let equipment = Equipment(rawValue: match.equipment ?? "") ?? .otro
+        self.init(name: match.canonical,
+                  kind: ExerciseKind(rawValue: match.kind ?? "") ?? equipment.defaultKind,
+                  involvement: GeminiClient.shares(from: match.muscles),
+                  equipment: equipment,
+                  aliases: aliases,
+                  family: match.family,
+                  isCompound: match.compound ?? true,
+                  instructions: match.instructions ?? [],
+                  tips: match.tips ?? [],
+                  bankID: nil,
+                  sets: [DraftSet()])
+    }
+
+    /// Borrador que apunta a un ejercicio existente del banco.
+    init(bank ex: GymExercise) {
+        self.init(name: ex.name, kind: ex.kind, involvement: ex.involvement,
+                  equipment: ex.equipment, bankID: ex.id, sets: [DraftSet()])
+    }
+
+    /// Crea el ejercicio del banco correspondiente (no lo inserta).
+    func makeBankExercise() -> GymExercise {
+        GymExercise(name: name, aliases: aliases, kind: kind, involvement: involvement,
+                    equipment: equipment, family: family, isCompound: isCompound,
+                    instructions: instructions, tips: tips)
+    }
 }
 
 @Observable
@@ -43,6 +96,90 @@ final class WorkoutDraft: Identifiable {
     var areas: [String]
     var notes: String = ""
     var entries: [DraftExercise]
+    /// Descanso entre rondas de cada superserie (s), por `supersetID`.
+    var restSeconds: [UUID: Int] = [:]
+
+    static let defaultSupersetRest = 90
+
+    /// Bloque de trabajo = una pantalla: un ejercicio único o una superserie.
+    struct Block: Identifiable, Equatable {
+        let id: UUID
+        let entryIDs: [UUID]
+        var isSuperset: Bool { entryIDs.count > 1 }
+    }
+
+    var blocks: [Block] {
+        var out: [Block] = []
+        for e in entries {
+            if let sid = e.supersetID, let i = out.firstIndex(where: { $0.id == sid }) {
+                out[i] = Block(id: sid, entryIDs: out[i].entryIDs + [e.id])
+            } else {
+                out.append(Block(id: e.supersetID ?? e.id, entryIDs: [e.id]))
+            }
+        }
+        return out
+    }
+
+    func entry(_ id: UUID) -> DraftExercise? { entries.first { $0.id == id } }
+
+    func mutateEntry(_ id: UUID, _ transform: (inout DraftExercise) -> Void) {
+        guard let i = entries.firstIndex(where: { $0.id == id }) else { return }
+        transform(&entries[i])
+    }
+
+    func mutateSet(_ entryID: UUID, _ setID: UUID, _ transform: (inout DraftSet) -> Void) {
+        mutateEntry(entryID) { e in
+            if let j = e.sets.firstIndex(where: { $0.id == setID }) { transform(&e.sets[j]) }
+        }
+    }
+
+    /// Añade una serie copiando la anterior (carga, reps, tempo, modo).
+    func addSet(to entryID: UUID) {
+        mutateEntry(entryID) { e in
+            let last = e.sets.last
+            e.sets.append(DraftSet(reps: last?.reps, weightKg: last?.weightKg, holdSeconds: last?.holdSeconds,
+                                   tempo: last?.tempo, eccentricMode: last?.eccentricMode ?? .normal))
+        }
+    }
+
+    /// Añade ejercicios sueltos o, si son 2+, como una superserie nueva. Un
+    /// ejercicio recién elegido (una serie vacía) recibe las series por defecto
+    /// de las preferencias y, si está activado, una de calentamiento en pesas.
+    func append(_ picked: [DraftExercise], asSuperset: Bool,
+                sets: Int = 1, warmupSet: Bool = false, rest: Int = WorkoutDraft.defaultSupersetRest) {
+        let prepared = picked.map { e -> DraftExercise in
+            var e = e
+            guard e.sets.count == 1, e.sets[0] == DraftSet(id: e.sets[0].id) else { return e }
+            var list = (0..<max(1, sets)).map { _ in DraftSet() }
+            if warmupSet, e.kind == .pesas { list.insert(DraftSet(isWarmup: true), at: 0) }
+            e.sets = list
+            return e
+        }
+        guard asSuperset, prepared.count > 1 else { entries += prepared; return }
+        let sid = UUID()
+        entries += prepared.map { var e = $0; e.supersetID = sid; return e }
+        restSeconds[sid] = rest
+    }
+
+    func removeBlock(_ block: Block) {
+        entries.removeAll { block.entryIDs.contains($0.id) }
+        restSeconds[block.id] = nil
+    }
+
+    /// Nombre automático: los 2 grupos musculares con más trabajo ("Pecho y Tríceps").
+    var autoName: String {
+        var work: [MuscleGroup: Double] = [:]
+        for e in entries {
+            let sets = Double(max(1, e.sets.filter { !$0.isWarmup }.count))
+            for share in e.involvement { work[share.muscle.group, default: 0] += sets * Double(share.pct) }
+        }
+        let top = work.sorted { $0.value > $1.value }.prefix(2).map(\.key.label)
+        switch top.count {
+        case 0: return kind.label
+        case 1: return top[0]
+        default: return "\(top[0]) y \(top[1])"
+        }
+    }
 
     init(name: String = "Entreno", kind: WorkoutKind = .fuerza, date: Date = .now,
          durationMin: Int? = nil, intensity: String? = nil, areas: [String] = [],
@@ -69,48 +206,64 @@ final class WorkoutDraft: Identifiable {
     @MainActor
     @discardableResult
     func save(context: ModelContext) throws -> Workout {
-        let workout = Workout(date: date, name: name.isEmpty ? kind.label : name, kind: kind,
+        let workout = Workout(date: date, name: autoName, kind: kind,
                               durationMin: durationMin, intensity: intensity, areas: areas,
                               notes: notes.isEmpty ? nil : notes)
         context.insert(workout)
 
-        var order = 0
+        // 1) Resolver o crear el ejercicio del banco de cada entrada.
+        var resolved: [UUID: GymExercise] = [:]
         for entry in entries {
-            // Resolver o crear el ejercicio del banco.
             let exercise: GymExercise
             if let bankID = entry.bankID,
                let existing = try context.fetch(FetchDescriptor<GymExercise>(
                    predicate: #Predicate { $0.id == bankID })).first {
                 exercise = existing
-            } else if let byName = try Self.find(name: entry.name, context: context) {
-                exercise = byName
+            } else if let byName = try Self.exactName(entry.name, context: context) {
+                exercise = byName   // el nombre es único: nunca crear otro igual
             } else {
-                let created = GymExercise(name: entry.name, aliases: entry.aliases, kind: entry.kind,
-                                          primaryMuscles: entry.primary,
-                                          secondaryMuscles: entry.secondary)
+                let created = entry.makeBankExercise()
                 context.insert(created)
                 exercise = created
             }
-            for s in entry.sets {
-                let row = WorkoutSetEntry(exerciseID: exercise.id, exerciseName: exercise.name,
-                                          order: order, weightKg: s.weightKg, reps: s.reps,
-                                          holdSeconds: s.holdSeconds, isWarmup: s.isWarmup)
-                row.workout = workout
-                context.insert(row)
-                order += 1
+            if let alias = entry.learnAlias { exercise.learnAlias(alias) }
+            resolved[entry.id] = exercise
+        }
+
+        // 2) Series en el orden real: una superserie se guarda intercalada por rondas.
+        var order = 0
+        func write(_ entry: DraftExercise, _ s: DraftSet) {
+            guard let exercise = resolved[entry.id] else { return }
+            let row = WorkoutSetEntry(exerciseID: exercise.id, exerciseName: exercise.name,
+                                      order: order, weightKg: s.weightKg, reps: s.reps,
+                                      holdSeconds: s.holdSeconds, isWarmup: s.isWarmup,
+                                      tempo: s.tempo, eccentricMode: s.eccentricMode)
+            row.restSeconds = s.restSeconds
+            if let sid = entry.supersetID {
+                row.supersetGroup = sid.uuidString
+                row.plannedRestSeconds = restSeconds[sid]
+            }
+            row.workout = workout
+            context.insert(row)
+            order += 1
+        }
+        for block in blocks {
+            let group = block.entryIDs.compactMap(entry)
+            let rounds = group.map(\.sets.count).max() ?? 0
+            if block.isSuperset {
+                for r in 0..<rounds { for e in group where r < e.sets.count { write(e, e.sets[r]) } }
+            } else {
+                for e in group { for s in e.sets { write(e, s) } }
             }
         }
         try context.save()
         return workout
     }
 
-    /// Busca en el banco por nombre canónico o alias (sin tildes ni mayúsculas).
-    static func find(name: String, context: ModelContext) throws -> GymExercise? {
-        let all = try context.fetch(FetchDescriptor<GymExercise>())
-        let norm = name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-        return all.first {
-            $0.name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current) == norm
-        } ?? all.first { $0.matches(name) }
+    /// Busca por nombre canónico exacto (sin tildes ni mayúsculas).
+    static func exactName(_ name: String, context: ModelContext) throws -> GymExercise? {
+        let key = SeedExercise.key(name)
+        return try context.fetch(FetchDescriptor<GymExercise>()).first { SeedExercise.key($0.name) == key }
     }
 
     // MARK: - Constructores
@@ -119,28 +272,52 @@ final class WorkoutDraft: Identifiable {
     @MainActor
     static func fromParse(_ parse: GeminiClient.WorkoutParse, context: ModelContext) -> WorkoutDraft {
         var entries: [DraftExercise] = []
+        var supersets: [Int: UUID] = [:]
+        var rest: [UUID: Int] = [:]
+        let all = (try? context.fetch(FetchDescriptor<GymExercise>())) ?? []
         for ex in parse.exercises ?? [] {
-            let matchedName = ex.matched ?? ex.name
-            let bank = (try? find(name: matchedName, context: context)) ?? nil
+            let bank = ex.matched.flatMap { m in all.first { SeedExercise.key($0.name) == SeedExercise.key(m) } }
+                ?? GymExercise.strongMatch(ex.matched ?? ex.name, in: all)
+                ?? GymExercise.strongMatch(ex.name, in: all)
+            // Sin coincidencia fiable: parecidos para que el usuario confirme.
+            var suggestions: [UUID] = []
+            if bank == nil {
+                for c in GymExercise.candidates(for: ex.name, in: all) + GymExercise.candidates(for: ex.matched ?? "", in: all)
+                where !suggestions.contains(c.id) { suggestions.append(c.id) }
+            }
             let sets = ex.sets.map { s in
                 DraftSet(reps: s.reps, weightKg: s.weight_kg,
-                         holdSeconds: s.hold_seconds, isWarmup: s.warmup ?? false)
+                         holdSeconds: s.hold_seconds, isWarmup: s.warmup ?? false,
+                         tempo: s.tempo.flatMap(Tempo.init(notation:)),
+                         eccentricMode: EccentricMode(rawValue: s.eccentric ?? "") ?? .normal)
             }
+            let equipment = Equipment(rawValue: ex.equipment ?? "") ?? .otro
+            let sid = ex.superset.map { n in supersets[n] ?? { let u = UUID(); supersets[n] = u; return u }() }
+            if let sid { rest[sid] = ex.rest_seconds ?? rest[sid] ?? WorkoutDraft.defaultSupersetRest }
             entries.append(DraftExercise(
                 name: bank?.name ?? ex.name.capitalizedFirst,
-                kind: bank?.kind ?? ExerciseKind(rawValue: ex.kind ?? "") ?? .pesas,
-                primary: bank?.primaryMuscles ?? (ex.primary ?? []).compactMap(MuscleGroup.init),
-                secondary: bank?.secondaryMuscles ?? (ex.secondary ?? []).compactMap(MuscleGroup.init),
+                kind: bank?.kind ?? ExerciseKind(rawValue: ex.kind ?? "") ?? equipment.defaultKind,
+                involvement: bank?.involvement ?? GeminiClient.shares(from: ex.muscles),
+                equipment: bank?.equipment ?? equipment,
+                aliases: bank == nil ? (ex.aliases ?? []) : [],
+                family: bank == nil ? ex.family : nil,
+                isCompound: bank?.isCompound ?? (ex.compound ?? true),
+                instructions: bank == nil ? (ex.instructions ?? []) : [],
+                tips: bank == nil ? (ex.tips ?? []) : [],
                 bankID: bank?.id,
-                sets: sets.isEmpty ? [DraftSet()] : sets))
+                sets: sets.isEmpty ? [DraftSet()] : sets,
+                suggestions: Array(suggestions.prefix(3)),
+                supersetID: sid))
         }
-        return WorkoutDraft(
+        let draft = WorkoutDraft(
             name: parse.name ?? "Entreno",
             kind: WorkoutKind(rawValue: parse.kind ?? "") ?? (entries.isEmpty ? .movilidad : .fuerza),
             durationMin: parse.duration_min,
             intensity: parse.intensity,
             areas: parse.areas ?? [],
             entries: entries)
+        draft.restSeconds = rest
+        return draft
     }
 
     /// Copia de una sesión guardada, con fecha de hoy ("repetir último").
@@ -155,21 +332,30 @@ final class WorkoutDraft: Identifiable {
                 groups.append((s.exerciseID, s.exerciseName, [s]))
             }
         }
+        var supersetIDs: [String: UUID] = [:]
+        var rest: [UUID: Int] = [:]
         let entries: [DraftExercise] = groups.map { g in
             let bankID = g.exerciseID
+            let groupKey = g.sets.first?.supersetGroup
+            let sid = groupKey.map { key in supersetIDs[key] ?? { let u = UUID(); supersetIDs[key] = u; return u }() }
+            if let sid, let r = g.sets.first?.plannedRestSeconds { rest[sid] = r }
             let bank = (try? context.fetch(FetchDescriptor<GymExercise>(
                 predicate: #Predicate { $0.id == bankID })).first) ?? nil
             return DraftExercise(
                 name: g.name,
                 kind: bank?.kind ?? .pesas,
-                primary: bank?.primaryMuscles ?? [],
-                secondary: bank?.secondaryMuscles ?? [],
+                involvement: bank?.involvement ?? [],
+                equipment: bank?.equipment ?? .otro,
                 bankID: bank?.id,
                 sets: g.sets.map { DraftSet(reps: $0.reps, weightKg: $0.weightKg,
-                                            holdSeconds: $0.holdSeconds, isWarmup: $0.isWarmup) })
+                                            holdSeconds: $0.holdSeconds, isWarmup: $0.isWarmup,
+                                            tempo: $0.tempo, eccentricMode: $0.eccentricMode) },
+                supersetID: sid)
         }
-        return WorkoutDraft(name: workout.name, kind: workout.kind, date: .now,
-                            durationMin: workout.durationMin, intensity: workout.intensity,
-                            areas: workout.areas, entries: entries)
+        let draft = WorkoutDraft(name: workout.name, kind: workout.kind, date: .now,
+                                 durationMin: workout.durationMin, intensity: workout.intensity,
+                                 areas: workout.areas, entries: entries)
+        draft.restSeconds = rest
+        return draft
     }
 }

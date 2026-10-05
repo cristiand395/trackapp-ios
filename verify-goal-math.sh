@@ -14,6 +14,9 @@ xcrun swiftc \
   TrackApp-IOS/Domain/WeightTrend.swift \
   TrackApp-IOS/Domain/AdaptiveMaintenance.swift \
   TrackApp-IOS/Domain/MaintenanceResolver.swift \
+  TrackApp-IOS/Domain/ActivityBurn.swift \
+  TrackApp-IOS/Domain/StepShift.swift \
+  TrackApp-IOS/Domain/GoalCoherence.swift \
   Tests/GoalMathRegression.swift \
   -o "$CHECK_DIR/goal-math-regression"
 

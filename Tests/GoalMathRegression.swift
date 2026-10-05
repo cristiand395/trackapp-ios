@@ -73,9 +73,110 @@ struct GoalMathRegression {
             kcalByDay: complete, weighIns: risingWeights,
             healthTDEE: 1_900, now: now)
         require(resolved?.source == .healthKit, "un adaptativo bajo el BMR debe caer al respaldo de Salud")
-        require(resolved?.kcal == 1_900, "el respaldo de Salud no se seleccionó")
-        require((resolved?.kcal ?? 0) >= (resolved?.bmr ?? .max), "TDEE publicado por debajo del BMR")
+        let healthFloor = Int((Double(resolved?.bmr ?? 0) * MaintenanceResolver.minPAL).rounded())
+        require(resolved?.kcal == max(1_900, healthFloor), "el respaldo de Salud no se seleccionó")
+        require((resolved?.kcal ?? 0) >= healthFloor, "el suelo fisiológico también rige para Salud")
 
-        print("GoalMathRegression: 8 comprobaciones superadas")
+        // Ganar peso con la cintura bajando es agua y masa magra, no superávit:
+        // restarlo hundiría el mantenimiento y daría de comer por debajo del gasto.
+        let gainingWeights = [22, 19, 16, 13, 10, 7, 1].map { offset in
+            let chronologicalDays = Double(22 - offset)
+            return WeighIn(date: date(daysAgo: offset),
+                           weightKg: 64 + chronologicalDays * 0.085,
+                           bodyFatPct: 17.1)
+        }
+        let waterGain = AdaptiveMaintenance.estimate(
+            kcalByDay: complete, weighIns: gainingWeights,
+            waistCmPerWeek: -0.34, now: now)
+        require(waterGain?.nonFatGainIgnored == true,
+                "una subida de peso con la cintura bajando debe marcarse como no-grasa")
+        require(waterGain?.maintenanceKcal == 2_200,
+                "con la cintura bajando, el mantenimiento no puede caer por debajo de la ingesta")
+
+        let fatGain = AdaptiveMaintenance.estimate(
+            kcalByDay: complete, weighIns: gainingWeights,
+            waistCmPerWeek: 0.2, now: now)
+        require((fatGain?.maintenanceKcal ?? 0) < 2_200,
+                "si la cintura sube, la ganancia SÍ cuenta como superávit")
+
+        // Un mantenimiento entre el BMR y el suelo fisiológico se acota, no se tira.
+        let lowLean = RecommendationsMath.leanMass(weightKg: 65.85, fatPct: 17.1)
+        let lowBmr = RecommendationsMath.bmr(leanMassKg: lowLean)
+        let expectedFloor = Int((Double(lowBmr) * MaintenanceResolver.minPAL).rounded())
+        var lowIntake: [String: Int] = [:]
+        for offset in 1...22 { lowIntake[key(daysAgo: offset)] = 1_800 }
+        let flatWeights = [22, 19, 16, 13, 10, 7, 1].map {
+            WeighIn(date: date(daysAgo: $0), weightKg: 65.85, bodyFatPct: 17.1)
+        }
+        let floored = MaintenanceResolver.resolve(
+            weightKg: 65.85, fatPct: 17.1,
+            kcalByDay: lowIntake, weighIns: flatWeights,
+            healthTDEE: 1_900, now: now)
+        require(floored?.raisedToFloor == true, "1800 kcal está bajo el suelo y debe marcarse")
+        require(floored?.kcal == expectedFloor,
+                "el mantenimiento por debajo del suelo debe subirse a BMR x PAL mínimo")
+
+        // La fecha "óptima" debe salir del ritmo que el motor aplica (0,3 %/sem),
+        // no de la calculadora heredada (0,5 %/sem), que prometía fechas imposibles.
+        let optimal = AdaptiveGoal.optimalGoalDate(weightKg: 65, targetWeightKg: 70, now: now)
+        let optimalDays = calendar.dateComponents([.day], from: now, to: optimal).day ?? 0
+        let expectedDays = Int((5.0 / (65 * AdaptiveGoal.leanGainPct) * 7).rounded(.up))
+        require(optimalDays == expectedDays,
+                "fecha óptima bulk 65→70 debe usar el ritmo del motor (\(expectedDays) días, no \(optimalDays))")
+        require(AdaptiveGoal.optimalGoalDate(weightKg: 65, targetWeightKg: 65.2, now: now) == now,
+                "en recomposición no hay fecha que estimar")
+
+        // Pasar de ~5.000 a ~10.000 pasos: la media de 4 semanas aún no lo refleja,
+        // así que el mantenimiento debe sumar la diferencia ya, no dentro de un mes.
+        var stepJump: [String: Int] = [:]
+        for offset in 1...28 { stepJump[key(daysAgo: offset)] = offset <= 7 ? 10_000 : 5_000 }
+        let jumped = MaintenanceResolver.resolve(
+            weightKg: 65.85, fatPct: 17.1,
+            kcalByDay: complete, weighIns: stableWeights,
+            healthTDEE: 1_900, stepsByDay: stepJump, now: now)
+        let shift = jumped?.stepShift
+        require(shift != nil, "un salto de 5.000 pasos debe corregir el mantenimiento")
+        require((shift?.kcal ?? 0) > 100 && (shift?.kcal ?? 0) <= StepShift.maxAdjustKcal,
+                "la corrección por pasos debe ser positiva y acotada")
+        require(jumped?.kcal == 2_200 + (shift?.kcal ?? 0),
+                "la corrección por pasos se suma al mantenimiento adaptativo")
+
+        // Con el nuevo nivel ya dentro de toda la ventana la corrección se apaga.
+        var steadySteps: [String: Int] = [:]
+        for offset in 1...28 { steadySteps[key(daysAgo: offset)] = 10_000 }
+        require(StepShift.adjustment(stepsByDay: steadySteps, windowStart: date(daysAgo: 22),
+                                     weightKg: 65.85, now: now) == nil,
+                "sin cambio de nivel no hay corrección")
+
+        // Una semana con algo menos de pasos es ruido, no un cambio de rutina.
+        var noisy = steadySteps
+        for offset in 1...7 { noisy[key(daysAgo: offset)] = 9_400 }
+        require(StepShift.adjustment(stepsByDay: noisy, windowStart: date(daysAgo: 22),
+                                     weightKg: 65.85, now: now) == nil,
+                "una diferencia menor de 1.000 pasos no mueve el objetivo")
+
+        // Coherencia peso/grasa objetivo (65 kg, 17 % ≈ 54 kg de masa magra).
+        require(GoalCoherence.check(weightKg: 65, fatPct: 17, goalWeightKg: 65, goalFatPct: 12) == nil,
+                "recomposición al mismo peso con menos grasa es coherente")
+        if case let .losesLean(_, minWeight)? = GoalCoherence.check(
+            weightKg: 65, fatPct: 17, goalWeightKg: 58, goalFatPct: 12) {
+            require(minWeight == 61.5, "peso mínimo sin perder magra a 12 % debe ser 61,5 kg, no \(minWeight)")
+        } else {
+            require(false, "58 kg al 12 % implica perder masa magra")
+        }
+        require({
+            if case .leanGainInDeficit? = GoalCoherence.check(
+                weightKg: 65, fatPct: 17, goalWeightKg: 63, goalFatPct: 10) { return true }
+            return false
+        }(), "bajar peso ganando magra debe avisar")
+        require({
+            if case .gainsFat? = GoalCoherence.check(
+                weightKg: 65, fatPct: 17, goalWeightKg: 70, goalFatPct: 18) { return true }
+            return false
+        }(), "un volumen que sube la grasa debe avisar")
+        require(GoalCoherence.check(weightKg: 65, fatPct: 17, goalWeightKg: 68, goalFatPct: 16) == nil,
+                "un volumen limpio (más magra, misma grasa en kg) es coherente")
+
+        print("GoalMathRegression: 25 comprobaciones superadas")
     }
 }

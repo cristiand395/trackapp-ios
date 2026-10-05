@@ -18,6 +18,9 @@ enum AdaptiveMaintenance {
     static let minSpanDays = 20.0
     static let minCompleteness = 0.80
     static let kcalPerKg = 7700.0
+    /// Caída de cintura a partir de la cual una subida de peso deja de leerse
+    /// como grasa. Por debajo de esto es ruido de cinta métrica.
+    static let waistFallCmPerWeek = -0.05
 
     struct Coverage {
         var loggedDays: Int
@@ -34,6 +37,12 @@ enum AdaptiveMaintenance {
         /// Fracción de días con comida registrada dentro de la ventana efectiva;
         /// el resultado solo se publica cuando supera `minCompleteness`.
         var completeness: Double
+        /// El peso subía mientras la cintura bajaba, así que esa subida no se ha
+        /// contado como superávit: no era grasa.
+        var nonFatGainIgnored: Bool = false
+        /// Primer día de la ventana efectiva (el primero con comida registrada).
+        /// El mantenimiento refleja el gasto medio desde aquí hasta ayer.
+        var windowStart: Date
     }
 
     /// Cuenta de días con comida registrada en la ventana (para mostrar progreso).
@@ -69,7 +78,11 @@ enum AdaptiveMaintenance {
     }
 
     /// nil si no hay suficientes datos (se usará el TDEE de sensores como respaldo).
+    /// - waistCmPerWeek: tendencia de cintura. Si el peso sube mientras la cintura
+    ///   baja, esa subida no es grasa (agua por creatina, glucógeno, masa magra) y
+    ///   restarla del mantenimiento devolvería un gasto artificialmente bajo.
     static func estimate(kcalByDay: [String: Int], weighIns: [WeighIn],
+                         waistCmPerWeek: Double? = nil,
                          now: Date = Date(), windowDays: Int = windowDays) -> Result? {
         var cal = Calendar.current
         cal.timeZone = .current
@@ -110,7 +123,16 @@ enum AdaptiveMaintenance {
         let tfPoints = ws.map { TrendFilter.Point(date: $0.date, value: $0.weightKg) }
         guard let slopeKgPerDay = TrendFilter.slopePerDay(tfPoints) else { return nil }
 
-        let maintenance = avgIntake - slopeKgPerDay * kcalPerKg
+        // Ganar peso con la cintura bajando no es superávit: es agua y masa magra.
+        // Contarlo hundiría el mantenimiento y daría de comer por debajo del gasto.
+        var slope = slopeKgPerDay
+        var nonFatGainIgnored = false
+        if slope > 0, let waist = waistCmPerWeek, waist <= waistFallCmPerWeek {
+            slope = 0
+            nonFatGainIgnored = true
+        }
+
+        let maintenance = avgIntake - slope * kcalPerKg
         guard maintenance.isFinite, maintenance >= 800, maintenance <= 5_000 else { return nil }
 
         return Result(
@@ -119,7 +141,9 @@ enum AdaptiveMaintenance {
             weeklyWeightChangeKg: (slopeKgPerDay * 7 * 10).rounded() / 10,
             weeklyRateRawKg: slopeKgPerDay * 7,
             loggedDays: intakes.count,
-            completeness: completeness
+            completeness: completeness,
+            nonFatGainIgnored: nonFatGainIgnored,
+            windowStart: firstLogged
         )
     }
 }

@@ -33,7 +33,10 @@ struct FoodPreviewView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             // 1. Nombre
-            TextField("Nombre de la comida", text: $draft.name)
+            TextField("Nombre de la comida", text: Binding(
+                get: { draft.name },
+                set: { draft.name = $0; draft.nameIsAutomatic = false }
+            ))
                 .font(.body(16, weight: .semibold))
                 .textFieldStyle(.plain)
                 .padding(14)
@@ -418,13 +421,30 @@ struct FoodPreviewView: View {
                     }
                 }
                 .tint(Color.brand)
+                .onChange(of: draft.saveAsFavorite) { _, isOn in
+                    // Si ya le has puesto nombre a la comida, ese es el del
+                    // favorito: no hay que volver a escribirlo.
+                    if isOn, draft.favoriteName.isEmpty, !draft.nameIsAutomatic {
+                        draft.favoriteName = draft.name
+                    }
+                }
 
                 if draft.saveAsFavorite {
-                    TextField("Nombre del favorito", text: $draft.favoriteName)
+                    TextField("Nombre del favorito", text: Binding(
+                        get: { draft.favoriteName },
+                        set: { newValue in
+                            draft.favoriteName = newValue
+                            // Si la comida aún lleva el nombre que puso la app,
+                            // este vale para las dos cosas.
+                            if draft.nameIsAutomatic { draft.name = newValue }
+                        }
+                    ))
                         .textFieldStyle(.plain)
                         .padding(10)
                         .background(Color.muted, in: .rect(cornerRadius: 10))
-                    Text("Si ya existe uno con ese nombre, se actualizará.")
+                    Text(draft.nameIsAutomatic
+                         ? "Este nombre se usará también para el registro de hoy. Si ya existe un guardado así, se actualizará."
+                         : "Si ya existe uno con ese nombre, se actualizará.")
                         .font(.body(11))
                         .foregroundStyle(Color.mutedForeground)
                 }
@@ -442,6 +462,19 @@ struct FoodPreviewView: View {
 
         let t = FoodMath.computeTotals(draft.items) // desde el breakdown, ignora pantalla
         let desc = draft.name.isEmpty ? "Comida" : String(draft.name.prefix(1000))
+
+        // El favorito PRIMERO: si no se puede guardar, se sale sin haber creado
+        // nada. Antes se creaba el registro y luego un rollback lo deshacía junto
+        // con el favorito, así que un nombre en conflicto tiraba las dos cosas.
+        if draft.saveAsFavorite {
+            let rawName = draft.favoriteName.isEmpty ? desc : draft.favoriteName
+            let favName = String(rawName.prefix(120)).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !favName.isEmpty else {
+                errorMessage = "Ponle un nombre al favorito."
+                return
+            }
+            guard upsertFavorite(name: favName, totals: t, breakdown: draft.items) else { return }
+        }
 
         let targetID: UUID
         let targetLoggedAt: Date
@@ -474,21 +507,6 @@ struct FoodPreviewView: View {
                     origin.timesUsed += 1
                     origin.lastUsedAt = .now
                 }
-            }
-        }
-
-        // Upsert de favorito
-        if draft.saveAsFavorite {
-            let rawName = draft.favoriteName.isEmpty ? desc : draft.favoriteName
-            let favName = String(rawName.prefix(120)).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !favName.isEmpty else {
-                errorMessage = "Ponle un nombre"
-                context.rollback()
-                return
-            }
-            guard upsertFavorite(name: favName, totals: t, breakdown: draft.items) else {
-                context.rollback()
-                return
             }
         }
 

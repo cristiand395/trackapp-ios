@@ -20,24 +20,27 @@ enum GoalProjection {
 
     static func current(weighIns: [WeighIn], waistSamples: [WaistSample],
                         kcalByDay: [String: Int], healthTDEE: Int?,
+                        stepsByDay: [String: Int] = [:],
                         profile: UserProfile?, now: Date = Date()) -> Result {
         if let w = weighIns.max(by: { $0.date < $1.date })?.weightKg {
             let navy = BodyFat.navyMale(
                 waistCm: waistSamples.max(by: { $0.date < $1.date })?.cm,
                 neckCm: profile?.neckCm, heightCm: profile?.heightCm)
             let bia = weighIns.max(by: { $0.date < $1.date })?.bodyFatPct
+            let wt = WaistTrendMath.compute(samples: waistSamples)
+            let waistPerWeek = wt.slopeCmPerDay.map { $0 * 7 }
             if let fat = BodyFat.blended(bia: bia, navy: navy),
                let maintenance = MaintenanceResolver.resolve(
                     weightKg: w, fatPct: fat,
                     kcalByDay: kcalByDay, weighIns: weighIns,
-                    healthTDEE: healthTDEE, now: now) {
-                let wt = WaistTrendMath.compute(samples: waistSamples)
+                    healthTDEE: healthTDEE, waistCmPerWeek: waistPerWeek,
+                    stepsByDay: stepsByDay, now: now) {
                 let t = AdaptiveGoal.compute(
                     maintenanceKcal: maintenance.kcal,
                     weightKg: w,
                     goalWeightKg: profile?.goalWeightKg ?? w,
                     goalDate: profile?.goalDate,
-                    waistCmPerWeek: wt.slopeCmPerDay.map { $0 * 7 },
+                    waistCmPerWeek: waistPerWeek,
                     now: now)
                 return Result(kcal: t.kcal, proteinG: t.proteinG,
                               maintenanceSource: maintenance.source, isProjection: true)

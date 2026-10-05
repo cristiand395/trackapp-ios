@@ -12,6 +12,8 @@ import SwiftUI
 struct GoalSheet: View {
     let currentWeightKg: Double?
     let currentFatPct: Double?
+    /// Grasa con la que se calcula la masa magra (BIA + Navy), igual que en Ajustes.
+    var workingFatPct: Double? = nil
 
     @Binding var goalWeightKg: Double
     @Binding var goalFatPct: Int
@@ -56,6 +58,18 @@ struct GoalSheet: View {
                         }
                     }
 
+                    if let note = coherenceNote {
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.body(12)).foregroundStyle(Color.carbs)
+                            Text(note).font(.body(12)).foregroundStyle(Color.mutedForeground)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.carbs.opacity(0.10), in: .rect(cornerRadius: Radius.base))
+                    }
+
                     // Fecha
                     VStack(alignment: .leading, spacing: 12) {
                         Text("FECHA OBJETIVO")
@@ -73,7 +87,7 @@ struct GoalSheet: View {
                                 Divider().overlay(Color.hairline)
 
                                 Button {
-                                    goalDate = RecommendationsMath.optimalGoalDate(
+                                    goalDate = AdaptiveGoal.optimalGoalDate(
                                         weightKg: base, targetWeightKg: goalWeightKg, now: Date())
                                     useOptimalDate = true
                                 } label: {
@@ -105,6 +119,14 @@ struct GoalSheet: View {
             }
         }
         .presentationDetents([.large])
+    }
+
+    /// Aviso en vivo mientras se giran los selectores.
+    private var coherenceNote: String? {
+        guard let w = currentWeightKg, let f = workingFatPct ?? currentFatPct,
+              let issue = GoalCoherence.check(weightKg: w, fatPct: f, goalWeightKg: goalWeightKg,
+                                              goalFatPct: Double(goalFatPct)) else { return nil }
+        return GoalCoherence.message(issue, goalFatPct: goalFatPct)
     }
 
     /// Columna con título arriba, wheel picker en tarjeta y subtítulo "actual …".

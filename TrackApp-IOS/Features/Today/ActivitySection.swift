@@ -13,6 +13,8 @@ struct ActivitySection: View {
     let sleepMinutes: Int?
     /// >1 = la noche se durmió en varios tramos (se suman todos).
     var sleepSegments: Int? = nil
+    /// Abre el análisis y la recomendación de descanso.
+    var onTapSleep: () -> Void = {}
 
     var body: some View {
         HStack(spacing: 12) {
@@ -22,7 +24,8 @@ struct ActivitySection: View {
                      value: activeKcal.map { Fmt.int($0) } ?? Fmt.dash)
             StatCard(label: "Sueño", icon: "moon.fill", iconColor: .fat,
                      value: Fmt.sleep(minutes: sleepMinutes),
-                     detail: (sleepSegments ?? 0) > 1 ? "\(sleepSegments ?? 0) tramos" : nil)
+                     detail: (sleepSegments ?? 0) > 1 ? "\(sleepSegments ?? 0) tramos" : nil,
+                     action: onTapSleep)
         }
     }
 }
@@ -33,8 +36,20 @@ private struct StatCard: View {
     let iconColor: Color
     let value: String
     var detail: String? = nil
+    var action: (() -> Void)? = nil
 
+    @ViewBuilder
     var body: some View {
+        if let action {
+            Button(action: action) { cardContent }
+                .buttonStyle(.plain)
+                .accessibilityHint("Muestra el análisis y la recomendación de descanso")
+        } else {
+            cardContent
+        }
+    }
+
+    private var cardContent: some View {
         Card(padding: 12) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
@@ -46,6 +61,12 @@ private struct StatCard: View {
                         .tracking(0.5)
                         .foregroundStyle(Color.mutedForeground)
                         .lineLimit(1)
+                    Spacer(minLength: 0)
+                    if action != nil {
+                        Image(systemName: "chevron.right")
+                            .font(.body(9, weight: .semibold))
+                            .foregroundStyle(Color.mutedForeground)
+                    }
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(value)
@@ -62,11 +83,13 @@ private struct StatCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .contentShape(RoundedRectangle(cornerRadius: Radius.card))
     }
 }
 
 #Preview {
-    ActivitySection(steps: 6875, activeKcal: 176, sleepMinutes: 380, sleepSegments: 2)
+    ActivitySection(steps: 6875, activeKcal: 176, sleepMinutes: 380,
+                    sleepSegments: 2, onTapSleep: {})
         .padding()
         .background(Color.appBackground)
 }

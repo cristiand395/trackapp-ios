@@ -85,7 +85,8 @@ struct WeekPlanView: View {
     private func projectedTarget() -> (kcal: Int, protein: Int, isProjection: Bool) {
         let r = GoalProjection.current(weighIns: health.weighIns, waistSamples: health.waistSamples,
                                        kcalByDay: foodTotals.kcalByDay,
-                                       healthTDEE: health.averageTDEE(), profile: profile)
+                                       healthTDEE: health.averageTDEE(),
+                                       stepsByDay: health.stepsByDay, profile: profile)
         return (r.kcal, r.proteinG, r.isProjection)
     }
 

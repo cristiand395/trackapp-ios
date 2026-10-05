@@ -2,8 +2,8 @@
 //  WeightCompositionTile.swift
 //  TrackApp-IOS
 //
-//  Tile "Peso y composición" (§9.4): cambios de peso/grasa/masa magra de la ventana
-//  y línea de veredicto según el estado de tendencia. Estados vacíos incluidos.
+//  Tarjeta "Peso y composición" de Ajustes › Objetivo y nutrición: cambios de
+//  peso/grasa/masa magra y veredicto de tendencia. Estados vacíos incluidos.
 //
 
 import SwiftUI
@@ -11,7 +11,7 @@ import SwiftUI
 struct WeightCompositionTile: View {
     let trend: CompositionTrend
     var waist: WaistTrend = WaistTrend()
-    /// Acción "Ajustar" → Ajustes (solo en estados de aviso).
+    /// Acción "Ajustar" → editor de objetivo (solo en estados de aviso).
     var onAdjust: () -> Void = {}
     /// Acción para registrar cintura.
     var onLogWaist: () -> Void = {}
