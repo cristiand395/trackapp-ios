@@ -2,8 +2,10 @@
 //  MealsSection.swift
 //  TrackApp-IOS
 //
-//  Sección Comidas de Hoy (§9.7): lista de comidas del día con acciones
-//  (repetir / borrar) o caja punteada vacía. "Añadir" → tab Comidas.
+//  Sección Comidas de Hoy (§9.7): lista de comidas del día seleccionado en
+//  MealsWeekStrip con acciones (repetir / borrar) o caja punteada vacía.
+//  "Añadir" → tab Comidas con la fecha del día. Los días futuros no admiten
+//  registros (Salud rechaza muestras futuras): muestran el plan semanal.
 //
 
 import SwiftUI
@@ -15,6 +17,9 @@ struct MealsSection: View {
     @Environment(FoodTotalsStore.self) private var foodTotals
 
     @Query private var meals: [FoodLog]
+    @Query(sort: \WeekPlan.createdAt, order: .reverse) private var plans: [WeekPlan]
+
+    let day: Date
 
     @State private var pendingDelete: DeleteTarget?
     @State private var editTarget: EditTarget?
@@ -23,8 +28,9 @@ struct MealsSection: View {
     // Captura el nombre como texto para no leer el modelo tras borrarlo (evita crash SwiftData).
     private struct DeleteTarget: Identifiable { let id: UUID; let name: String; let meal: FoodLog }
 
-    init() {
-        let (start, end) = Self.todayBounds()
+    init(day: Date = .now) {
+        let (start, end) = Self.dayBounds(day)
+        self.day = start
         _meals = Query(
             filter: #Predicate<FoodLog> { $0.loggedAt >= start && $0.loggedAt < end },
             sort: \.loggedAt, order: .reverse
@@ -33,8 +39,10 @@ struct MealsSection: View {
 
     var body: some View {
         Group {
-            if meals.isEmpty {
-                DashedEmptyBox(action: { router.go(to: .food) }) {
+            if meals.isEmpty && isFuture {
+                futureDay
+            } else if meals.isEmpty {
+                DashedEmptyBox(action: { router.logFood(on: day) }) {
                     VStack(spacing: 4) {
                         Text("Sin comidas registradas")
                             .font(.body(14, weight: .medium))
@@ -97,6 +105,61 @@ struct MealsSection: View {
         }
     }
 
+    // MARK: - Día futuro
+
+    private var isFuture: Bool { day > Calendar.current.startOfDay(for: .now) }
+
+    /// Clave del plan semanal ("lunes"…"domingo") para el día mostrado.
+    private var planDayKey: String {
+        let keys = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"]
+        return keys[Calendar.current.component(.weekday, from: day) - 1]
+    }
+
+    private var plannedMeals: [PlannedMeal] {
+        guard let plan = plans.first, let ids = plan.schedule[planDayKey] else { return [] }
+        let byID = Dictionary(plan.meals.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return ids.compactMap { byID[$0] }
+    }
+
+    @ViewBuilder
+    private var futureDay: some View {
+        if plannedMeals.isEmpty {
+            DashedEmptyBox(action: nil) {
+                VStack(spacing: 4) {
+                    Text("Día futuro")
+                        .font(.body(14, weight: .medium))
+                        .foregroundStyle(Color.appForeground)
+                    Text("Podrás registrar comidas cuando llegue el día")
+                        .font(.body(12))
+                        .foregroundStyle(Color.mutedForeground)
+                }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Plan semanal · \(Fmt.int(plannedMeals.reduce(0) { $0 + $1.kcal })) kcal")
+                    .font(.body(12, weight: .medium))
+                    .foregroundStyle(Color.mutedForeground)
+                Card(padding: 0) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(plannedMeals.enumerated()), id: \.offset) { index, meal in
+                            if index > 0 { Divider().overlay(Color.hairline).padding(.leading, 16) }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(meal.slot.capitalizedFirst) · \(meal.title)")
+                                    .font(.body(13, weight: .medium))
+                                    .foregroundStyle(Color.appForeground)
+                                Text("\(meal.kcal) kcal · P \(Fmt.decimal(meal.proteinG))g")
+                                    .font(.body(11))
+                                    .foregroundStyle(Color.mutedForeground)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // MARK: - Acciones
 
     private func repeatMeal(_ meal: FoodLog) {
@@ -128,10 +191,10 @@ struct MealsSection: View {
         }
     }
 
-    private static func todayBounds() -> (Date, Date) {
+    private static func dayBounds(_ day: Date) -> (Date, Date) {
         var cal = Calendar.current
         cal.timeZone = .current
-        let start = cal.startOfDay(for: Date())
+        let start = cal.startOfDay(for: day)
         let end = cal.date(byAdding: .day, value: 1, to: start) ?? start
         return (start, end)
     }

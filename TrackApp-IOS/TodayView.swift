@@ -23,6 +23,9 @@ struct TodayView: View {
 
     @State private var showGoalSheet = false
     @State private var showSleepDetail = false
+    /// Día mostrado en la sección Comidas (inicio del día); navegable una semana
+    /// completa hacia atrás y otra hacia delante con MealsWeekStrip.
+    @State private var mealsDay = Calendar.current.startOfDay(for: .now)
     init() {
         let (start, end) = Self.todayBounds()
         _todaysMeals = Query(
@@ -168,7 +171,7 @@ struct TodayView: View {
 
                 // COMIDAS
                 SectionHeader("Comidas") {
-                    Button { router.go(to: .food) } label: {
+                    Button { router.logFood(on: mealsDay) } label: {
                         HStack(spacing: 6) {
                             Image(systemName: "plus")
                             Text("Añadir")
@@ -177,8 +180,12 @@ struct TodayView: View {
                         .foregroundStyle(Color.brandText)
                     }
                     .buttonStyle(.plain)
+                    .disabled(mealsDay > Calendar.current.startOfDay(for: .now))
+                    .opacity(mealsDay > Calendar.current.startOfDay(for: .now) ? 0.35 : 1)
                 }
-                MealsSection()
+                MealsWeekStrip(selectedDay: $mealsDay)
+                MealsSection(day: mealsDay)
+                    .id(mealsDay)
             }
             .frame(maxWidth: Metrics.contentMaxWidth)
             .frame(maxWidth: .infinity, alignment: .center)
@@ -187,6 +194,14 @@ struct TodayView: View {
         }
         .screenBackground()
         .refreshable { await forceSync() }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            // Tras medianoche la tira cambia de rango: volver a hoy si mirábamos "hoy".
+            let today = Calendar.current.startOfDay(for: .now)
+            if let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: today),
+               mealsDay == yesterday || MealsWeekRange.weekOffset(of: mealsDay) < MealsWeekRange.offsets.lowerBound {
+                mealsDay = today
+            }
+        }
         .sheet(isPresented: $showGoalSheet) {
             TodayGoalSheet(
                 baseGoalKcal: baseGoalKcal ?? 0,

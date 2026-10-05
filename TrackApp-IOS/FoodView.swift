@@ -116,6 +116,7 @@ struct FoodView: View {
                         onSaved: {
                             self.draft = nil
                             resetInputs()
+                            date = Date()
                             router.go(to: .today)
                         }
                     )
@@ -130,7 +131,11 @@ struct FoodView: View {
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
         .keyboardDoneToolbar()
-        .onAppear(perform: refreshStaleDateTime)
+        .onAppear {
+            refreshStaleDateTime()
+            applyPendingDay()
+        }
+        .onChange(of: router.pendingFoodDay) { applyPendingDay() }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
             refreshStaleDateTime()
         }
@@ -465,6 +470,15 @@ struct FoodView: View {
         if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) {
             await MainActor.run { self.photoImage = img }
         }
+    }
+
+    /// Fecha pedida desde Hoy (día elegido en la tira semanal). Con borrador
+    /// abierto no se toca: cambiaría la fecha de algo que ya se está revisando.
+    private func applyPendingDay() {
+        guard let day = router.pendingFoodDay else { return }
+        router.pendingFoodDay = nil
+        guard draft == nil else { return }
+        date = min(day, Date())
     }
 
     private func resetInputs() {
