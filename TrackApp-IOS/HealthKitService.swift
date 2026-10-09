@@ -15,6 +15,7 @@ final class HealthKitService {
     private var stepsType: HKQuantityType { HKQuantityType(.stepCount) }
     private var restingHRType: HKQuantityType { HKQuantityType(.restingHeartRate) }
     private var hrvType: HKQuantityType { HKQuantityType(.heartRateVariabilitySDNN) }
+    private var heartRateType: HKQuantityType { HKQuantityType(.heartRate) }
     private var sleepType: HKCategoryType { HKCategoryType(.sleepAnalysis) }
     private var bodyMassType: HKQuantityType { HKQuantityType(.bodyMass) }
     private var bodyFatType: HKQuantityType { HKQuantityType(.bodyFatPercentage) }
@@ -36,7 +37,7 @@ final class HealthKitService {
         let toShare: Set<HKSampleType> = [dietaryEnergyType, dietaryProteinType, dietaryCarbsType, dietaryFatType, dietaryFiberType,
                                           waistType, systolicType, diastolicType]
         let toRead: Set<HKObjectType> = [activeEnergyType, basalEnergyType, stepsType, sleepType,
-                                         restingHRType, hrvType,
+                                         restingHRType, hrvType, heartRateType, HKObjectType.workoutType(),
                                          bodyMassType, bodyFatType, waistType, systolicType, diastolicType]
         try await healthStore.requestAuthorization(toShare: toShare, read: toRead)
     }
@@ -411,6 +412,51 @@ final class HealthKitService {
         df.locale = Locale(identifier: "en_US_POSIX")
         df.dateFormat = "yyyy-MM-dd"
         return df.string(from: date)
+    }
+
+    // MARK: - Entrenos (Apple Watch)
+
+    /// Entreno registrado en Salud (normalmente por el Apple Watch).
+    struct WorkoutSample: Sendable {
+        let id: UUID
+        let activityType: HKWorkoutActivityType
+        let start: Date
+        let end: Date
+        let durationMin: Int
+        let activeKcal: Int?
+        let avgHeartRate: Int?
+        let maxHeartRate: Int?
+        let sourceName: String
+    }
+
+    /// Entrenos de los últimos `daysBack` días, ascendentes, con energía y pulso.
+    func fetchWorkouts(daysBack: Int) async throws -> [WorkoutSample] {
+        var cal = Calendar.current; cal.timeZone = .current
+        let now = Date()
+        guard let start = cal.date(byAdding: .day, value: -daysBack, to: cal.startOfDay(for: now)) else { return [] }
+        return try await withCheckedThrowingContinuation { continuation in
+            let predicate = HKQuery.predicateForSamples(withStart: start, end: now)
+            let sort = [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)]
+            let query = HKSampleQuery(sampleType: HKObjectType.workoutType(), predicate: predicate,
+                                      limit: HKObjectQueryNoLimit, sortDescriptors: sort) { [activeEnergyType, heartRateType] _, samples, error in
+                if let error { continuation.resume(throwing: error); return }
+                let bpm = HKUnit.count().unitDivided(by: .minute())
+                let out: [WorkoutSample] = (samples as? [HKWorkout])?.map { w -> WorkoutSample in
+                    let energy = w.statistics(for: activeEnergyType)?.sumQuantity()?.doubleValue(for: .kilocalorie())
+                    let hr = w.statistics(for: heartRateType)
+                    return WorkoutSample(
+                        id: w.uuid, activityType: w.workoutActivityType,
+                        start: w.startDate, end: w.endDate,
+                        durationMin: Int((w.duration / 60).rounded()),
+                        activeKcal: energy.map { Int($0.rounded()) },
+                        avgHeartRate: hr?.averageQuantity().map { Int($0.doubleValue(for: bpm).rounded()) },
+                        maxHeartRate: hr?.maximumQuantity().map { Int($0.doubleValue(for: bpm).rounded()) },
+                        sourceName: w.sourceRevision.source.name)
+                } ?? []
+                continuation.resume(returning: out)
+            }
+            self.healthStore.execute(query)
+        }
     }
 
     // MARK: - Observers

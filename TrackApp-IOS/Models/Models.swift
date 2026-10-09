@@ -323,3 +323,19 @@ final class ShoppingPlan {
         self.note = note
     }
 }
+
+/// Día en el que faltan comidas por registrar. Su ingesta no se usa para
+/// estimar el gasto: un día a medias parecería un día de comer poco y
+/// hundiría el mantenimiento. Se trata como día sin dato.
+@Model
+final class FoodDayFlag {
+    @Attribute(.unique) var day: String = ""   // YYYY-MM-DD local
+    var incomplete: Bool = true
+    var createdAt: Date = Date()
+
+    init(day: String, incomplete: Bool = true) {
+        self.day = day
+        self.incomplete = incomplete
+        self.createdAt = .now
+    }
+}

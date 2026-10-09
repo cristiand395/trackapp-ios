@@ -7,8 +7,14 @@ final class HealthMetricsStore {
 
     // key YYYY-MM-DD -> metrics
     var days: [String: DayMetrics] = [:]
-    /// Pesajes crudos (últimos ~30 días) con su instante real, para tendencia y deltas.
+    /// Pesajes crudos de los últimos 120 días con su instante real. Los usa el
+    /// motor de objetivo (su ventana larga es de 84 días); la tendencia de
+    /// composición de Ajustes mira solo los últimos 30 (`compositionTrend`).
     var weighIns: [WeighIn] = []
+    /// Pesajes del último año, para la composición a largo plazo.
+    var weighInHistory: [WeighIn] = []
+    static let engineWeighInDays = 120
+    static let historyWeighInDays = 365
     /// Mediciones de cintura (Salud), fuente de la tendencia de cintura.
     var waistSamples: [WaistSample] = []
     /// Lecturas de tensión arterial (Salud), ordenadas ascendente.
@@ -45,7 +51,7 @@ final class HealthMetricsStore {
     func refresh() async {
         do {
             async let metrics = service.fetchDailyMetrics(daysBack: 90)
-            async let weighInsFetch = service.fetchWeighIns(daysBack: 30)
+            async let weighInsFetch = service.fetchWeighIns(daysBack: Self.historyWeighInDays)
             async let waistFetch = service.fetchWaist(daysBack: 180)
             async let bpFetch = service.fetchBloodPressure(daysBack: 180)
             let (map, fetchedWeighIns, fetchedWaist, fetchedBP) = try await (metrics, weighInsFetch, waistFetch, bpFetch)
@@ -63,7 +69,10 @@ final class HealthMetricsStore {
                 newDays[key] = d
             }
             // Peso/grasa: último pesaje de cada día.
-            for wi in fetchedWeighIns {
+            var cal = Calendar.current; cal.timeZone = .current
+            let engineStart = cal.date(byAdding: .day, value: -(Self.engineWeighInDays - 1),
+                                       to: cal.startOfDay(for: Date())) ?? .distantPast
+            for wi in fetchedWeighIns where wi.date >= engineStart {
                 let key = dayKeyFromDate(wi.date)
                 var d = newDays[key] ?? DayMetrics(date: key)
                 d.weightKg = wi.weightKg
@@ -71,7 +80,8 @@ final class HealthMetricsStore {
                 newDays[key] = d
             }
             self.days = newDays
-            self.weighIns = fetchedWeighIns
+            self.weighInHistory = fetchedWeighIns
+            self.weighIns = fetchedWeighIns.filter { $0.date >= engineStart }
             self.waistSamples = fetchedWaist
             self.bloodPressureSamples = fetchedBP
             self.lastRefreshedAt = Date()
@@ -222,7 +232,9 @@ final class HealthMetricsStore {
 
     /// Tendencia de peso/composición de los últimos 30 días.
     func compositionTrend() -> CompositionTrend {
-        WeightTrendMath.compute(weighIns: weighIns)
+        var cal = Calendar.current; cal.timeZone = .current
+        let start = cal.date(byAdding: .day, value: -29, to: cal.startOfDay(for: Date())) ?? .distantPast
+        return WeightTrendMath.compute(weighIns: weighIns.filter { $0.date >= start })
     }
 
     // MARK: - Medias 7 días (§11.2)

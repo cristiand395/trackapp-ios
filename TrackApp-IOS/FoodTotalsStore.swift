@@ -11,7 +11,7 @@ final class FoodTotalsStore {
     var eatenCarbsToday: Int = 0
     var eatenFatToday: Int = 0
     var eatenFiberToday: Int = 0
-    var kcalByDay: [String: Int] = [:] // key YYYY-MM-DD -> total kcal (solo días con comidas)
+    var kcalByDay: [String: Int] = [:] // key YYYY-MM-DD -> total kcal (días con comidas, sin los marcados como incompletos)
 
     init(context: ModelContext) {
         self.context = context
@@ -51,9 +51,13 @@ final class FoodTotalsStore {
         let descriptor = FetchDescriptor<FoodLog>(predicate: #Predicate { $0.loggedAt >= start && $0.loggedAt < end })
         do {
             let items = try context.fetch(descriptor)
+            // Días marcados como incompletos: sin dato (no cuentan como comer poco).
+            let incomplete = Set(try context.fetch(FetchDescriptor<FoodDayFlag>(
+                predicate: #Predicate { $0.incomplete })).map(\.day))
             var map: [String: Int] = [:]
             for log in items {
                 let key = Self.dayKey(log.loggedAt)
+                guard !incomplete.contains(key) else { continue }
                 map[key, default: 0] += log.kcal
             }
             self.kcalByDay = map

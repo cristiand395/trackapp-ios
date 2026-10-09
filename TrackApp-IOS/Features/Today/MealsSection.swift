@@ -18,6 +18,7 @@ struct MealsSection: View {
 
     @Query private var meals: [FoodLog]
     @Query(sort: \WeekPlan.createdAt, order: .reverse) private var plans: [WeekPlan]
+    @Query private var dayFlags: [FoodDayFlag]
 
     let day: Date
 
@@ -35,6 +36,8 @@ struct MealsSection: View {
             filter: #Predicate<FoodLog> { $0.loggedAt >= start && $0.loggedAt < end },
             sort: \.loggedAt, order: .reverse
         )
+        let key = FoodTotalsStore.dayKey(start)
+        _dayFlags = Query(filter: #Predicate<FoodDayFlag> { $0.day == key })
     }
 
     var body: some View {
@@ -53,42 +56,45 @@ struct MealsSection: View {
                     }
                 }
             } else {
-                Card(padding: 0) {
-                    VStack(spacing: 0) {
-                        ForEach(Array(meals.enumerated()), id: \.element.id) { index, meal in
-                            if index > 0 {
-                                Divider().overlay(Color.hairline).padding(.leading, 16)
-                            }
-                            Button { editTarget = EditTarget(id: meal.id, meal: meal) } label: {
-                                MealRow(meal: meal, onRepeat: { repeatMeal(meal) })
-                            }
-                            .buttonStyle(.plain)
-                            .contextMenu {
+                VStack(alignment: .leading, spacing: 10) {
+                    Card(padding: 0) {
+                        VStack(spacing: 0) {
+                            ForEach(Array(meals.enumerated()), id: \.element.id) { index, meal in
+                                if index > 0 {
+                                    Divider().overlay(Color.hairline).padding(.leading, 16)
+                                }
                                 Button { editTarget = EditTarget(id: meal.id, meal: meal) } label: {
-                                    Label("Editar", systemImage: "pencil")
+                                    MealRow(meal: meal, onRepeat: { repeatMeal(meal) })
                                 }
-                                Button { repeatMeal(meal) } label: {
-                                    Label("Repetir", systemImage: "arrow.counterclockwise")
+                                .buttonStyle(.plain)
+                                .contextMenu {
+                                    Button { editTarget = EditTarget(id: meal.id, meal: meal) } label: {
+                                        Label("Editar", systemImage: "pencil")
+                                    }
+                                    Button { repeatMeal(meal) } label: {
+                                        Label("Repetir", systemImage: "arrow.counterclockwise")
+                                    }
+                                    Button(role: .destructive) {
+                                        pendingDelete = DeleteTarget(id: meal.id, name: meal.foodDescription, meal: meal)
+                                    } label: {
+                                        Label("Borrar", systemImage: "trash")
+                                    }
                                 }
-                                Button(role: .destructive) {
-                                    pendingDelete = DeleteTarget(id: meal.id, name: meal.foodDescription, meal: meal)
-                                } label: {
-                                    Label("Borrar", systemImage: "trash")
+                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                    Button(role: .destructive) {
+                                        pendingDelete = DeleteTarget(id: meal.id, name: meal.foodDescription, meal: meal)
+                                    } label: {
+                                        Label("Borrar", systemImage: "trash")
+                                    }
+                                    Button { repeatMeal(meal) } label: {
+                                        Label("Repetir", systemImage: "arrow.counterclockwise")
+                                    }
+                                    .tint(Color.brand)
                                 }
-                            }
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                Button(role: .destructive) {
-                                    pendingDelete = DeleteTarget(id: meal.id, name: meal.foodDescription, meal: meal)
-                                } label: {
-                                    Label("Borrar", systemImage: "trash")
-                                }
-                                Button { repeatMeal(meal) } label: {
-                                    Label("Repetir", systemImage: "arrow.counterclockwise")
-                                }
-                                .tint(Color.brand)
                             }
                         }
                     }
+                    incompleteToggle
                 }
             }
         }
@@ -103,6 +109,42 @@ struct MealsSection: View {
         .sheet(item: $editTarget) { target in
             EditMealView(meal: target.meal)
         }
+    }
+
+    // MARK: - Día incompleto
+
+    private var isIncomplete: Bool { dayFlags.first?.incomplete ?? false }
+
+    /// Marca el día como incompleto para que no cuente al estimar el gasto.
+    private var incompleteToggle: some View {
+        Toggle(isOn: Binding(get: { isIncomplete }, set: setIncomplete)) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Faltan comidas este día")
+                    .font(.body(13, weight: .medium))
+                    .foregroundStyle(Color.appForeground)
+                Text(isIncomplete
+                     ? "No cuenta para calcular tu gasto: un día a medias parecería un día de comer poco."
+                     : "Márcalo si se te olvidó registrar algo y ya no te acuerdas.")
+                    .font(.body(11))
+                    .foregroundStyle(Color.mutedForeground)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .tint(Color.brandText)
+        .padding(.horizontal, 4)
+        .padding(.top, 4)
+    }
+
+    private func setIncomplete(_ on: Bool) {
+        if on, dayFlags.isEmpty {
+            context.insert(FoodDayFlag(day: FoodTotalsStore.dayKey(day)))
+        } else if on {
+            dayFlags.forEach { $0.incomplete = true }
+        } else {
+            dayFlags.forEach { context.delete($0) }
+        }
+        try? context.save()
+        Task { await foodTotals.refreshRecent(daysBack: 90) }
     }
 
     // MARK: - Día futuro

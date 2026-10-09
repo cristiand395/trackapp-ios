@@ -189,6 +189,17 @@ final class Workout {
     @Relationship(deleteRule: .cascade, inverse: \WorkoutSetEntry.workout)
     var sets: [WorkoutSetEntry] = []
 
+    // Datos del Apple Watch (nil en sesiones registradas solo en la app).
+    /// UUID del entreno de Salud (HKWorkout) del que viene o con el que se fusionó.
+    var healthKitID: UUID?
+    var activeKcal: Int?
+    var avgHeartRate: Int?
+    var maxHeartRate: Int?
+    /// Tipo que marcó el reloj ("Fuerza tradicional", "HIIT"…).
+    var watchActivity: String?
+
+    var isFromWatch: Bool { healthKitID != nil }
+
     var kind: WorkoutKind {
         get { WorkoutKind(rawValue: kindRaw) ?? .fuerza }
         set { kindRaw = newValue.rawValue }

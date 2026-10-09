@@ -10,13 +10,35 @@
 import Foundation
 
 enum AdaptiveMaintenance {
-    /// Ventana de días COMPLETOS. El día actual no entra: antes de cenar siempre
-    /// parecería una ingesta anormalmente baja y movería el objetivo durante el día.
-    static let windowDays = 28
-    static let minLoggedDays = 18
-    static let minWeighIns = 7
-    static let minSpanDays = 20.0
-    static let minCompleteness = 0.80
+    /// Requisitos de una ventana de estimación. Los días son COMPLETOS: el día
+    /// actual no entra, porque antes de cenar siempre parecería una ingesta
+    /// anormalmente baja y movería el objetivo durante el día.
+    struct Window: Equatable {
+        var days: Int
+        var minLoggedDays: Int
+        var minCompleteness: Double
+        var minWeighIns: Int
+        var minSpanDays: Double
+
+        /// 4 semanas: reacciona rápido, pero exige registrar casi todos los días
+        /// y pesarse a menudo. Con ~0,75 kg de dispersión diaria, menos pesajes
+        /// dan una pendiente con un error mayor que la señal de volumen.
+        static let standard = Window(days: 28, minLoggedDays: 18, minCompleteness: 0.80,
+                                     minWeighIns: 7, minSpanDays: 20)
+        /// 12 semanas: para quien registra a rachas. El triple de días y de
+        /// pesajes deja el error de la pendiente en ~±60-150 kcal/día aunque falte
+        /// un tercio de los días; a cambio tarda más en notar un cambio de gasto.
+        /// Sin ella, el objetivo caía al TDEE de Salud, que en la práctica se
+        /// quedaba 200-400 kcal por debajo del gasto real (2026-07 a 2026-10).
+        static let long = Window(days: 84, minLoggedDays: 42, minCompleteness: 0.60,
+                                 minWeighIns: 10, minSpanDays: 42)
+    }
+
+    static let windowDays = Window.standard.days
+    static let minLoggedDays = Window.standard.minLoggedDays
+    static let minWeighIns = Window.standard.minWeighIns
+    static let minSpanDays = Window.standard.minSpanDays
+    static let minCompleteness = Window.standard.minCompleteness
     static let kcalPerKg = 7700.0
     /// Caída de cintura a partir de la cual una subida de peso deja de leerse
     /// como grasa. Por debajo de esto es ruido de cinta métrica.
@@ -43,6 +65,17 @@ enum AdaptiveMaintenance {
         /// Primer día de la ventana efectiva (el primero con comida registrada).
         /// El mantenimiento refleja el gasto medio desde aquí hasta ayer.
         var windowStart: Date
+        /// Ventana que lo sostiene (28 = estándar, 84 = larga).
+        var windowDays: Int = Window.standard.days
+    }
+
+    /// La ventana estándar si se cumple; si no, la larga. nil si ninguna.
+    static func best(kcalByDay: [String: Int], weighIns: [WeighIn],
+                     waistCmPerWeek: Double? = nil, now: Date = Date()) -> Result? {
+        estimate(kcalByDay: kcalByDay, weighIns: weighIns, waistCmPerWeek: waistCmPerWeek,
+                 now: now, window: .standard)
+        ?? estimate(kcalByDay: kcalByDay, weighIns: weighIns, waistCmPerWeek: waistCmPerWeek,
+                    now: now, window: .long)
     }
 
     /// Cuenta de días con comida registrada en la ventana (para mostrar progreso).
@@ -83,7 +116,8 @@ enum AdaptiveMaintenance {
     ///   restarla del mantenimiento devolvería un gasto artificialmente bajo.
     static func estimate(kcalByDay: [String: Int], weighIns: [WeighIn],
                          waistCmPerWeek: Double? = nil,
-                         now: Date = Date(), windowDays: Int = windowDays) -> Result? {
+                         now: Date = Date(), window: Window = .standard) -> Result? {
+        let windowDays = window.days
         var cal = Calendar.current
         cal.timeZone = .current
         let today = cal.startOfDay(for: now)
@@ -104,10 +138,10 @@ enum AdaptiveMaintenance {
             intakes.append(kcal)
             if firstLoggedDay == nil || d < firstLoggedDay! { firstLoggedDay = d }
         }
-        guard intakes.count >= minLoggedDays, let firstLogged = firstLoggedDay else { return nil }
+        guard intakes.count >= window.minLoggedDays, let firstLogged = firstLoggedDay else { return nil }
         let effectiveDays = (cal.dateComponents([.day], from: firstLogged, to: lastCompleteDay).day ?? 0) + 1
         let completeness = min(1, Double(intakes.count) / Double(max(1, effectiveDays)))
-        guard completeness >= minCompleteness else { return nil }
+        guard completeness >= window.minCompleteness else { return nil }
         let avgIntake = Double(intakes.reduce(0, +)) / Double(intakes.count)
 
         // Peso: la pendiente usa exactamente el periodo para el que conocemos la
@@ -115,9 +149,9 @@ enum AdaptiveMaintenance {
         // cambios previos de agua/peso en un TDEE artificialmente alto o bajo.
         let ws = weighIns.filter { $0.date >= firstLogged && $0.date < today }
             .sorted { $0.date < $1.date }
-        guard ws.count >= minWeighIns, let first = ws.first, let last = ws.last else { return nil }
+        guard ws.count >= window.minWeighIns, let first = ws.first, let last = ws.last else { return nil }
         let span = last.date.timeIntervalSince(first.date) / 86_400
-        guard span >= minSpanDays else { return nil }
+        guard span >= window.minSpanDays else { return nil }
 
         // Pendiente robusta (dos pasadas, recorte de atípicos): sin sesgo de retardo.
         let tfPoints = ws.map { TrendFilter.Point(date: $0.date, value: $0.weightKg) }
@@ -143,7 +177,8 @@ enum AdaptiveMaintenance {
             loggedDays: intakes.count,
             completeness: completeness,
             nonFatGainIgnored: nonFatGainIgnored,
-            windowStart: firstLogged
+            windowStart: firstLogged,
+            windowDays: windowDays
         )
     }
 }

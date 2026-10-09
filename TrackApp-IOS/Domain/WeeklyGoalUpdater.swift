@@ -11,6 +11,12 @@ import Foundation
 import SwiftData
 
 enum WeeklyGoalUpdater {
+    /// Sube cuando cambia el cálculo del objetivo: fuerza una actualización
+    /// inmediata en vez de esperar al próximo ciclo semanal.
+    /// 2 = ventana larga de 12 semanas en el mantenimiento adaptativo.
+    static let engineVersion = 2
+    private static let engineVersionKey = "goalEngineVersion"
+
     /// Aplica el objetivo si toca (nuevo ciclo semanal) y hay mantenimiento válido.
     /// El ciclo arranca el `weekday` configurado (1=domingo…7=sábado; por defecto
     /// lunes). Devuelve el objetivo aplicado, o nil si no procede.
@@ -28,7 +34,8 @@ enum WeeklyGoalUpdater {
         // por debajo del BMR se repara aunque ya se haya actualizado esta semana.
         var cal = Calendar.current; cal.timeZone = .current
         let boundary = lastCycleStart(weekday: weekday, now: now, calendar: cal)
-        let cycleIsDue = profile.goalsUpdatedAt.map { $0 < boundary } ?? true
+        let engineChanged = UserDefaults.standard.integer(forKey: engineVersionKey) < engineVersion
+        let cycleIsDue = engineChanged || (profile.goalsUpdatedAt.map { $0 < boundary } ?? true)
 
         guard let w = health.latestWeighIn?.weightKg else { return nil }
 
@@ -61,6 +68,7 @@ enum WeeklyGoalUpdater {
         profile.goalProteinG = target.proteinG
         profile.goalsUpdatedAt = now
         try? context.save()
+        UserDefaults.standard.set(engineVersion, forKey: engineVersionKey)
         return target
     }
 

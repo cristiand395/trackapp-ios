@@ -3,7 +3,7 @@
 //  TrackApp-IOS
 //
 //  Selecciona una única fuente de mantenimiento y aplica invariantes fisiológicas.
-//  El adaptativo solo llega aquí cuando su ventana está completa; si contradice el
+//  El adaptativo (ventana de 4 semanas o, si no, de 12) solo llega aquí cuando su ventana está completa; si contradice el
 //  BMR estimado, se descarta y se usa Salud como respaldo.
 //
 
@@ -53,7 +53,7 @@ enum MaintenanceResolver {
         let bmr = RecommendationsMath.bmr(leanMassKg: lean)
         let floor = Int((Double(bmr) * minPAL).rounded())
 
-        if let adaptive = AdaptiveMaintenance.estimate(
+        if let adaptive = AdaptiveMaintenance.best(
             kcalByDay: kcalByDay, weighIns: weighIns,
             waistCmPerWeek: waistCmPerWeek, now: now
         ), adaptive.maintenanceKcal >= bmr {

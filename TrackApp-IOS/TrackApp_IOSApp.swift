@@ -22,19 +22,27 @@ struct TrackApp_IOSApp: App {
             UserProfile.self, FoodLog.self, SavedMeal.self, PantryItem.self,
             GymExercise.self, Workout.self, WorkoutSetEntry.self,
             SkinRoutineStep.self, SkinDayLog.self, SkinTip.self, WeekPlan.self,
-            ShoppingPlan.self, Supplement.self, SupplementIntake.self, LabPanel.self
+            ShoppingPlan.self, Supplement.self, SupplementIntake.self, LabPanel.self,
+            FoodDayFlag.self
         ]
         let schema = Schema(types)
         do {
             return try ModelContainer(for: schema)
         } catch {
             // Migración imposible (p. ej. un atributo nuevo sin valor por defecto):
-            // NO matamos la app. Se recrea el almacén para que siga abriendo; los
-            // datos históricos viven en Salud (peso, cintura, nutrición) y se releen.
-            print("ModelContainer: migración fallida (\(error)). Recreando almacén.")
-            let url = URL.applicationSupportDirectory.appending(path: "default.store")
+            // NO matamos la app. Se aparta el almacén (no se borra: comidas, entrenos,
+            // suplementos y analíticas solo viven aquí) y se crea uno vacío para que
+            // siga abriendo. tools/pull-data.sh se trae StoreBackups/ al Mac para
+            // poder recuperarlo.
+            print("ModelContainer: migración fallida (\(error)). Apartando almacén.")
+            let dir = URL.applicationSupportDirectory
+            let backup = dir.appending(path: "StoreBackups/\(Int(Date.now.timeIntervalSince1970))",
+                                       directoryHint: .isDirectory)
+            try? FileManager.default.createDirectory(at: backup, withIntermediateDirectories: true)
             for suffix in ["", "-shm", "-wal"] {
-                try? FileManager.default.removeItem(at: URL(filePath: url.path + suffix))
+                let name = "default.store" + suffix
+                try? FileManager.default.moveItem(at: dir.appending(path: name),
+                                                  to: backup.appending(path: name))
             }
             do {
                 return try ModelContainer(for: schema)
@@ -89,10 +97,12 @@ struct AppRoot: View {
                 await foodTotals?.refreshToday()
                 await foodTotals?.refreshRecent(daysBack: 90)
                 await health.refresh() // pesajes cargados ANTES de decidir el objetivo semanal
+                await WatchWorkoutImporter.sync(context: modelContext) // sesiones del Apple Watch
                 tryWeeklyGoalUpdate()  // actualización semanal (lunes / nueva semana)
                 QuickActionsUpdater.refresh(context: modelContext, mode: settings.quickActionMode)
-                await NotificationManager.reschedule(settings) // recordatorios locales
+                await NotificationManager.reschedule(settings, lastWeighIn: health.latestWeighIn?.date) // recordatorios locales
                 handlePendingQuickAction() // arranque en frío desde el icono
+                exportData(.launch) // copia legible del histórico (Documents/Export)
             }
             .onChange(of: qaRouter.pendingMealID) { _, _ in handlePendingQuickAction() }
             // Auto-sync con Salud según el intervalo elegido (§5.2), solo en primer plano.
@@ -110,12 +120,20 @@ struct AppRoot: View {
                     Task {
                         await health.refreshOnForeground()
                         await foodTotals?.refreshToday()
+                        await WatchWorkoutImporter.sync(context: modelContext)
                         tryWeeklyGoalUpdate() // por si tocaba y no se aplicó en frío
+                        // Si el pesaje de hoy ya llegó a Salud, quitar el aviso de hoy.
+                        await NotificationManager.reschedule(settings, lastWeighIn: health.latestWeighIn?.date)
                     }
                 } else if newValue == .background {
                     // Al ir a segundo plano, dejar los shortcuts del icono al día.
                     QuickActionsUpdater.refresh(context: modelContext, mode: settings.quickActionMode)
+                    exportData(.background)
                 }
+            }
+            // Cualquier guardado en SwiftData deja pendiente la próxima exportación.
+            .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
+                DataExporter.hasUnexportedChanges = true
             }
             // Al cambiar de día (app abierta pasada la medianoche): recalcular hoy.
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
@@ -135,6 +153,11 @@ struct AppRoot: View {
                                               foodTotals: totals, weekday: settings.goalUpdateWeekday) {
             settings.goalFlash = "Objetivo de la semana actualizado: \(Fmt.int(t.kcal)) kcal · \(t.proteinG) g proteína."
         }
+    }
+
+    private func exportData(_ trigger: DataExporter.Trigger) {
+        guard let totals = foodTotals else { return }
+        DataExporter.exportIfDue(trigger, context: modelContext, health: health, foodTotals: totals)
     }
 
     /// Registra la comida elegida desde una Quick Action del icono.

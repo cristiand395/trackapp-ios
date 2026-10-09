@@ -177,6 +177,29 @@ struct GoalMathRegression {
         require(GoalCoherence.check(weightKg: 65, fatPct: 17, goalWeightKg: 68, goalFatPct: 16) == nil,
                 "un volumen limpio (más magra, misma grasa en kg) es coherente")
 
-        print("GoalMathRegression: 25 comprobaciones superadas")
+        // Registro a rachas: en 4 semanas no hay cobertura, pero 12 semanas con
+        // ~50 días y 14 pesajes sostienen el mantenimiento con la ventana larga.
+        var patchy: [String: Int] = [:]
+        for offset in 1...84 where (offset > 28 && offset % 4 != 0) || (offset <= 28 && offset % 3 == 0) {
+            patchy[key(daysAgo: offset)] = 2_400
+        }
+        let sparseWeights = stride(from: 82, through: 4, by: -6).map {
+            WeighIn(date: date(daysAgo: $0), weightKg: 65.85, bodyFatPct: 17.1)
+        }
+        require(AdaptiveMaintenance.estimate(kcalByDay: patchy, weighIns: sparseWeights, now: now) == nil,
+                "la ventana de 4 semanas no debe aceptar 9 días con comida")
+        let longEstimate = AdaptiveMaintenance.best(kcalByDay: patchy, weighIns: sparseWeights, now: now)
+        require(longEstimate?.windowDays == 84 && longEstimate?.maintenanceKcal == 2_400,
+                "12 semanas a rachas con peso estable deben dar la ingesta como mantenimiento")
+        let longResolved = MaintenanceResolver.resolve(
+            weightKg: 65.85, fatPct: 17.1, kcalByDay: patchy, weighIns: sparseWeights,
+            healthTDEE: 1_950, now: now)
+        require(longResolved?.source == .adaptive && longResolved?.kcal == 2_400,
+                "con la ventana larga válida no se debe caer al TDEE de Salud")
+        let tooSparse = patchy.filter { key, _ in patchy.keys.sorted().firstIndex(of: key)! % 2 == 0 }
+        require(AdaptiveMaintenance.best(kcalByDay: tooSparse, weighIns: sparseWeights, now: now) == nil,
+                "~25 días en 12 semanas no bastan para la ventana larga")
+
+        print("GoalMathRegression: 29 comprobaciones superadas")
     }
 }

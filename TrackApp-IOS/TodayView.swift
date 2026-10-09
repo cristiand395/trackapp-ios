@@ -167,6 +167,10 @@ struct TodayView: View {
                     sleepSegments: sleepSegments,
                     onTapSleep: { showSleepDetail = true })
 
+                // PESO
+                SectionHeader("Peso")
+                WeighInCard(week: WeighInWeekMath.compute(weighIns: health.weighIns))
+
                 SupplementsSection()
 
                 // COMIDAS

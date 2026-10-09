@@ -2,8 +2,13 @@
 //  NotificationManager.swift
 //  TrackApp-IOS
 //
-//  Recordatorios locales (sin servidor): registrar comidas al final del día y
-//  pesarse + medir cintura los lunes. Reprograma según las preferencias.
+//  Recordatorios locales (sin servidor): registrar comidas al final del día,
+//  pesarse cada mañana y medir la cintura el día de recálculo. Reprograma según
+//  las preferencias.
+//
+//  El pesaje diario se programa como avisos sueltos para los próximos 7 días
+//  (no uno repetido): así se puede quitar el de hoy en cuanto el pesaje llega a
+//  Salud, y no avisa a quien ya se ha pesado.
 //
 
 import Foundation
@@ -12,6 +17,8 @@ import UserNotifications
 enum NotificationManager {
     private static let mealID = "reminder.meal"
     private static let mondayID = "reminder.monday"
+    private static let weighPrefix = "reminder.weigh."
+    private static let weighDaysAhead = 7
 
     /// Pide permiso si aún no se ha decidido; devuelve si está autorizado.
     static func ensureAuthorized() async -> Bool {
@@ -28,12 +35,16 @@ enum NotificationManager {
     }
 
     /// Reprograma los recordatorios según las preferencias actuales.
+    /// - lastWeighIn: último pesaje conocido; si es de hoy, no se avisa hoy.
     @MainActor
-    static func reschedule(_ settings: AppSettings) async {
+    static func reschedule(_ settings: AppSettings, lastWeighIn: Date? = nil) async {
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [mealID, mondayID])
+        let pendingWeigh = await center.pendingNotificationRequests()
+            .map(\.identifier).filter { $0.hasPrefix(weighPrefix) }
+        center.removePendingNotificationRequests(withIdentifiers: [mealID, mondayID] + pendingWeigh)
 
-        guard settings.mealReminderEnabled || settings.mondayReminderEnabled else { return }
+        guard settings.mealReminderEnabled || settings.mondayReminderEnabled
+                || settings.weighInReminderEnabled else { return }
         guard await ensureAuthorized() else { return }
 
         if settings.mealReminderEnabled {
@@ -52,8 +63,34 @@ enum NotificationManager {
             dc.hour = h; dc.minute = m
             add(id: mondayID,
                 title: "Día de control 💪",
-                body: "Pésate y mide tu cintura: hoy se recalcula tu objetivo de la semana.",
+                body: settings.weighInReminderEnabled
+                    ? "Mide tu cintura: hoy se recalcula tu objetivo de la semana."
+                    : "Pésate y mide tu cintura: hoy se recalcula tu objetivo de la semana.",
                 trigger: UNCalendarNotificationTrigger(dateMatching: dc, repeats: true),
+                center: center)
+        }
+        if settings.weighInReminderEnabled {
+            scheduleWeighIns(at: settings.weighInReminderTime, lastWeighIn: lastWeighIn, center: center)
+        }
+    }
+
+    private static func scheduleWeighIns(at time: Date, lastWeighIn: Date?,
+                                         center: UNUserNotificationCenter) {
+        var cal = Calendar.current; cal.timeZone = .current
+        let now = Date()
+        let today = cal.startOfDay(for: now)
+        let weighedToday = lastWeighIn.map { cal.isDate($0, inSameDayAs: now) } ?? false
+        let (h, m) = hourMinute(time)
+        for offset in 0..<weighDaysAhead {
+            guard let day = cal.date(byAdding: .day, value: offset, to: today),
+                  let fire = cal.date(bySettingHour: h, minute: m, second: 0, of: day),
+                  fire > now else { continue }
+            if offset == 0 && weighedToday { continue }
+            let dc = cal.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
+            add(id: weighPrefix + dayKey(day, calendar: cal),
+                title: "Pésate al despertar",
+                body: "Después del baño y antes de comer o beber. La app usa la media de la semana, no el número de hoy.",
+                trigger: UNCalendarNotificationTrigger(dateMatching: dc, repeats: false),
                 center: center)
         }
     }
@@ -70,5 +107,10 @@ enum NotificationManager {
     private static func hourMinute(_ date: Date) -> (Int, Int) {
         let c = Calendar.current.dateComponents([.hour, .minute], from: date)
         return (c.hour ?? 21, c.minute ?? 0)
+    }
+
+    private static func dayKey(_ date: Date, calendar: Calendar) -> String {
+        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 }

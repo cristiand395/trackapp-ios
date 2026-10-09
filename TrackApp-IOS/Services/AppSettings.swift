@@ -89,6 +89,14 @@ final class AppSettings {
     var mondayReminderTime: Date {
         didSet { UserDefaults.standard.set(mondayReminderTime, forKey: "mondayReminderTime") }
     }
+    /// Pesaje diario al despertar: el motor de objetivo necesita pesajes densos
+    /// (un pesaje semanal no llega nunca a activar el mantenimiento adaptativo).
+    var weighInReminderEnabled: Bool {
+        didSet { UserDefaults.standard.set(weighInReminderEnabled, forKey: "weighInReminderEnabled") }
+    }
+    var weighInReminderTime: Date {
+        didSet { UserDefaults.standard.set(weighInReminderTime, forKey: "weighInReminderTime") }
+    }
     /// Día del recálculo automático del objetivo (numeración Calendar: 1=domingo…7=sábado).
     /// El recordatorio de pesaje/cintura sigue este mismo día.
     var goalUpdateWeekday: Int {
@@ -132,6 +140,8 @@ final class AppSettings {
         mealReminderTime = (UserDefaults.standard.object(forKey: "mealReminderTime") as? Date) ?? AppSettings.defaultTime(hour: 21)
         mondayReminderEnabled = UserDefaults.standard.bool(forKey: "mondayReminderEnabled")
         mondayReminderTime = (UserDefaults.standard.object(forKey: "mondayReminderTime") as? Date) ?? AppSettings.defaultTime(hour: 8)
+        weighInReminderEnabled = (UserDefaults.standard.object(forKey: "weighInReminderEnabled") as? Bool) ?? true
+        weighInReminderTime = (UserDefaults.standard.object(forKey: "weighInReminderTime") as? Date) ?? AppSettings.defaultTime(hour: 7)
         let storedWeekday = UserDefaults.standard.integer(forKey: "goalUpdateWeekday")
         goalUpdateWeekday = (1...7).contains(storedWeekday) ? storedWeekday : 2  // lunes por defecto
         avatarData = UserDefaults.standard.data(forKey: "avatarData")

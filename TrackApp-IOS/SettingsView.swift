@@ -81,7 +81,7 @@ struct SettingsView: View {
     }
 
     private var rawAdaptive: AdaptiveMaintenance.Result? {
-        AdaptiveMaintenance.estimate(kcalByDay: foodTotals.kcalByDay, weighIns: health.weighIns)
+        AdaptiveMaintenance.best(kcalByDay: foodTotals.kcalByDay, weighIns: health.weighIns)
     }
 
     /// Fuente única de mantenimiento. Descarta automáticamente cualquier TDEE que
@@ -156,6 +156,7 @@ struct SettingsView: View {
                     navRow("leaf.fill", "Mi alimentación base", "Ingredientes, comidas y suplementos que quieres en tu dieta") { PantryView() }
                     groupRow("bell.badge.fill", "Recordatorios", reminderRowSubtitle) { activeGroup = .reminders }
                     groupRow("slider.horizontal.3", "Preferencias de la app", "Apariencia, acciones rápidas y sincronización") { activeGroup = .app }
+                    navRow("icloud.and.arrow.up.fill", "Copia de datos", dataExportRowSubtitle) { DataExportView() }
                     groupRow("key.fill", "API keys", "Gemini y USDA (análisis de comida y macros)") { activeGroup = .keys }
                 }
             }
@@ -214,8 +215,13 @@ struct SettingsView: View {
         return "Última: \(LabPanelHeader.shortDate(latest.date)) · "
             + (flagged == 0 ? "todo en rango" : "\(flagged) a vigilar")
     }
+    private var dataExportRowSubtitle: String {
+        guard let last = DataExporter.lastExportAt else { return "Exporta tu histórico para consultarlo y guardarlo" }
+        return Date().timeIntervalSince(last) < 60 ? "Última copia: hace un momento" : "Última copia: \(Fmt.relative(last))"
+    }
     private var reminderRowSubtitle: String {
         let on = (settings.mealReminderEnabled ? 1 : 0) + (settings.mondayReminderEnabled ? 1 : 0)
+            + (settings.weighInReminderEnabled ? 1 : 0)
         return on == 0 ? "Desactivados" : "\(on) activo\(on == 1 ? "" : "s")"
     }
 
@@ -233,6 +239,7 @@ struct SettingsView: View {
                             waist: WaistTrendMath.compute(samples: health.waistSamples),
                             onAdjust: { showGoalSheet = true },
                             onLogWaist: { showWaistLog = true })
+                        CompositionHistoryCard(periods: CompositionHistoryMath.compute(weighIns: health.weighInHistory))
                         goalDerivedGrid
                         goalSection
                         measurementsSection
@@ -642,7 +649,7 @@ struct SettingsView: View {
                     }
                 }
                 if let a = adaptive {
-                    Text("Mantenimiento adaptativo ≈ \(Fmt.int(a.maintenanceKcal)) kcal, con \(a.loggedDays) días completos de ingesta (media \(Fmt.int(a.avgIntakeKcal)) kcal) y tendencia de peso \(Fmt.signed(a.weeklyWeightChangeKg)) kg/sem.")
+                    Text("Mantenimiento adaptativo ≈ \(Fmt.int(a.maintenanceKcal)) kcal, con \(a.loggedDays) días completos de ingesta en \(a.windowDays / 7) semanas (media \(Fmt.int(a.avgIntakeKcal)) kcal) y tendencia de peso \(Fmt.signed(a.weeklyWeightChangeKg)) kg/sem." + (a.windowDays > AdaptiveMaintenance.windowDays ? " Usa 12 semanas porque en las últimas 4 faltan días o pesajes: reacciona más despacio." : ""))
                         .font(.body(12))
                         .foregroundStyle(Color.brandText)
                     if a.nonFatGainIgnored {
@@ -668,7 +675,7 @@ struct SettingsView: View {
                 } else {
                     stepShiftNote
                     let coverage = AdaptiveMaintenance.coverage(kcalByDay: foodTotals.kcalByDay)
-                    Text("TDEE provisional de Salud. El adaptativo se activará con al menos \(AdaptiveMaintenance.minLoggedDays) días completos, ≥\(Int(AdaptiveMaintenance.minCompleteness * 100))% de cobertura y ~3 semanas de pesajes. Ahora: \(coverage.loggedDays)/\(AdaptiveMaintenance.minLoggedDays) días · \(Int((coverage.completeness * 100).rounded()))% de cobertura.")
+                    Text("TDEE provisional de Salud. El adaptativo se activará con \(AdaptiveMaintenance.minLoggedDays) días con comida en 4 semanas (≥\(Int(AdaptiveMaintenance.minCompleteness * 100))% de cobertura) y \(AdaptiveMaintenance.minWeighIns) pesajes, o con \(AdaptiveMaintenance.Window.long.minLoggedDays) días y \(AdaptiveMaintenance.Window.long.minWeighIns) pesajes en 12 semanas. Ahora, en 4 semanas: \(coverage.loggedDays)/\(AdaptiveMaintenance.minLoggedDays) días · \(Int((coverage.completeness * 100).rounded()))% de cobertura.")
                         .font(.body(12))
                         .foregroundStyle(Color.mutedForeground)
                     if let rejected = rawAdaptive, let bmr = maintenance?.bmr,
@@ -891,12 +898,35 @@ struct SettingsView: View {
 
                     Divider().overlay(Color.hairline)
 
-                    Toggle(isOn: $settings.mondayReminderEnabled) {
+                    Toggle(isOn: $settings.weighInReminderEnabled) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Pesaje y cintura (\(settings.goalUpdateDayName.lowercased()))")
+                            Text("Pesaje diario")
                                 .font(.body(14, weight: .medium))
                                 .foregroundStyle(Color.appForeground)
-                            Text("Cada \(settings.goalUpdateDayName.lowercased()): pésate y mide tu cintura; ese día se recalcula tu objetivo.")
+                            Text("Cada mañana, salvo si ya te has pesado. Con pesajes diarios el objetivo se ajusta a tu gasto real.")
+                                .font(.body(11))
+                                .foregroundStyle(Color.mutedForeground)
+                        }
+                    }
+                    .tint(Color.brandText)
+                    if settings.weighInReminderEnabled {
+                        DatePicker("Hora", selection: $settings.weighInReminderTime, displayedComponents: .hourAndMinute)
+                            .font(.body(14))
+                            .foregroundStyle(Color.appForeground)
+                    }
+
+                    Divider().overlay(Color.hairline)
+
+                    Toggle(isOn: $settings.mondayReminderEnabled) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(settings.weighInReminderEnabled
+                                 ? "Cintura (\(settings.goalUpdateDayName.lowercased()))"
+                                 : "Pesaje y cintura (\(settings.goalUpdateDayName.lowercased()))")
+                                .font(.body(14, weight: .medium))
+                                .foregroundStyle(Color.appForeground)
+                            Text(settings.weighInReminderEnabled
+                                 ? "Cada \(settings.goalUpdateDayName.lowercased()): mide tu cintura; ese día se recalcula tu objetivo."
+                                 : "Cada \(settings.goalUpdateDayName.lowercased()): pésate y mide tu cintura; ese día se recalcula tu objetivo.")
                                 .font(.body(11))
                                 .foregroundStyle(Color.mutedForeground)
                         }
@@ -914,10 +944,12 @@ struct SettingsView: View {
         .onChange(of: settings.mealReminderTime) { rescheduleReminders() }
         .onChange(of: settings.mondayReminderEnabled) { rescheduleReminders() }
         .onChange(of: settings.mondayReminderTime) { rescheduleReminders() }
+        .onChange(of: settings.weighInReminderEnabled) { rescheduleReminders() }
+        .onChange(of: settings.weighInReminderTime) { rescheduleReminders() }
     }
 
     private func rescheduleReminders() {
-        Task { await NotificationManager.reschedule(settings) }
+        Task { await NotificationManager.reschedule(settings, lastWeighIn: health.latestWeighIn?.date) }
     }
 
     // MARK: - Ciclo del objetivo semanal

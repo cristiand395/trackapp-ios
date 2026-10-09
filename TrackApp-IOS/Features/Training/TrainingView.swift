@@ -255,6 +255,8 @@ struct TrainingView: View {
         var parts: [String] = [Fmt.shortDate(w.date), w.kind.label]
         if workSets > 0 { parts.append("\(workSets) series") }
         if let d = w.durationMin { parts.append("\(d) min") }
+        if let k = w.activeKcal { parts.append("\(k) kcal") }
+        if w.isFromWatch { parts.append("⌚︎") }
         return parts.joined(separator: " · ")
     }
 
@@ -327,6 +329,10 @@ struct WorkoutDetailSheet: View {
                          (workout.durationMin.map { " · \($0) min" } ?? ""))
                         .font(.body(13)).foregroundStyle(Color.mutedForeground)
 
+                    if workout.isFromWatch {
+                        watchSummary
+                    }
+
                     if workout.kind == .movilidad && groups.isEmpty {
                         mobilitySummary
                     }
@@ -381,12 +387,53 @@ struct WorkoutDetailSheet: View {
             }
             .confirmationDialog("¿Borrar esta sesión?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Borrar", role: .destructive) {
+                    // Que el reloj no la vuelva a traer en la próxima sincronización.
+                    if let hk = workout.healthKitID { WatchWorkoutImporter.forget(hk) }
                     context.delete(workout)
                     try? context.save()
                     onDeleted()
                 }
                 Button("Cancelar", role: .cancel) {}
             }
+        }
+    }
+
+    /// Lo que midió el Apple Watch. Sin series, explica cómo añadirlas.
+    private var watchSummary: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Image(systemName: "applewatch")
+                        .foregroundStyle(Color.brand)
+                    Text("Apple Watch · \(workout.watchActivity ?? workout.kind.label)")
+                        .font(.body(14, weight: .semibold))
+                        .foregroundStyle(Color.appForeground)
+                }
+                HStack(spacing: 18) {
+                    watchStat("Duración", workout.durationMin.map { "\($0) min" })
+                    watchStat("Kcal activas", workout.activeKcal.map { Fmt.int($0) })
+                    watchStat("FC media", workout.avgHeartRate.map { "\($0)" })
+                    watchStat("FC máx.", workout.maxHeartRate.map { "\($0)" })
+                }
+                if groups.isEmpty {
+                    Text("El reloj no sabe qué ejercicios hiciste. Si quieres seguir tu fuerza, escribe el resumen en Registrar sesión: las series se guardan dentro de esta sesión.")
+                        .font(.body(12))
+                        .foregroundStyle(Color.mutedForeground)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private func watchStat(_ label: String, _ value: String?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label.uppercased())
+                .font(.body(10, weight: .medium))
+                .foregroundStyle(Color.mutedForeground)
+            Text(value ?? Fmt.dash)
+                .font(.body(15, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(Color.appForeground)
         }
     }
 

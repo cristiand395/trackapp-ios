@@ -206,10 +206,21 @@ final class WorkoutDraft: Identifiable {
     @MainActor
     @discardableResult
     func save(context: ModelContext) throws -> Workout {
-        let workout = Workout(date: date, name: autoName, kind: kind,
+        let workout: Workout
+        if let watch = try Self.watchSessionToFill(near: date, context: context) {
+            // El Apple Watch ya registró esta sesión: las series van dentro de
+            // ella (con su pulso y sus kcal) en vez de duplicarla.
+            workout = watch
+            workout.name = autoName
+            workout.kind = kind
+            if workout.durationMin == nil { workout.durationMin = durationMin }
+            if !notes.isEmpty { workout.notes = notes }
+        } else {
+            workout = Workout(date: date, name: autoName, kind: kind,
                               durationMin: durationMin, intensity: intensity, areas: areas,
                               notes: notes.isEmpty ? nil : notes)
-        context.insert(workout)
+            context.insert(workout)
+        }
 
         // 1) Resolver o crear el ejercicio del banco de cada entrada.
         var resolved: [UUID: GymExercise] = [:]
@@ -258,6 +269,20 @@ final class WorkoutDraft: Identifiable {
         }
         try context.save()
         return workout
+    }
+
+    /// Sesión del Apple Watch del mismo día, aún sin series, la más cercana en
+    /// hora a `date`.
+    @MainActor
+    static func watchSessionToFill(near date: Date, context: ModelContext) throws -> Workout? {
+        var cal = Calendar.current; cal.timeZone = .current
+        let start = cal.startOfDay(for: date)
+        guard let end = cal.date(byAdding: .day, value: 1, to: start) else { return nil }
+        let sameDay = try context.fetch(FetchDescriptor<Workout>(
+            predicate: #Predicate { $0.date >= start && $0.date < end }))
+        return sameDay
+            .filter { $0.isFromWatch && $0.sets.isEmpty }
+            .min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
     }
 
     /// Busca por nombre canónico exacto (sin tildes ni mayúsculas).

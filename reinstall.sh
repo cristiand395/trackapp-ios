@@ -9,6 +9,11 @@ cd "$(dirname "$0")"
 DEVICE="YOUR-DEVICE-UDID"   # my-iphone
 BUNDLE="dev.cristiandavila.track.TrackApp-IOS"
 
+# Copia de seguridad de los datos ANTES de instalar: un cambio de esquema que no
+# migre aparta el almacén en el iPhone. No bloquea la instalación si falla.
+echo "▸ Copiando datos del iPhone al Mac…"
+tools/pull-data.sh | tail -2 || echo "  · aviso: no se pudo copiar (se instala igualmente)"
+
 # Fuerza un perfil de firma NUEVO (reinicia de verdad los 7 días de la cuenta gratuita).
 # Xcode reutiliza el perfil vigente si existe; al borrar el de esta app, -allowProvisioningUpdates
 # genera uno fresco. Solo afecta al Mac: la app ya instalada en el iPhone conserva el suyo.
