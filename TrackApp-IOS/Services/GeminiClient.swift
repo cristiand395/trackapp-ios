@@ -53,6 +53,14 @@ struct GeminiClient {
     private let fallbackModels = ["gemini-3.7-flash", "gemini-3.6-flash"]
     // Estados que indican saturación o cuota agotada, no un error de la petición.
     private static let retryableStatuses: Set<Int> = [429, 500, 503, 504]
+    // Las fotos con thinking MEDIUM pueden pasar de los 60 s por defecto de
+    // URLSession.shared; con 90 s por intento hay margen sin colgar la UI.
+    private static let session: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 90
+        config.timeoutIntervalForResource = 180
+        return URLSession(configuration: config)
+    }()
 
     static func fromKeychain() -> GeminiClient? {
         guard let key = KeychainStore.get(.gemini)?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -487,7 +495,11 @@ struct GeminiClient {
         attempts += fallbackModels.filter { $0 != primary }.map { ($0, 1) }
 
         var lastError: Error = GeminiError.badResponse
+        var timedOutModels: Set<String> = []
         for attempt in attempts {
+            // Si un modelo ya agotó el tiempo, repetirlo solo alarga la espera:
+            // se pasa directamente al siguiente modelo de respaldo.
+            if timedOutModels.contains(attempt.model) { continue }
             if attempt.delay > 0 { try await Task.sleep(nanoseconds: attempt.delay * 1_000_000_000) }
             var req = URLRequest(url: endpoint(model: attempt.model))
             req.httpMethod = "POST"
@@ -495,7 +507,14 @@ struct GeminiClient {
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             req.httpBody = payload
 
-            let (data, response) = try await URLSession.shared.data(for: req)
+            let data: Data, response: URLResponse
+            do {
+                (data, response) = try await Self.session.data(for: req)
+            } catch let error as URLError where error.code == .timedOut {
+                timedOutModels.insert(attempt.model)
+                lastError = error
+                continue
+            }
             guard let http = response as? HTTPURLResponse else { throw GeminiError.badResponse }
             if (200..<300).contains(http.statusCode) { return data }
             lastError = mapError(status: http.statusCode, data: data)

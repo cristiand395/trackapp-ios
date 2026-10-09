@@ -415,7 +415,7 @@ struct FoodView: View {
 
     private func analyzePhoto() {
         clearError()
-        guard let img = photoImage, let data = img.jpegData(compressionQuality: 0.7) else {
+        guard let img = photoImage, let data = img.uploadJPEG(quality: 0.8) else {
             errorMessage = "Selecciona una foto"; return
         }
         isAnalyzing = true
@@ -430,7 +430,7 @@ struct FoodView: View {
     /// borrador anclado por-100g con selector de gramos (como el barcode).
     private func analyzeLabelPhoto() {
         clearError()
-        guard let img = photoImage, let data = img.jpegData(compressionQuality: 0.85) else {
+        guard let img = photoImage, let data = img.uploadJPEG(quality: 0.9) else {
             errorMessage = "Selecciona una foto"; return
         }
         guard let gemini = GeminiClient.fromKeychain() else {
@@ -496,4 +496,22 @@ struct FoodView: View {
         .environment(AppSettings())
         .environment(FoodTotalsStore(context: container.mainContext))
         .modelContainer(container)
+}
+
+private extension UIImage {
+    /// JPEG para Gemini con el lado largo limitado a 2048 px. La foto de cámara
+    /// a resolución completa (12-48 MP) pesa varios MB en base64 y alarga la
+    /// subida sin aportar detalle: Gemini reescala la imagen igualmente.
+    func uploadJPEG(quality: CGFloat, maxDimension: CGFloat = 2048) -> Data? {
+        let longest = max(size.width, size.height)
+        guard longest > maxDimension else { return jpegData(compressionQuality: quality) }
+        let scale = maxDimension / longest
+        let target = CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        let resized = UIGraphicsImageRenderer(size: target, format: format).image { _ in
+            draw(in: CGRect(origin: .zero, size: target))
+        }
+        return resized.jpegData(compressionQuality: quality)
+    }
 }
