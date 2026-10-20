@@ -43,4 +43,14 @@ enum WaistTrendMath {
         }
         return t
     }
+
+    /// Tendencia en cm/semana para el motor de objetivo, solo con las medidas de la
+    /// ventana larga del mantenimiento. Con todo el histórico (180 días) una bajada
+    /// antigua tapaba una subida reciente y el motor no leía como grasa un volumen que sí lo era.
+    // shortcut: con la ventana de 28 días la cintura sigue mirando 84 (se mide ~1 vez al mes); si se mide cada semana, que use la ventana del peso.
+    static func enginePerWeek(samples: [WaistSample], now: Date = Date()) -> Double? {
+        let start = now.addingTimeInterval(-Double(AdaptiveMaintenance.Window.long.days) * 86_400)
+        return compute(samples: samples.filter { $0.date >= start && $0.date <= now })
+            .slopeCmPerDay.map { $0 * 7 }
+    }
 }

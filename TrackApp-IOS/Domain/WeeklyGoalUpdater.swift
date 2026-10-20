@@ -44,8 +44,7 @@ enum WeeklyGoalUpdater {
             neckCm: profile.neckCm, heightCm: profile.heightCm)
         guard let fat = BodyFat.blended(bia: health.latestWeighIn?.bodyFatPct, navy: navy) else { return nil }
 
-        let wt = WaistTrendMath.compute(samples: health.waistSamples)
-        let waistPerWeek = wt.slopeCmPerDay.map { $0 * 7 } // sin redondeos intermedios
+        let waistPerWeek = WaistTrendMath.enginePerWeek(samples: health.waistSamples, now: now)
 
         guard let maintenance = MaintenanceResolver.resolve(
             weightKg: w, fatPct: fat,

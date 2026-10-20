@@ -76,7 +76,7 @@ struct SettingsView: View {
 
     /// Tendencia de cintura en cm/semana (para el guardarraíl del objetivo).
     private var waistCmPerWeek: Double? {
-        WaistTrendMath.compute(samples: health.waistSamples).slopeCmPerDay.map { $0 * 7 }
+        WaistTrendMath.enginePerWeek(samples: health.waistSamples)
     }
 
     private var rawAdaptive: AdaptiveMaintenance.Result? {

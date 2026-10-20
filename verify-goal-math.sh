@@ -12,6 +12,7 @@ xcrun swiftc \
   TrackApp-IOS/Domain/AdaptiveGoal.swift \
   TrackApp-IOS/Domain/TrendFilter.swift \
   TrackApp-IOS/Domain/WeightTrend.swift \
+  TrackApp-IOS/Domain/WaistTrend.swift \
   TrackApp-IOS/Domain/AdaptiveMaintenance.swift \
   TrackApp-IOS/Domain/MaintenanceResolver.swift \
   TrackApp-IOS/Domain/ActivityBurn.swift \

@@ -200,6 +200,14 @@ struct GoalMathRegression {
         require(AdaptiveMaintenance.best(kcalByDay: tooSparse, weighIns: sparseWeights, now: now) == nil,
                 "~25 días en 12 semanas no bastan para la ventana larga")
 
-        print("GoalMathRegression: 29 comprobaciones superadas")
+        // Cintura: una bajada de hace meses no debe tapar la subida de las últimas semanas.
+        let waist = [(170, 88.0), (150, 87), (130, 86), (110, 85), (95, 84), (80, 83), (50, 84), (20, 85)]
+            .map { WaistSample(id: UUID(), date: date(daysAgo: $0.0), cm: $0.1) }
+        require((WaistTrendMath.compute(samples: waist).slopeCmPerDay ?? 0) < 0,
+                "con todo el histórico la cintura baja (el caso que confundía al motor)")
+        require((WaistTrendMath.enginePerWeek(samples: waist, now: now) ?? 0) > 0,
+                "el motor debe ver la subida reciente de cintura")
+
+        print("GoalMathRegression: 31 comprobaciones superadas")
     }
 }

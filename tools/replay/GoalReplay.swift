@@ -117,7 +117,7 @@ struct GoalReplay {
             let navy = BodyFat.navyMale(waistCm: waist.max(by: { $0.date < $1.date })?.cm,
                                         neckCm: export.profile?.neckCm, heightCm: export.profile?.heightCm)
             let fat = BodyFat.blended(bia: latest?.bodyFatPct, navy: navy)
-            let waistPerWeek = WaistTrendMath.compute(samples: waist).slopeCmPerDay.map { $0 * 7 }
+            let waistPerWeek = WaistTrendMath.enginePerWeek(samples: waist, now: now)
             let coverage = AdaptiveMaintenance.coverage(kcalByDay: kcalByDay, now: now)
             let inWindow = weighIns.filter { $0.date >= daysBefore(AdaptiveMaintenance.windowDays, now) }.count
             let last7: [Int] = (1...7).compactMap { kcalByDay[key(daysBefore($0, now))] }

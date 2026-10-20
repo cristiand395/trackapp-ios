@@ -185,7 +185,7 @@ enum DataExporter {
             neckCm: profile?.neckCm, heightCm: profile?.heightCm)
         let fat = BodyFat.blended(bia: latest?.bodyFatPct, navy: navy)
         let wt = WaistTrendMath.compute(samples: health.waistSamples)
-        let waistPerWeek = wt.slopeCmPerDay.map { $0 * 7 }
+        let waistPerWeek = WaistTrendMath.enginePerWeek(samples: health.waistSamples, now: now)
         let tdee = health.averageTDEE()
         let comp = health.compositionTrend()
         let cov = AdaptiveMaintenance.coverage(kcalByDay: foodTotals.kcalByDay, now: now)
