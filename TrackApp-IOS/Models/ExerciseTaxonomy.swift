@@ -400,11 +400,4 @@ enum EccentricMode: String, Codable, CaseIterable, Identifiable {
         case .negativesOnly: "Solo negativas"
         }
     }
-    var shortLabel: String {
-        switch self {
-        case .normal: ""
-        case .controlled: "EXC"
-        case .negativesOnly: "NEG"
-        }
-    }
 }

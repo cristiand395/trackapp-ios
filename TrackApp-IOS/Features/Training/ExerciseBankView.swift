@@ -33,8 +33,8 @@ struct ExerciseBankView: View {
     private var isSearching: Bool { !search.trimmingCharacters(in: .whitespaces).isEmpty }
 
     /// Secciones por grupo del músculo con más implicación.
-    private var sections: [(group: MuscleGroup?, items: [GymExercise])] {
-        let grouped = Dictionary(grouping: filtered) { $0.involvement.first?.muscle.group }
+    private func sections(_ items: [GymExercise]) -> [(group: MuscleGroup?, items: [GymExercise])] {
+        let grouped = Dictionary(grouping: items) { $0.involvement.first?.muscle.group }
         var out: [(MuscleGroup?, [GymExercise])] = MuscleGroup.allCases.compactMap { g in
             grouped[g].map { (g, $0) }
         }
@@ -48,6 +48,7 @@ struct ExerciseBankView: View {
     }
 
     var body: some View {
+        let filtered = self.filtered   // la búsqueda difusa, una vez por render
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("\(exercises.count) ejercicios. Busca por cualquier nombre (español, inglés, el de tu gym): los alias cuentan.")
@@ -93,7 +94,7 @@ struct ExerciseBankView: View {
                             }
                         }
                     } else {
-                    ForEach(sections, id: \.group) { section in
+                    ForEach(sections(filtered), id: \.group) { section in
                         VStack(alignment: .leading, spacing: 6) {
                             Text("\((section.group?.label ?? "Sin músculos").uppercased()) · \(section.items.count)")
                                 .font(.body(11, weight: .semibold)).tracking(0.8)
@@ -224,15 +225,14 @@ struct ExerciseBankView: View {
             }
         }
         guard let gemini = GeminiClient.fromKeychain() else {
-            errorMessage = "Configura tu API key de Gemini en Ajustes."
+            errorMessage = GeminiError.missingKey.errorDescription
             return
         }
-        let name = search.trimmingCharacters(in: .whitespaces)
-        guard !name.isEmpty else { return }
+        guard !typed.isEmpty else { return }
         isMatching = true
         Task {
             do {
-                switch try await ExerciseCreator.resolve(typed: name, force: force,
+                switch try await ExerciseCreator.resolve(typed: typed, force: force,
                                                          exercises: exercises, gemini: gemini) {
                 case .askDuplicate(let prompt): duplicate = prompt
                 case .created(let entry): insert(entry)
@@ -268,8 +268,7 @@ struct ExerciseEditorSheet: View {
     private var fingerprint: [String] {
         [exercise.name, exercise.aliases.joined(separator: "|"), exercise.kindRaw,
          exercise.equipmentRaw, exercise.family ?? "",
-         zip(exercise.involvementMusclesRaw, exercise.involvementPcts).map { "\($0)\($1)" }.joined(separator: ","),
-         String(exercise.incrementKg)]
+         zip(exercise.involvementMusclesRaw, exercise.involvementPcts).map { "\($0)\($1)" }.joined(separator: ",")]
     }
 
     var body: some View {
@@ -349,10 +348,7 @@ struct ExerciseEditorSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Listo") {
-                        commitEdits()
-                        onDone()
-                    }
+                    Button("Listo", action: onDone)   // guarda en onDisappear
                 }
             }
             .onAppear {

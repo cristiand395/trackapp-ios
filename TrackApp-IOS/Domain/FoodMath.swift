@@ -115,6 +115,5 @@ enum FoodMath {
     static let rations: [Double] = [0.5, 1, 2]
     /// Presets de gramos para suplementos.
     static let gramPresets: [Int] = [15, 30, 50]
-    static let supplementRefG = 100
     static let maxFoodItems = 25
 }

@@ -21,20 +21,6 @@ enum ExerciseLogFormat {
             ? (seconds % 60 == 0 ? "\(seconds / 60) min" : String(format: "%d:%02d", seconds / 60, seconds % 60))
             : "\(seconds) s"
     }
-
-    /// "3 series · 40 kg × 10" (la serie de trabajo más pesada).
-    static func summary(_ e: DraftExercise) -> String {
-        let work = e.sets.filter { !$0.isWarmup }
-        var parts = ["\(work.count) serie\(work.count == 1 ? "" : "s")"]
-        if let top = work.max(by: { ($0.weightKg ?? 0) < ($1.weightKg ?? 0) }) {
-            var line: [String] = []
-            if let w = top.weightKg, w > 0 { line.append("\(Fmt.decimal(w)) kg") }
-            if let r = top.reps { line.append("\(r)") }
-            if let h = top.holdSeconds { line.append("\(h) s") }
-            if !line.isEmpty { parts.append(line.joined(separator: " × ")) }
-        }
-        return parts.joined(separator: " · ")
-    }
 }
 
 // MARK: - Paginador de bloques
@@ -103,6 +89,10 @@ struct BlockLogPage: View {
 
     private var group: [DraftExercise] { block.entryIDs.compactMap(draft.entry) }
     private var rounds: Int { group.map(\.sets.count).max() ?? 0 }
+    /// Id de cada ronda (el de su primera serie): al borrar una, las demás conservan su estado.
+    private var roundIDs: [UUID] {
+        (0..<rounds).compactMap { r in group.first { r < $0.sets.count }?.sets[r].id }
+    }
     private var rest: Int { draft.restSeconds[block.id] ?? WorkoutDraft.defaultSupersetRest }
 
     var body: some View {
@@ -231,7 +221,7 @@ struct BlockLogPage: View {
 
         restControl
 
-        ForEach(0..<rounds, id: \.self) { r in
+        ForEach(Array(roundIDs.enumerated()), id: \.element) { r, _ in
             Card(padding: 16) {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
@@ -423,7 +413,7 @@ struct RestRow: View {
                         .font(.body(16, weight: .semibold))
                         .foregroundStyle(startedAt == nil ? Color.appForeground : Color.primaryForeground)
                         .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(startedAt == nil ? Color.muted : Color.brandPrimary, in: .rect(cornerRadius: 14))
+                        .background(startedAt == nil ? Color.muted : Color.brand, in: .rect(cornerRadius: 14))
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 18)
@@ -558,7 +548,7 @@ struct BigNumberField: View {
 
     private static func format(_ v: Double?, decimal: Bool) -> String {
         guard let v else { return "" }
-        return decimal ? Fmt.decimal(v) : String(Int(v))
+        return decimal ? PlateCalculator.kg(v) : String(Int(v))
     }
 }
 
@@ -582,7 +572,7 @@ struct TempoField: View {
                 .overlay(alignment: .bottom) {
                     // Qué es cada número, bajo los dígitos.
                     HStack(spacing: 0) {
-                        ForEach(["baja", "pausa", "sube", "pausa"], id: \.self) { phase in
+                        ForEach(Array(["baja", "pausa", "sube", "pausa"].enumerated()), id: \.offset) { _, phase in
                             Text(phase).frame(maxWidth: .infinity)
                         }
                     }

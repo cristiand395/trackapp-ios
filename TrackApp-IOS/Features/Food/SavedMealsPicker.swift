@@ -22,13 +22,16 @@ struct SavedMealsPicker: View {
 
     @State private var search = ""
 
-    private var items: [SavedMeal] {
-        let base = allMeals.filter { $0.kind == kind }
-        guard !search.isEmpty else { return base }
-        return base.filter { $0.name.localizedCaseInsensitiveContains(search) }
-    }
+    private var ofKind: [SavedMeal] { allMeals.filter { $0.kind == kind } }
+    private var showSearch: Bool { ofKind.count > 6 }
+    /// Sin buscador visible no se filtra: si se borran guardados con una búsqueda
+    /// puesta, la lista quedaría vacía sin forma de limpiarla.
+    private var isSearching: Bool { showSearch && !search.isEmpty }
 
-    private var showSearch: Bool { allMeals.filter { $0.kind == kind }.count > 6 }
+    private var items: [SavedMeal] {
+        guard isSearching else { return ofKind }
+        return ofKind.filter { $0.name.localizedStandardContains(search) }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -91,7 +94,7 @@ struct SavedMealsPicker: View {
     }
 
     private var emptyMessage: String {
-        if !search.isEmpty { return "Sin resultados." }
+        if isSearching { return "Sin resultados." }
         return kind == .supplement
             ? "Aún no tienes suplementos. Créalos con sus valores por 100g desde Gestionar."
             : "Aún no tienes comidas guardadas. Analiza una comida y marca «Guardar como favorito», o créala desde Gestionar."

@@ -65,7 +65,7 @@ struct TodayGoalSheet: View {
 
                     SectionHeader("Balance de 7 días")
                     Card {
-                        WeeklyBalanceView(balance: balance, hasGoal: true)
+                        WeeklyBalanceView(balance: balance)
                     }
                 }
                 .padding(20)

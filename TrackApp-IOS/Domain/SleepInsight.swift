@@ -23,7 +23,6 @@ struct SleepInsight: Equatable {
 enum SleepAnalytics {
     static let targetMin = 420   // 7 h — mínimo recomendado
     static let goodMin = 450     // 7,5 h
-    static let idealMin = 480    // 8 h
 
     /// - nights: minutos dormidos de cada noche registrada en la ventana.
     /// - lastNight: minutos de anoche (hoy), si hay dato.

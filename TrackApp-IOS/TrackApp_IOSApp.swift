@@ -15,7 +15,7 @@ struct TrackApp_IOSApp: App {
     @State private var health = HealthMetricsStore()
     @State private var router = AppRouter()
     @State private var coachHub = CoachHub()
-    @Environment(\.scenePhase) private var scenePhase
+    @State private var foodTotals: FoodTotalsStore
 
     let container: ModelContainer = {
         let types: [any PersistentModel.Type] = [
@@ -55,6 +55,9 @@ struct TrackApp_IOSApp: App {
         }
     }()
 
+    // Un solo store desde el arranque: antes se creaba uno desechable en cada render hasta que corría .task.
+    init() { _foodTotals = State(initialValue: FoodTotalsStore(context: container.mainContext)) }
+
     var body: some Scene {
         WindowGroup {
             AppRoot()
@@ -62,17 +65,9 @@ struct TrackApp_IOSApp: App {
                 .environment(health)
                 .environment(router)
                 .environment(coachHub)
+                .environment(foodTotals)
                 .tint(Color.brand)
                 .preferredColorScheme(settings.appearance.colorScheme)
-                .task {
-                    await health.requestAuthorization()
-                    await health.refresh()
-                }
-                .onChange(of: scenePhase) { oldValue, newValue in
-                    if newValue == .active {
-                        Task { await health.refreshOnForeground() }
-                    }
-                }
         }
         .modelContainer(container)
     }
@@ -80,7 +75,7 @@ struct TrackApp_IOSApp: App {
 
 struct AppRoot: View {
     @Environment(\.modelContext) private var modelContext
-    @State private var foodTotals: FoodTotalsStore? = nil
+    @Environment(FoodTotalsStore.self) private var foodTotals
     @State private var qaRouter = QuickActionRouter.shared
     @Environment(\.scenePhase) private var scenePhase
     @Environment(HealthMetricsStore.self) private var health
@@ -89,13 +84,12 @@ struct AppRoot: View {
 
     var body: some View {
         RootTabView()
-            .environment(foodTotals ?? FoodTotalsStore(context: modelContext))
             .task {
-                if foodTotals == nil { foodTotals = FoodTotalsStore(context: modelContext) }
                 ExerciseSeeder.runIfNeeded(context: modelContext) // banco de ejercicios precargado
                 LabSeeder.runIfNeeded(context: modelContext)      // analíticas de LabSeed.json (local)
-                await foodTotals?.refreshToday()
-                await foodTotals?.refreshRecent(daysBack: 90)
+                await foodTotals.refreshToday()
+                await foodTotals.refreshRecent(daysBack: 90)
+                await health.requestAuthorization()
                 await health.refresh() // pesajes cargados ANTES de decidir el objetivo semanal
                 await WatchWorkoutImporter.sync(context: modelContext) // sesiones del Apple Watch
                 tryWeeklyGoalUpdate()  // actualización semanal (lunes / nueva semana)
@@ -112,14 +106,14 @@ struct AppRoot: View {
                     try? await Task.sleep(for: .seconds(secs))
                     guard scenePhase == .active else { continue }
                     await health.refresh()
-                    await foodTotals?.refreshToday()
+                    await foodTotals.refreshToday()
                 }
             }
             .onChange(of: scenePhase) { _, newValue in
                 if newValue == .active {
                     Task {
-                        await health.refreshOnForeground()
-                        await foodTotals?.refreshToday()
+                        await health.refresh()
+                        await foodTotals.refreshToday()
                         await WatchWorkoutImporter.sync(context: modelContext)
                         tryWeeklyGoalUpdate() // por si tocaba y no se aplicó en frío
                         // Si el pesaje de hoy ya llegó a Salud, quitar el aviso de hoy.
@@ -138,9 +132,9 @@ struct AppRoot: View {
             // Al cambiar de día (app abierta pasada la medianoche): recalcular hoy.
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
                 Task {
-                    await health.refreshOnForeground()
-                    await foodTotals?.refreshToday()
-                    await foodTotals?.refreshRecent(daysBack: 90)
+                    await health.refresh()
+                    await foodTotals.refreshToday()
+                    await foodTotals.refreshRecent(daysBack: 90)
                 }
             }
     }
@@ -148,24 +142,20 @@ struct AppRoot: View {
     /// Aplica la actualización semanal del objetivo si corresponde (idempotente:
     /// solo actúa una vez por semana ISO y si hay mantenimiento real).
     private func tryWeeklyGoalUpdate() {
-        guard let totals = foodTotals else { return }
         if let t = WeeklyGoalUpdater.runIfDue(context: modelContext, health: health,
-                                              foodTotals: totals, weekday: settings.goalUpdateWeekday) {
+                                              foodTotals: foodTotals, weekday: settings.goalUpdateWeekday) {
             settings.goalFlash = "Objetivo de la semana actualizado: \(Fmt.int(t.kcal)) kcal · \(t.proteinG) g proteína."
         }
     }
 
     private func exportData(_ trigger: DataExporter.Trigger) {
-        guard let totals = foodTotals else { return }
-        DataExporter.exportIfDue(trigger, context: modelContext, health: health, foodTotals: totals)
+        DataExporter.exportIfDue(trigger, context: modelContext, health: health, foodTotals: foodTotals)
     }
 
     /// Registra la comida elegida desde una Quick Action del icono.
     private func handlePendingQuickAction() {
         guard let id = qaRouter.pendingMealID else { return }
-        let totals = foodTotals ?? FoodTotalsStore(context: modelContext)
-        if foodTotals == nil { foodTotals = totals }
-        QuickMealLogger.log(mealID: id, context: modelContext, foodTotals: totals, tabRouter: tabRouter)
+        QuickMealLogger.log(mealID: id, context: modelContext, foodTotals: foodTotals, tabRouter: tabRouter)
         qaRouter.pendingMealID = nil
     }
 }

@@ -30,13 +30,9 @@ struct WaistLogView: View {
                         HStack {
                             Text("Cintura").font(.body(15))
                             Spacer()
-                            TextField("cm", value: $cm, format: .number.precision(.fractionLength(0...1)))
-                                .keyboardType(.decimalPad)
+                            LabeledDecimalField(value: $cm)
                                 .multilineTextAlignment(.trailing)
-                                .monospacedDigit()
-                                .frame(width: 80)
-                                .padding(.horizontal, 8).padding(.vertical, 6)
-                                .background(Color.muted, in: .rect(cornerRadius: 10))
+                                .frame(width: 96)
                             Text("cm").foregroundStyle(Color.mutedForeground)
                         }
                         DatePicker("Fecha", selection: $date, in: ...Date(), displayedComponents: .date)

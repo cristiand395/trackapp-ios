@@ -21,9 +21,6 @@ enum ExerciseSearch {
     struct Hit<ID: Hashable>: Equatable {
         let id: ID
         let score: Int
-        /// Texto que produjo la coincidencia (nombre o alias).
-        let matched: String
-        let matchedAlias: Bool
     }
 
     /// Puntuaciones de referencia (más alto = mejor).
@@ -51,7 +48,7 @@ enum ExerciseSearch {
                 guard s > 0 else { continue }
                 if !isAlias { s += 20 }   // a igualdad, el nombre canónico gana
                 if best == nil || s > best!.score {
-                    best = Hit(id: entry.id, score: s, matched: text, matchedAlias: isAlias)
+                    best = Hit(id: entry.id, score: s)
                 }
             }
             if let best { hits.append(best) }
@@ -195,7 +192,7 @@ enum ExerciseSearch {
         ]
 
         /// Singular aproximado: "flexiones" → "flexion", "mancuernas" → "mancuerna".
-        static func singular(_ w: String) -> String {
+        nonisolated static func singular(_ w: String) -> String {
             guard w.count > 3 else { return w }
             if w.hasSuffix("ones") || w.hasSuffix("res") || w.hasSuffix("les") || w.hasSuffix("ces") {
                 return w.hasSuffix("ces") ? String(w.dropLast(3)) + "z" : String(w.dropLast(2))

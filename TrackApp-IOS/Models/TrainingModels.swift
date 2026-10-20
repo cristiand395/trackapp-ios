@@ -86,15 +86,6 @@ final class GymExercise {
         }
     }
     var primaryMuscles: [Muscle] { involvement.primary }
-    var secondaryMuscles: [Muscle] { involvement.secondary }
-
-    /// ¿El texto coincide con el nombre o cualquiera de los alias?
-    func matches(_ query: String) -> Bool {
-        let q = query.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-        func norm(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current) }
-        if norm(name).contains(q) { return true }
-        return aliases.contains { norm($0).contains(q) }
-    }
 
     init(id: UUID = UUID(), name: String, aliases: [String] = [], kind: ExerciseKind = .pesas,
          involvement: [MuscleShare] = [], equipment: Equipment = .otro,

@@ -19,8 +19,6 @@ struct DayMetrics: Identifiable, Hashable {
     var hrvMs: Double?          // variabilidad de FC (SDNN, ms)
     var sleepMinutes: Int?
     var sleepSegments: Int?   // tramos en que se partió la noche
-    var weightKg: Double?
-    var bodyFatPct: Double?
 
     var id: String { date }
 }
@@ -40,8 +38,6 @@ struct DayBalance: Identifiable, Hashable {
 struct WeekBalance {
     var status: BalanceStatus = .insufficient
     var net: Int?
-    var weekdayNet: Int?
-    var weekendNet: Int?
     var loggedDays: Int = 0
     var totalDays: Int = 7
     var days: [DayBalance] = []
@@ -63,26 +59,6 @@ struct CompositionTrend {
     var weightChangeKg: Double?
     var fatMassChangeKg: Double?
     var leanMassChangeKg: Double?
-}
-
-// MARK: - Objetivo del día ajustado (§6.2)
-
-struct TodayEnergy {
-    var eatenKcal: Int = 0
-    var baseGoalKcal: Int?
-    var activityBonus: Int = 0
-    var activeKcalToday: Int?
-    var avgActiveKcal: Int?
-
-    var adjustedGoalKcal: Int? {
-        guard let baseGoalKcal else { return nil }
-        return baseGoalKcal + activityBonus
-    }
-
-    var remaining: Int? {
-        guard let goal = adjustedGoalKcal else { return nil }
-        return goal - eatenKcal
-    }
 }
 
 // MARK: - Macros del día (§9.5)

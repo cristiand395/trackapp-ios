@@ -34,9 +34,8 @@ extension Color {
     static let appForeground = dynamic(light: Color(hex: 0x0e1116), dark: Color(hex: 0xf5f5f7))
     static let card = dynamic(light: Color(hex: 0xffffff), dark: Color(hex: 0x1c1c1e))
 
-    // Identidad Apple Health: rosa/rojo del corazón (systemPink oficial de iOS).
-    static let brandPrimary = dynamic(light: Color(hex: 0xff2d55), dark: Color(hex: 0xff375f))
     static let primaryForeground = Color(hex: 0xffffff)
+    // Identidad Apple Health: rosa/rojo del corazón (systemPink oficial de iOS).
     static let brand = dynamic(light: Color(hex: 0xff2d55), dark: Color(hex: 0xff375f))
     /// Texto de acento: tono más profundo y legible en claro; brillante en oscuro.
     static let brandText = dynamic(light: Color(hex: 0xd70040), dark: Color(hex: 0xff6482))

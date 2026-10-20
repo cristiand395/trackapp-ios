@@ -197,7 +197,7 @@ struct WeekPlanView: View {
     private func generate() {
         errorMessage = nil
         guard let gemini = GeminiClient.fromKeychain() else {
-            errorMessage = "Configura tu API key de Gemini en Ajustes."
+            errorMessage = GeminiError.missingKey.errorDescription
             return
         }
         let t = projectedTarget()
@@ -242,7 +242,8 @@ struct WeekPlanView: View {
     // MARK: - Plan generado
 
     private func planSection(_ plan: WeekPlan) -> some View {
-        let mealsByID = Dictionary(uniqueKeysWithValues: plan.meals.map { ($0.id, $0) })
+        // La IA puede repetir ids: quedarse con el primero en vez de abortar.
+        let mealsByID = Dictionary(plan.meals.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         return VStack(alignment: .leading, spacing: 14) {
             if let note = plan.note, !note.isEmpty {
                 Text(note).font(.body(12)).foregroundStyle(Color.mutedForeground)
@@ -258,7 +259,7 @@ struct WeekPlanView: View {
                 SectionHeader("Lista de la compra (semana)")
                 Card {
                     VStack(alignment: .leading, spacing: 10) {
-                        ForEach(plan.shopping, id: \.category) { section in
+                        ForEach(Array(plan.shopping.enumerated()), id: \.offset) { _, section in
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(section.category.uppercased())
                                     .font(.body(11, weight: .semibold)).tracking(0.8)

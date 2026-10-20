@@ -30,7 +30,7 @@ struct MealsSection: View {
     private struct DeleteTarget: Identifiable { let id: UUID; let name: String; let meal: FoodLog }
 
     init(day: Date = .now) {
-        let (start, end) = Self.dayBounds(day)
+        let (start, end) = FoodTotalsStore.bounds(for: day)
         self.day = start
         _meals = Query(
             filter: #Predicate<FoodLog> { $0.loggedAt >= start && $0.loggedAt < end },
@@ -79,17 +79,6 @@ struct MealsSection: View {
                                     } label: {
                                         Label("Borrar", systemImage: "trash")
                                     }
-                                }
-                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                    Button(role: .destructive) {
-                                        pendingDelete = DeleteTarget(id: meal.id, name: meal.foodDescription, meal: meal)
-                                    } label: {
-                                        Label("Borrar", systemImage: "trash")
-                                    }
-                                    Button { repeatMeal(meal) } label: {
-                                        Label("Repetir", systemImage: "arrow.counterclockwise")
-                                    }
-                                    .tint(Color.brand)
                                 }
                             }
                         }
@@ -209,15 +198,15 @@ struct MealsSection: View {
             loggedAt: .now,
             foodDescription: meal.foodDescription,
             kcal: meal.kcal, proteinG: meal.proteinG, carbsG: meal.carbsG, fatG: meal.fatG,
-            source: .manual, breakdown: meal.breakdown
+            fiberG: meal.fiberG, source: .manual, breakdown: meal.breakdown
         )
         context.insert(copy)
         try? context.save()
         let id = copy.id, at = copy.loggedAt, kcal = copy.kcal
-        let p = copy.proteinG, c = copy.carbsG, f = copy.fatG
+        let p = copy.proteinG, c = copy.carbsG, f = copy.fatG, fib = copy.fiberG
         Task {
             await HealthKitService.shared.saveNutrition(foodLogID: id, loggedAt: at, kcal: kcal,
-                                                        proteinG: p, carbsG: c, fatG: f)
+                                                        proteinG: p, carbsG: c, fatG: f, fiberG: fib)
             await foodTotals.refreshToday(); await foodTotals.refreshRecent(daysBack: 90)
         }
     }
@@ -231,14 +220,6 @@ struct MealsSection: View {
             await HealthKitService.shared.deleteNutrition(foodLogID: id)
             await foodTotals.refreshToday(); await foodTotals.refreshRecent(daysBack: 90)
         }
-    }
-
-    private static func dayBounds(_ day: Date) -> (Date, Date) {
-        var cal = Calendar.current
-        cal.timeZone = .current
-        let start = cal.startOfDay(for: day)
-        let end = cal.date(byAdding: .day, value: 1, to: start) ?? start
-        return (start, end)
     }
 }
 

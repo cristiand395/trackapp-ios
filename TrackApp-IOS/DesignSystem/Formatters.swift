@@ -48,7 +48,6 @@ enum Fmt {
     static func longDate(_ date: Date) -> String {
         let f = DateFormatter()
         f.locale = locale
-        f.setLocalizedDateFormatFromTemplate("EEEE d 'de' MMMM")
         f.dateFormat = "EEEE, d 'de' MMMM"
         return f.string(from: date).capitalizedFirst
     }

@@ -281,11 +281,8 @@ struct ExercisePickerSheet: View {
     @State private var duplicate: DuplicatePrompt?
     @State private var selected: [DraftExercise] = []
 
-    private var filtered: [GymExercise] {
-        GymExercise.search(search, in: exercises)
-    }
-
     var body: some View {
+        let filtered = GymExercise.search(search, in: exercises)   // una vez por render
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -406,14 +403,13 @@ struct ExercisePickerSheet: View {
             }
         }
         guard let gemini = GeminiClient.fromKeychain() else {
-            errorMessage = "Configura tu API key de Gemini en Ajustes."
+            errorMessage = GeminiError.missingKey.errorDescription
             return
         }
-        let name = search.trimmingCharacters(in: .whitespaces)
         isMatching = true
         Task {
             do {
-                switch try await ExerciseCreator.resolve(typed: name, force: force,
+                switch try await ExerciseCreator.resolve(typed: typed, force: force,
                                                          exercises: exercises, gemini: gemini) {
                 case .askDuplicate(let prompt): duplicate = prompt
                 case .created(let entry): choose(entry)

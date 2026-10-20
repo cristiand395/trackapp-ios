@@ -27,7 +27,7 @@ struct TodayView: View {
     /// completa hacia atrás y otra hacia delante con MealsWeekStrip.
     @State private var mealsDay = Calendar.current.startOfDay(for: .now)
     init() {
-        let (start, end) = Self.todayBounds()
+        let (start, end) = FoodTotalsStore.bounds(for: .now)
         _todaysMeals = Query(
             filter: #Predicate<FoodLog> { $0.loggedAt >= start && $0.loggedAt < end }
         )
@@ -88,7 +88,7 @@ struct TodayView: View {
             if ready {
                 text = "Bajas de peso aunque comes de más: actualiza tu objetivo a tu gasto real en Ajustes › Recomendaciones."
             } else {
-                let logged = AdaptiveMaintenance.loggedDays(kcalByDay: foodTotals.kcalByDay)
+                let logged = AdaptiveMaintenance.coverage(kcalByDay: foodTotals.kcalByDay).loggedDays
                 let left = max(0, AdaptiveMaintenance.minLoggedDays - logged)
                 text = "Bajas de peso aunque comes de más. Registra \(left) día\(left == 1 ? "" : "s") distinto\(left == 1 ? "" : "s") más con comidas (\(logged)/\(AdaptiveMaintenance.minLoggedDays)) para recalibrar tu objetivo."
             }
@@ -111,17 +111,19 @@ struct TodayView: View {
     private var sleepSegments: Int? { health.sleepSegmentsToday() }
 
     private var macros: TodayMacros {
-        let goalFatG = baseGoalKcal.map { Int((Double($0) * 0.25 / 9).rounded()) }
+        // Cada lectura de objetivo recalcula la proyección: leer una vez.
+        let baseKcal = baseGoalKcal, goalP = goalProteinG, eaten = eatenMacros
+        let goalFatG = baseKcal.map { Int((Double($0) * 0.25 / 9).rounded()) }
         let goalCarbsG: Int? = {
-            guard let base = baseGoalKcal, let p = goalProteinG, let f = goalFatG else { return nil }
+            guard let base = baseKcal, let p = goalP, let f = goalFatG else { return nil }
             return Int(((Double(base) - Double(p) * 4 - Double(f) * 9) / 4).rounded())
         }()
         var m = TodayMacros()
-        m.protein = .init(eaten: eatenMacros.p, goal: goalProteinG)
-        m.carbs = .init(eaten: eatenMacros.c, goal: goalCarbsG)
-        m.fat = .init(eaten: eatenMacros.f, goal: goalFatG)
-        m.fiber = .init(eaten: eatenMacros.fib,
-                        goal: baseGoalKcal.map { NutritionTargets.fiber(forKcal: $0) })
+        m.protein = .init(eaten: eaten.p, goal: goalP)
+        m.carbs = .init(eaten: eaten.c, goal: goalCarbsG)
+        m.fat = .init(eaten: eaten.f, goal: goalFatG)
+        m.fiber = .init(eaten: eaten.fib,
+                        goal: baseKcal.map { NutritionTargets.fiber(forKcal: $0) })
         return m
     }
 
@@ -198,14 +200,6 @@ struct TodayView: View {
         }
         .screenBackground()
         .refreshable { await forceSync() }
-        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
-            // Tras medianoche la tira cambia de rango: volver a hoy si mirábamos "hoy".
-            let today = Calendar.current.startOfDay(for: .now)
-            if let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: today),
-               mealsDay == yesterday || MealsWeekRange.weekOffset(of: mealsDay) < MealsWeekRange.offsets.lowerBound {
-                mealsDay = today
-            }
-        }
         .sheet(isPresented: $showGoalSheet) {
             TodayGoalSheet(
                 baseGoalKcal: baseGoalKcal ?? 0,
@@ -279,14 +273,6 @@ struct TodayView: View {
                 AvatarButton()
             }
         }
-    }
-
-    private static func todayBounds() -> (Date, Date) {
-        var cal = Calendar.current
-        cal.timeZone = .current
-        let start = cal.startOfDay(for: Date())
-        let end = cal.date(byAdding: .day, value: 1, to: start) ?? start
-        return (start, end)
     }
 }
 

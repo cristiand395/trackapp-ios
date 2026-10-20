@@ -21,7 +21,6 @@ struct FoodPreviewView: View {
     @Environment(FoodTotalsStore.self) private var foodTotals
 
     @State private var errorMessage: String?
-    @State private var isSaving = false
     @State private var recalcing: Set<UUID> = []
     @State private var showIngredientPicker = false
     /// Copia del ítem al empezar a editar su peso: los macros se reescalan SIEMPRE
@@ -117,11 +116,9 @@ struct FoodPreviewView: View {
             HStack(spacing: 12) {
                 Button("Descartar", role: .cancel, action: onDiscard)
                     .buttonStyle(SecondaryButtonStyle())
-                Button(action: save) {
-                    Text(isSaving ? "Guardando…" : "Guardar")
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(!draft.canSave || isSaving)
+                Button("Guardar", action: save)
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(!draft.canSave)
             }
         }
         .sheet(isPresented: $showIngredientPicker) {
@@ -457,8 +454,6 @@ struct FoodPreviewView: View {
     private func save() {
         errorMessage = nil
         guard draft.canSave else { return }
-        isSaving = true
-        defer { isSaving = false }
 
         let t = FoodMath.computeTotals(draft.items) // desde el breakdown, ignora pantalla
         let desc = draft.name.isEmpty ? "Comida" : String(draft.name.prefix(1000))
@@ -550,6 +545,7 @@ struct FoodPreviewView: View {
                 existing.proteinG = baseTotals.proteinG
                 existing.carbsG = baseTotals.carbsG
                 existing.fatG = baseTotals.fatG
+                existing.fiberG = baseTotals.fiberG
                 existing.breakdown = [ref]
             } else {
                 context.insert(SavedMeal(name: name, kind: .supplement, kcal: baseTotals.kcal,
@@ -590,11 +586,8 @@ struct SavedIngredientPicker: View {
 
     private var filtered: [SavedMeal] {
         let q = search.trimmingCharacters(in: .whitespaces)
-            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
         guard !q.isEmpty else { return meals }
-        return meals.filter {
-            $0.name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current).contains(q)
-        }
+        return meals.filter { $0.name.localizedStandardContains(q) }
     }
 
     var body: some View {

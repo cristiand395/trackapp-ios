@@ -13,7 +13,8 @@ import SwiftUI
 
 /// Campo numérico entero con etiqueta arriba (kcal, gramos).
 struct LabeledIntField: View {
-    let label: String
+    /// nil: sin etiqueta, para usarlo en línea con un rótulo propio.
+    var label: String? = nil
     @Binding var value: Int
 
     @State private var text = ""
@@ -21,9 +22,11 @@ struct LabeledIntField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label)
-                .font(.body(10, weight: .medium))
-                .foregroundStyle(Color.mutedForeground)
+            if let label {
+                Text(label)
+                    .font(.body(10, weight: .medium))
+                    .foregroundStyle(Color.mutedForeground)
+            }
             TextField("0", text: $text)
                 .keyboardType(.numberPad)
                 .focused($focused)
@@ -53,7 +56,8 @@ struct LabeledIntField: View {
 
 /// Campo numérico decimal (macros, 1 decimal) con etiqueta arriba.
 struct LabeledDecimalField: View {
-    let label: String
+    /// nil: sin etiqueta, para usarlo en línea con un rótulo propio.
+    var label: String? = nil
     @Binding var value: Double
 
     @State private var text = ""
@@ -61,9 +65,11 @@ struct LabeledDecimalField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label)
-                .font(.body(10, weight: .medium))
-                .foregroundStyle(Color.mutedForeground)
+            if let label {
+                Text(label)
+                    .font(.body(10, weight: .medium))
+                    .foregroundStyle(Color.mutedForeground)
+            }
             TextField("0", text: $text)
                 .keyboardType(.decimalPad)
                 .focused($focused)

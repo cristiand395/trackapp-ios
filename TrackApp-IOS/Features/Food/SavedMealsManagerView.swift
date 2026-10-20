@@ -3,7 +3,7 @@
 //  TrackApp-IOS
 //
 //  "Comidas guardadas" (§10.5): creación manual + listas de suplementos y comidas
-//  con rename inline y borrado.
+//  con edición (SavedMealEditor) y borrado.
 //
 
 import SwiftUI
@@ -42,15 +42,12 @@ struct SavedMealsManagerView: View {
     @State private var fiberG: Double = 0
     @State private var successMessage: String?
 
-    // Rename / delete / recalc
-    @State private var renamingID: UUID?
-    @State private var renameText = ""
+    // Edición / borrado / recálculo
     @State private var pendingDelete: SavedMeal?
     @State private var recalcingID: UUID?
     @State private var editingMeal: SavedMeal?
     @State private var pendingRecalc: SavedMeal?
     @AppStorage("savedMealSort") private var sortRaw = SavedMealSort.mostUsed.rawValue
-    @FocusState private var renameFocused: Bool
 
     private var sort: SavedMealSort { SavedMealSort(rawValue: sortRaw) ?? .mostUsed }
 
@@ -240,82 +237,66 @@ struct SavedMealsManagerView: View {
 
     private func row(_ meal: SavedMeal, perHundred: Bool) -> some View {
         HStack(spacing: 10) {
-            if renamingID == meal.id {
-                TextField("Nombre", text: $renameText)
-                    .focused($renameFocused)
-                    .font(.body(14, weight: .medium))
-                    .onSubmit { commitRename(meal) }
-                Button { commitRename(meal) } label: {
-                    Image(systemName: "checkmark").foregroundStyle(Color.brandText)
-                }.buttonStyle(.plain)
-                Button { renamingID = nil } label: {
-                    Image(systemName: "xmark").foregroundStyle(Color.mutedForeground)
-                }.buttonStyle(.plain)
-            } else {
-                VStack(alignment: .leading, spacing: 3) {
-                    // Tocar nombre/macros abre el editor de valores.
-                    Button { editingMeal = meal } label: {
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack(spacing: 5) {
-                                Text(meal.name.capitalizedFirst)
-                                    .font(.body(14, weight: .medium))
-                                    .foregroundStyle(Color.appForeground)
-                                    .lineLimit(1)
-                                Image(systemName: "square.and.pencil")
-                                    .font(.body(10)).foregroundStyle(Color.mutedForeground)
-                            }
-                            Text(macroLine(meal) + (perHundred ? " / 100g" : ""))
-                                .font(.body(12))
-                                .monospacedDigit()
-                                .foregroundStyle(Color.mutedForeground)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    if let warning = sanityMessage(meal) {
+            VStack(alignment: .leading, spacing: 3) {
+                // Tocar nombre/macros abre el editor de valores.
+                Button { editingMeal = meal } label: {
+                    VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 5) {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .font(.body(11))
-                                .foregroundStyle(Color.carbs)
-                            Text(warning)
-                                .font(.body(11))
-                                .foregroundStyle(Color.mutedForeground)
-                                .fixedSize(horizontal: false, vertical: true)
+                            Text(meal.name.capitalizedFirst)
+                                .font(.body(14, weight: .medium))
+                                .foregroundStyle(Color.appForeground)
+                                .lineLimit(1)
+                            Image(systemName: "square.and.pencil")
+                                .font(.body(10)).foregroundStyle(Color.mutedForeground)
                         }
+                        Text(macroLine(meal) + (perHundred ? " / 100g" : ""))
+                            .font(.body(12))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.mutedForeground)
                     }
-                    // Recalcular SIEMPRE disponible (los guardados antiguos no tienen
-                    // fibra: se rellena al volver a consultar USDA).
-                    if !(meal.breakdown ?? []).isEmpty {
-                        Button { pendingRecalc = meal } label: {
-                            if recalcingID == meal.id {
-                                ProgressView().controlSize(.small)
-                            } else {
-                                // Acción destructiva: presentación discreta y con
-                                // confirmación (sobrescribe valores introducidos a mano).
-                                Label("Recalcular con USDA", systemImage: "arrow.clockwise")
-                                    .font(.body(11))
-                                    .foregroundStyle(Color.mutedForeground)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(recalcingID != nil)
-                    }
-                }
-                Spacer(minLength: 8)
-                Button { toggleQuickAction(meal) } label: {
-                    Image(systemName: meal.isQuickAction ? "star.fill" : "star")
-                        .foregroundStyle(meal.isQuickAction ? Color.carbs : Color.mutedForeground)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(meal.isQuickAction ? "Quitar de acciones rápidas" : "Añadir a acciones rápidas")
-                Button { startRename(meal) } label: {
-                    Image(systemName: "pencil").foregroundStyle(Color.mutedForeground)
-                }.buttonStyle(.plain)
-                Button { pendingDelete = meal } label: {
-                    Image(systemName: "trash").foregroundStyle(Color.destructive)
-                }.buttonStyle(.plain)
+                if let warning = sanityMessage(meal) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.body(11))
+                            .foregroundStyle(Color.carbs)
+                        Text(warning)
+                            .font(.body(11))
+                            .foregroundStyle(Color.mutedForeground)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                // Recalcular SIEMPRE disponible (los guardados antiguos no tienen
+                // fibra: se rellena al volver a consultar USDA).
+                if !(meal.breakdown ?? []).isEmpty {
+                    Button { pendingRecalc = meal } label: {
+                        if recalcingID == meal.id {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            // Acción destructiva: presentación discreta y con
+                            // confirmación (sobrescribe valores introducidos a mano).
+                            Label("Recalcular con USDA", systemImage: "arrow.clockwise")
+                                .font(.body(11))
+                                .foregroundStyle(Color.mutedForeground)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(recalcingID != nil)
+                }
             }
+            Spacer(minLength: 8)
+            Button { toggleQuickAction(meal) } label: {
+                Image(systemName: meal.isQuickAction ? "star.fill" : "star")
+                    .foregroundStyle(meal.isQuickAction ? Color.carbs : Color.mutedForeground)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(meal.isQuickAction ? "Quitar de acciones rápidas" : "Añadir a acciones rápidas")
+            Button { pendingDelete = meal } label: {
+                Image(systemName: "trash").foregroundStyle(Color.destructive)
+            }.buttonStyle(.plain)
         }
         .padding(16)
     }
@@ -383,17 +364,6 @@ struct SavedMealsManagerView: View {
         }
     }
 
-    private func startRename(_ meal: SavedMeal) {
-        renameText = meal.name
-        renamingID = meal.id
-        renameFocused = true
-    }
-
-    private func commitRename(_ meal: SavedMeal) {
-        let trimmed = String(renameText.prefix(120)).trimmingCharacters(in: .whitespaces)
-        if !trimmed.isEmpty { meal.name = trimmed; try? context.save() }
-        renamingID = nil
-    }
 }
 
 #Preview {

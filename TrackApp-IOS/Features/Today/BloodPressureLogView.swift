@@ -81,13 +81,9 @@ struct BloodPressureLogView: View {
         HStack {
             Text(label).font(.body(15))
             Spacer()
-            TextField("0", value: value, format: .number)
-                .keyboardType(.numberPad)
+            LabeledIntField(value: value)
                 .multilineTextAlignment(.trailing)
-                .monospacedDigit()
-                .frame(width: 70)
-                .padding(.horizontal, 8).padding(.vertical, 6)
-                .background(Color.muted, in: .rect(cornerRadius: 10))
+                .frame(width: 86)
             Text(unit).font(.body(13)).foregroundStyle(Color.mutedForeground)
         }
     }

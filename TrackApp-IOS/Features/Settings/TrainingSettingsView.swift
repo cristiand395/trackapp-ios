@@ -403,8 +403,7 @@ private struct QueueEditor: View {
     @State private var query = ""
     var body: some View {
         let shown = query.isEmpty ? bank.filter { selection.contains($0.id) } + bank.filter { !selection.contains($0.id) }
-            : ExerciseSearch.rank(query, in: bank.map(\.searchEntry)).compactMap { hit in
-                bank.first { $0.persistentModelID == hit.id } }
+            : GymExercise.search(query, in: bank)
         EditorScreen(title: "Ejercicios en cola") {
             TextField("Buscar ejercicio", text: $query)
                 .font(.body(16))
@@ -437,7 +436,7 @@ private struct RestEditor: View {
                     Text("Descanso por defecto").font(.body(16))
                     Spacer()
                     Stepper(value: $prefs.restSeconds, in: 30...300, step: 15) {
-                        Text(String(format: "%d:%02d", prefs.restSeconds / 60, prefs.restSeconds % 60))
+                        Text(RestInput.text(prefs.restSeconds))
                             .font(.display(20)).monospacedDigit()
                             .frame(maxWidth: .infinity, alignment: .trailing)
                     }

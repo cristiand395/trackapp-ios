@@ -106,14 +106,12 @@ enum CoachDomain: String, CaseIterable, Identifiable {
 /// Historial de chat efímero (en memoria, se pierde al matar la app — paridad web §11.1).
 @Observable
 final class CoachChat {
-    static let initialMessage = "Hola, soy tu coach. ¿En qué te puedo ayudar hoy?"
-
     var messages: [CoachMessage]
     var isPending = false
     var errorMessage: String?
     var proposal: ContextProposal?
 
-    init(greeting: String = CoachChat.initialMessage) {
+    init(greeting: String) {
         self.messages = [CoachMessage(role: .assistant, text: greeting)]
     }
 }

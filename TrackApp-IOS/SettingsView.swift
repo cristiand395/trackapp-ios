@@ -36,7 +36,6 @@ struct SettingsView: View {
     @State private var showWaistLog = false
     @State private var showBPLog = false
     @State private var selectedRow: RecRow?
-    @State private var isSaving = false
     @State private var saveMessage: String?
     @State private var loaded = false
     @State private var activeGroup: SettingsGroup?
@@ -109,11 +108,6 @@ struct SettingsView: View {
     private var appliedKcal: Int? { goalTarget?.kcal }
     private var appliedProtein: Int? { goalTarget?.proteinG }
 
-    /// Solo existe si el adaptativo pasó cobertura, ventana y guardarraíl de BMR.
-    private var adaptive: AdaptiveMaintenance.Result? {
-        maintenance?.adaptive
-    }
-
     /// La fecha "óptima" tiene que salir del ritmo que el motor va a APLICAR de
     /// verdad. Si la deriva de un ritmo distinto (0,5 %/sem frente al 0,3 %/sem
     /// del motor), enseña una fecha meses antes de la que implican las kcal que
@@ -166,7 +160,8 @@ struct SettingsView: View {
             .padding(.vertical, 20)
         }
         .screenBackground()
-        .sheet(item: $activeGroup) { groupSheet($0) }
+        // Al cerrar (también deslizando) se recarga: lo no guardado no se queda en pantalla.
+        .sheet(item: $activeGroup, onDismiss: { loaded = false; loadForm() }) { groupSheet($0) }
         .onAppear(perform: loadForm)
     }
 
@@ -268,7 +263,7 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(group == .goal ? "Guardar" : "Listo") {
-                        if group == .goal { save() }
+                        if group == .goal, !save() { return }
                         activeGroup = nil
                     }
                     .fontWeight(.semibold)
@@ -607,8 +602,8 @@ struct SettingsView: View {
     /// Explica la corrección por cambio de pasos: el mantenimiento es una media de
     /// 4 semanas y sin ella un salto de pasos se vuelve un déficit involuntario.
     @ViewBuilder
-    private var stepShiftNote: some View {
-        if let shift = maintenance?.stepShift {
+    private func stepShiftNote(_ m: MaintenanceResolution) -> some View {
+        if let shift = m.stepShift {
             Text(shift.kcal > 0
                  ? "Andas más que antes: \(Fmt.int(shift.recentAvgSteps)) pasos/día esta semana frente a \(Fmt.int(shift.baselineAvgSteps)) de media en la ventana. El mantenimiento suma \(Fmt.signedInt(shift.kcal)) kcal desde ya, sin esperar 4 semanas: así el paseo extra no se convierte en un déficit que se coma músculo."
                  : "Andas menos que antes: \(Fmt.int(shift.recentAvgSteps)) pasos/día esta semana frente a \(Fmt.int(shift.baselineAvgSteps)) de media en la ventana. El mantenimiento resta \(Fmt.int(-shift.kcal)) kcal para no comer por encima del gasto.")
@@ -623,7 +618,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 8) {
             SectionHeader("Recomendaciones")
             if let g = goalTarget, let m = maintenance {
-                Text(recSubtitle)
+                Text("Calculadas ahora con \(m.source.label) · el objetivo guardado se revisa semanalmente")
                     .font(.body(12))
                     .foregroundStyle(Color.mutedForeground)
 
@@ -648,7 +643,7 @@ struct SettingsView: View {
                                weeksLabel(g))
                     }
                 }
-                if let a = adaptive {
+                if let a = m.adaptive {
                     Text("Mantenimiento adaptativo ≈ \(Fmt.int(a.maintenanceKcal)) kcal, con \(a.loggedDays) días completos de ingesta en \(a.windowDays / 7) semanas (media \(Fmt.int(a.avgIntakeKcal)) kcal) y tendencia de peso \(Fmt.signed(a.weeklyWeightChangeKg)) kg/sem." + (a.windowDays > AdaptiveMaintenance.windowDays ? " Usa 12 semanas porque en las últimas 4 faltan días o pesajes: reacciona más despacio." : ""))
                         .font(.body(12))
                         .foregroundStyle(Color.brandText)
@@ -658,49 +653,34 @@ struct SettingsView: View {
                             .foregroundStyle(Color.mutedForeground)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    stepShiftNote
-                    if let m = maintenance, m.raisedToFloor {
+                    stepShiftNote(m)
+                    if m.raisedToFloor {
                         Text("Ojo: el cálculo daba \(Fmt.int(a.maintenanceKcal)) kcal, un gasto de alguien en reposo casi absoluto (PAL \(Fmt.decimal(Double(a.maintenanceKcal) / Double(max(1, m.bmr)), places: 2))). Se ha subido al mínimo plausible (\(Fmt.int(m.floorKcal)) kcal = BMR × \(Fmt.decimal(MaintenanceResolver.minPAL, places: 1))). Suele significar que se registra menos comida de la que se come: pesa las raciones unos días y compruébalo.")
                             .font(.body(12))
                             .foregroundStyle(Color.destructive)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    if let g = goalTarget {
-                        Text(g.reason)
-                            .font(.body(12))
-                            .foregroundStyle(g.waistTrimmed ? Color.destructive
-                                             : (g.dateCapped ? Color.carbs : Color.mutedForeground))
-                        surplusLine(g)
-                    }
                 } else {
-                    stepShiftNote
+                    stepShiftNote(m)
                     let coverage = AdaptiveMaintenance.coverage(kcalByDay: foodTotals.kcalByDay)
                     Text("TDEE provisional de Salud. El adaptativo se activará con \(AdaptiveMaintenance.minLoggedDays) días con comida en 4 semanas (≥\(Int(AdaptiveMaintenance.minCompleteness * 100))% de cobertura) y \(AdaptiveMaintenance.minWeighIns) pesajes, o con \(AdaptiveMaintenance.Window.long.minLoggedDays) días y \(AdaptiveMaintenance.Window.long.minWeighIns) pesajes en 12 semanas. Ahora, en 4 semanas: \(coverage.loggedDays)/\(AdaptiveMaintenance.minLoggedDays) días · \(Int((coverage.completeness * 100).rounded()))% de cobertura.")
                         .font(.body(12))
                         .foregroundStyle(Color.mutedForeground)
-                    if let rejected = rawAdaptive, let bmr = maintenance?.bmr,
-                       rejected.maintenanceKcal < bmr {
-                        Text("Estimador adaptativo descartado: daba \(Fmt.int(rejected.maintenanceKcal)) kcal, por debajo de tu BMR (\(Fmt.int(bmr)) kcal).")
+                    if let rejected = rawAdaptive, rejected.maintenanceKcal < m.bmr {
+                        Text("Estimador adaptativo descartado: daba \(Fmt.int(rejected.maintenanceKcal)) kcal, por debajo de tu BMR (\(Fmt.int(m.bmr)) kcal).")
                             .font(.body(12))
                             .foregroundStyle(Color.destructive)
                     }
-                    if let g = goalTarget {
-                        Text(g.reason)
-                            .font(.body(12))
-                            .foregroundStyle(g.waistTrimmed ? Color.destructive
-                                             : (g.dateCapped ? Color.carbs : Color.mutedForeground))
-                        surplusLine(g)
-                    }
                 }
+                Text(g.reason)
+                    .font(.body(12))
+                    .foregroundStyle(g.waistTrimmed ? Color.destructive
+                                     : (g.dateCapped ? Color.carbs : Color.mutedForeground))
+                surplusLine(g)
                 Button { applyRecommendedGoal() } label: {
                     Text("Guardar este objetivo")
                 }
                 .buttonStyle(SecondaryButtonStyle())
-                if let saveMessage, saveMessage.hasPrefix("Objetivo actualizado") {
-                    Text(saveMessage)
-                        .font(.body(12))
-                        .foregroundStyle(Color.brandText)
-                }
                 Text("Toca cualquier fila para ver su fórmula con tus datos.")
                     .font(.body(12))
                     .foregroundStyle(Color.mutedForeground)
@@ -708,6 +688,12 @@ struct SettingsView: View {
                 Text(recEmptyMessage)
                     .font(.body(13))
                     .foregroundStyle(Color.mutedForeground)
+            }
+            // Fuera del if: un fallo al guardar se ve aunque aún no haya recomendación.
+            if let saveMessage {
+                Text(saveMessage)
+                    .font(.body(12))
+                    .foregroundStyle(saveMessage.hasPrefix("No se pudo") ? Color.destructive : Color.brandText)
             }
         }
     }
@@ -790,11 +776,6 @@ struct SettingsView: View {
         .buttonStyle(.plain)
     }
 
-    private var recSubtitle: String {
-        let source = maintenance?.source.label ?? "datos disponibles"
-        return "Calculadas ahora con \(source) · el objetivo guardado se revisa semanalmente"
-    }
-
 
     // MARK: - §12.6 API Keys
 
@@ -810,7 +791,6 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label).font(.body(14, weight: .medium)).foregroundStyle(Color.appForeground)
             SecureField("••••••••", text: text)
-                .textContentType(.password)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .padding(12)
@@ -1006,18 +986,17 @@ struct SettingsView: View {
             if let w = p.goalWeightKg { goalWeightKg = w }
             if let f = p.goalBodyFatPct { goalFatPct = f }
             if let d = p.goalDate { goalDate = d; useOptimalDate = false } else if p.goalsUpdatedAt != nil { useOptimalDate = true }
-            if let h = p.heightCm { heightText = String(format: "%g", h) }
-            if let n = p.neckCm { neckText = String(format: "%g", n) }
-            if let hip = p.hipCm { hipText = String(format: "%g", hip) }
+            heightText = p.heightCm.map { String(format: "%g", $0) } ?? ""
+            neckText = p.neckCm.map { String(format: "%g", $0) } ?? ""
+            hipText = p.hipCm.map { String(format: "%g", $0) } ?? ""
         }
         geminiKey = KeychainStore.get(.gemini) ?? ""
         usdaKey = KeychainStore.get(.usda) ?? ""
     }
 
-    private func save() {
-        isSaving = true
+    /// false si SwiftData no pudo guardar (el mensaje de error queda en pantalla).
+    private func save() -> Bool {
         saveMessage = nil
-        defer { isSaving = false }
 
         let target = profile ?? {
             let p = UserProfile(); context.insert(p); return p
@@ -1036,15 +1015,14 @@ struct SettingsView: View {
             target.goalsUpdatedAt = Date()
         }
 
-        KeychainStore.set(geminiKey, for: .gemini)
-        KeychainStore.set(usdaKey, for: .usda)
-
         do {
             try context.save()
             saveMessage = "Guardado correctamente."
             autoDismissSaveMessage()
+            return true
         } catch {
             saveMessage = "No se pudo guardar: \(String(error.localizedDescription.prefix(220)))"
+            return false
         }
     }
 
@@ -1060,20 +1038,7 @@ struct SettingsView: View {
     /// Aplica el objetivo recomendado (basado en tu gasto real) al perfil, sin tocar
     /// preferencias ni keys. El anillo de Hoy pasa a reflejarlo.
     private func applyRecommendedGoal() {
-        guard let kcal = appliedKcal, let protein = appliedProtein else { return }
-        let target = profile ?? {
-            let p = UserProfile(); context.insert(p); return p
-        }()
-        target.goalWeightKg = (goalWeightKg * 100).rounded() / 100
-        target.goalBodyFatPct = goalFatPct
-        target.goalDate = useOptimalDate ? nil : goalDate
-        target.heightCm = heightCmValue
-        target.neckCm = neckCmValue
-        target.hipCm = hipCmValue
-        target.goalKcal = kcal
-        target.goalProteinG = protein
-        target.goalsUpdatedAt = Date()
-        try? context.save()
+        guard let kcal = appliedKcal, let protein = appliedProtein, save() else { return }
         saveMessage = "Objetivo actualizado: \(Fmt.int(kcal)) kcal · \(protein) g proteína."
         autoDismissSaveMessage()
     }

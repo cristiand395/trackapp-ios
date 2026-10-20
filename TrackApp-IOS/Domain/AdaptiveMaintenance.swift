@@ -37,7 +37,6 @@ enum AdaptiveMaintenance {
     static let windowDays = Window.standard.days
     static let minLoggedDays = Window.standard.minLoggedDays
     static let minWeighIns = Window.standard.minWeighIns
-    static let minSpanDays = Window.standard.minSpanDays
     static let minCompleteness = Window.standard.minCompleteness
     static let kcalPerKg = 7700.0
     /// Caída de cintura a partir de la cual una subida de peso deja de leerse
@@ -76,12 +75,6 @@ enum AdaptiveMaintenance {
                  now: now, window: .standard)
         ?? estimate(kcalByDay: kcalByDay, weighIns: weighIns, waistCmPerWeek: waistCmPerWeek,
                     now: now, window: .long)
-    }
-
-    /// Cuenta de días con comida registrada en la ventana (para mostrar progreso).
-    static func loggedDays(kcalByDay: [String: Int], now: Date = Date(),
-                           windowDays: Int = windowDays) -> Int {
-        coverage(kcalByDay: kcalByDay, now: now, windowDays: windowDays).loggedDays
     }
 
     /// Cobertura de la ingesta en días cerrados, desde el primer registro que cae

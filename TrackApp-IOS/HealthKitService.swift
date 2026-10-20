@@ -129,11 +129,11 @@ final class HealthKitService {
 
         // Emparejar %grasa al pesaje del mismo día (la báscula suele registrar ambos juntos).
         var fatByDay: [String: Double] = [:]
-        for f in fatSamples { fatByDay[Self.dayKey(f.date, calendar: calendar)] = f.value * 100 }
+        for f in fatSamples { fatByDay[FoodTotalsStore.dayKey(f.date)] = f.value * 100 }
 
         return weightSamples
             .map { WeighIn(date: $0.date, weightKg: $0.value,
-                           bodyFatPct: fatByDay[Self.dayKey($0.date, calendar: calendar)]) }
+                           bodyFatPct: fatByDay[FoodTotalsStore.dayKey($0.date)]) }
             .sorted { $0.date < $1.date }
     }
 
@@ -298,7 +298,7 @@ final class HealthKitService {
 
         return try await withCheckedThrowingContinuation { continuation in
             let predicate = HKQuery.predicateForSamples(withStart: startDate, end: now)
-            let query = HKSampleQuery(sampleType: sleepType, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: true)]) { [calendar] _, samples, error in
+            let query = HKSampleQuery(sampleType: sleepType, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: true)]) { _, samples, error in
                 if let error = error {
                     continuation.resume(throwing: error)
                     return
@@ -334,7 +334,7 @@ final class HealthKitService {
                     let minutes = Int((end.timeIntervalSince(start) / 60.0).rounded())
                     // Micro-despertares troceados en minutos sueltos: ruido, no sueño.
                     guard minutes >= 5 else { continue }
-                    let key = Self.dayKey(end, calendar: calendar)
+                    let key = FoodTotalsStore.dayKey(end)
                     var day = out[key] ?? SleepDay(minutes: 0, segments: 0)
                     day.minutes += minutes
                     day.segments += 1
@@ -361,12 +361,12 @@ final class HealthKitService {
             let query = HKStatisticsCollectionQuery(quantityType: type, quantitySamplePredicate: predicate,
                                                     options: .discreteAverage, anchorDate: anchorDate,
                                                     intervalComponents: interval)
-            query.initialResultsHandler = { [calendar] _, collection, error in
+            query.initialResultsHandler = { _, collection, error in
                 if let error = error { continuation.resume(throwing: error); return }
                 var out: [String: Double] = [:]
                 collection?.enumerateStatistics(from: startDate, to: now) { stats, _ in
                     if let avg = stats.averageQuantity() {
-                        out[Self.dayKey(stats.startDate, calendar: calendar)] = avg.doubleValue(for: unit)
+                        out[FoodTotalsStore.dayKey(stats.startDate)] = avg.doubleValue(for: unit)
                     }
                 }
                 continuation.resume(returning: out)
@@ -395,7 +395,7 @@ final class HealthKitService {
                     if let sum = stats.sumQuantity() {
                         let value = sum.doubleValue(for: unit)
                         let rounded = Int(value.rounded())
-                        let key = Self.dayKey(stats.startDate, calendar: calendar)
+                        let key = FoodTotalsStore.dayKey(stats.startDate)
                         out[key] = rounded
                     }
                 }
@@ -403,15 +403,6 @@ final class HealthKitService {
             }
             self.healthStore.execute(query)
         }
-    }
-
-    private static func dayKey(_ date: Date, calendar: Calendar = .current) -> String {
-        let df = DateFormatter()
-        df.calendar = calendar
-        df.timeZone = .current
-        df.locale = Locale(identifier: "en_US_POSIX")
-        df.dateFormat = "yyyy-MM-dd"
-        return df.string(from: date)
     }
 
     // MARK: - Entrenos (Apple Watch)
@@ -475,11 +466,13 @@ final class HealthKitService {
 
     private func addObserver(for type: HKObjectType, frequency: HKUpdateFrequency, updateHandler: @escaping @Sendable () -> Void) async {
         guard HKHealthStore.isHealthDataAvailable() else { return }
-        let query = HKObserverQuery(sampleType: type as! HKSampleType, predicate: nil) { _, _, error in
+        let query = HKObserverQuery(sampleType: type as! HKSampleType, predicate: nil) { _, completion, error in
             if let error = error {
                 print("Observer error: \(error)")
             }
             updateHandler()
+            // Sin esto, HealthKit corta el background delivery tras 3 avisos sin respuesta.
+            completion()
         }
         healthStore.execute(query)
         observerQueries.append(query)

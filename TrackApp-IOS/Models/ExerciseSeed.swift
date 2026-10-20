@@ -36,7 +36,7 @@ struct SeedExercise: Decodable, Equatable {
     }
 
     /// Clave de comparación de nombres: sin tildes, mayúsculas ni espacios extra.
-    static func key(_ s: String) -> String {
+    nonisolated static func key(_ s: String) -> String {
         s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "es"))
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }

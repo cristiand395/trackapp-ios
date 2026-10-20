@@ -60,7 +60,7 @@ struct LabPanelDetailView: View {
 
     private var content: some View {
         let body = panel.body(profileHeightCm: profiles.first?.heightCm,
-                              waistSamples: health.waistSamples, weighIns: health.weighIns)
+                              waistSamples: health.waistSamples, weighIns: health.weighInHistory)
         let indices = panel.indices(body)
         let missing = LabIndices.missingInputs(results: panel.results, waistCm: body.waistCm, bmi: body.bmi)
         return VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
@@ -195,6 +195,17 @@ struct LabMarkerHistoryView: View {
         panels.compactMap { p in p.result(marker.id).map { (date: p.date, result: $0) } }
     }
 
+    /// Línea de referencia: el objetivo si hay; si no, el límite del rango más
+    /// cercano al último valor (el mínimo solo si un valor bajo importa).
+    private var limit: Double? {
+        if let target = marker.targetHigh { return target }
+        let last = points.last?.result
+        let (low, high) = marker.range(for: last)
+        guard marker.lowMatters, let low, low > 0, let value = last?.value else { return high }
+        guard let high else { return low }
+        return value - low < high - value ? low : high
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -217,7 +228,7 @@ struct LabMarkerHistoryView: View {
                                 PointMark(x: .value("Fecha", point.date), y: .value(marker.shortName, point.result.value))
                                     .foregroundStyle(marker.flag(for: point.result).color)
                             }
-                            if let limit = marker.targetHigh ?? points.last?.result.refHigh ?? marker.refHigh {
+                            if let limit {
                                 RuleMark(y: .value("Límite", limit))
                                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                                     .foregroundStyle(Color.mutedForeground)

@@ -9,7 +9,8 @@
 import Foundation
 import Security
 
-enum KeychainStore {
+// nonisolated: también lo leen actores (USDAClient) fuera del MainActor.
+nonisolated enum KeychainStore {
     enum Key: String {
         case gemini = "GEMINI_API_KEY"
         case usda = "USDA_API_KEY"

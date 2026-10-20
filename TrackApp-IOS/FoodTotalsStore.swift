@@ -42,8 +42,7 @@ final class FoodTotalsStore {
     func refreshRecent(daysBack: Int) async {
         // Trae los FoodLog del rango [start ... end) y agrupa por día local
         let now = Date()
-        var cal = Calendar.current
-        cal.timeZone = .current
+        let cal = Calendar.current
         // Mañana (exclusivo) vía calendario: el día de cambio horario dura 23/25 h
         // y "startOfDay + 86400s" dejaría fuera las cenas de ese día.
         let end = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now)) ?? now
@@ -67,18 +66,15 @@ final class FoodTotalsStore {
         }
     }
 
-    private static func bounds(for date: Date) -> (Date, Date) {
-        var cal = Calendar.current
-        cal.timeZone = .current
+    nonisolated static func bounds(for date: Date) -> (Date, Date) {
+        let cal = Calendar.current
         let start = cal.startOfDay(for: date)
         let end = cal.date(byAdding: .day, value: 1, to: start) ?? date
         return (start, end)
     }
 
-    static func dayKey(_ date: Date) -> String {
-        var cal = Calendar.current
-        cal.timeZone = .current
-        let comps = cal.dateComponents([.year, .month, .day], from: date)
+    nonisolated static func dayKey(_ date: Date) -> String {
+        let comps = Calendar.current.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", comps.year ?? 0, comps.month ?? 0, comps.day ?? 0)
     }
 }

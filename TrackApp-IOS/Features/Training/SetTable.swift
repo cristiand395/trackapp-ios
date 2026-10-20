@@ -53,13 +53,15 @@ struct SetTable: View {
 
     private func row(_ i: Int, _ s: DraftSet) -> some View {
         let active = s.id == activeID
+        // Las de calentamiento no cuentan: la primera efectiva es la 1.
+        let number = entry.sets[..<i].filter { !$0.isWarmup }.count + 1
         return HStack(spacing: 12) {
             Button {
                 selected = s.id
-                editing = Editing(entryID: entry.id, setID: s.id, number: i + 1)
+                editing = Editing(entryID: entry.id, setID: s.id, number: number)
             } label: {
                 VStack(spacing: 0) {
-                    Text(s.isWarmup ? "C" : "\(i + 1)")
+                    Text(s.isWarmup ? "C" : "\(number)")
                         .font(.body(17, weight: .semibold))
                     if s.tempo != nil || s.eccentricMode != .normal || s.restSeconds != nil {
                         Circle().fill(Color.brand).frame(width: 5, height: 5).padding(.top, 3)
@@ -194,7 +196,7 @@ struct RestChip: View {
         .buttonStyle(ChipButtonStyle(selected: startedAt != nil))
     }
 
-    private func clock(_ s: Int) -> String { String(format: "%02d:%02d", s / 60, s % 60) }
+    private func clock(_ s: Int) -> String { String(format: "%d:%02d", s / 60, s % 60) }
 
     private func toggle() {
         if let startedAt {

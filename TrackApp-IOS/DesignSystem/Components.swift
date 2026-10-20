@@ -127,7 +127,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .font(.body(16, weight: .semibold))
             .foregroundStyle(Color.primaryForeground)
             .frame(maxWidth: .infinity, minHeight: Metrics.minHitTarget)
-            .background(Color.brandPrimary.opacity(isEnabled ? 1 : 0.4), in: .capsule)
+            .background(Color.brand.opacity(isEnabled ? 1 : 0.4), in: .capsule)
             .opacity(configuration.isPressed ? 0.85 : 1)
     }
 }
@@ -164,12 +164,13 @@ struct ChipButtonStyle: ButtonStyle {
 /// Botón circular sol/luna que alterna claro/oscuro (paridad web).
 struct AppearanceButton: View {
     @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Button {
-            settings.toggleLightDark()
+            settings.appearance = scheme == .dark ? .light : .dark
         } label: {
-            Image(systemName: settings.isDark ? "moon.fill" : "sun.max.fill")
+            Image(systemName: scheme == .dark ? "moon.fill" : "sun.max.fill")
                 .font(.body(16, weight: .medium))
                 .foregroundStyle(Color.appForeground)
                 .frame(width: 40, height: 40)

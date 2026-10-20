@@ -2,8 +2,8 @@ import SwiftUI
 
 struct RootTabView: View {
     @Environment(AppRouter.self) private var router
-    /// Cambia al pasar de día; fuerza recrear Hoy para recomputar los rangos de @Query.
-    @State private var dayID = RootTabView.currentDayKey()
+    /// Cambia al pasar de día; fuerza recrear Hoy y Piel para recomputar los registros del día.
+    @State private var dayID = FoodTotalsStore.dayKey(.now)
 
     var body: some View {
         @Bindable var router = router
@@ -44,6 +44,8 @@ struct RootTabView: View {
                         .toolbar(.hidden, for: .navigationBar)
                         .coachButton(.skin)
                 }
+                // Si no, los toques tras medianoche irían al registro de ayer.
+                .id(dayID)
             }
 
             // Tab 5: Ajustes.
@@ -56,15 +58,8 @@ struct RootTabView: View {
         }
         .tint(Color.brand)
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
-            dayID = RootTabView.currentDayKey()
+            dayID = FoodTotalsStore.dayKey(.now)
         }
-    }
-
-    static func currentDayKey() -> String {
-        var cal = Calendar.current
-        cal.timeZone = .current
-        let c = cal.dateComponents([.year, .month, .day], from: Date())
-        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 }
 

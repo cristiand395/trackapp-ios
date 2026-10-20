@@ -65,9 +65,9 @@ enum QuickMealLogger {
         let descriptor = FetchDescriptor<SavedMeal>(predicate: #Predicate { $0.id == mealID })
         guard let meal = try? context.fetch(descriptor).first else { return }
 
-        let kcal = meal.kcal, p = meal.proteinG, c = meal.carbsG, f = meal.fatG
+        let kcal = meal.kcal, p = meal.proteinG, c = meal.carbsG, f = meal.fatG, fib = meal.fiberG
         let log = FoodLog(loggedAt: .now, foodDescription: meal.name,
-                          kcal: kcal, proteinG: p, carbsG: c, fatG: f,
+                          kcal: kcal, proteinG: p, carbsG: c, fatG: f, fiberG: fib,
                           source: .saved, breakdown: meal.breakdown)
         context.insert(log)
         meal.timesUsed += 1
@@ -77,7 +77,7 @@ enum QuickMealLogger {
         let logID = log.id, at = log.loggedAt
         Task {
             await HealthKitService.shared.saveNutrition(foodLogID: logID, loggedAt: at, kcal: kcal,
-                                                        proteinG: p, carbsG: c, fatG: f)
+                                                        proteinG: p, carbsG: c, fatG: f, fiberG: fib)
             await foodTotals.refreshToday()
             await foodTotals.refreshRecent(daysBack: 90)
         }

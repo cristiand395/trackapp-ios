@@ -87,7 +87,7 @@ enum NotificationManager {
                   fire > now else { continue }
             if offset == 0 && weighedToday { continue }
             let dc = cal.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
-            add(id: weighPrefix + dayKey(day, calendar: cal),
+            add(id: weighPrefix + FoodTotalsStore.dayKey(day),
                 title: "Pésate al despertar",
                 body: "Después del baño y antes de comer o beber. La app usa la media de la semana, no el número de hoy.",
                 trigger: UNCalendarNotificationTrigger(dateMatching: dc, repeats: false),
@@ -107,10 +107,5 @@ enum NotificationManager {
     private static func hourMinute(_ date: Date) -> (Int, Int) {
         let c = Calendar.current.dateComponents([.hour, .minute], from: date)
         return (c.hour ?? 21, c.minute ?? 0)
-    }
-
-    private static func dayKey(_ date: Date, calendar: Calendar) -> String {
-        let c = calendar.dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 }

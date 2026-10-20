@@ -254,7 +254,7 @@ struct ExportSnapshot: Codable {
         init(_ w: Workout) {
             id = w.id; date = w.date; name = w.name; kind = w.kindRaw
             durationMin = w.durationMin; intensity = w.intensity; areas = w.areas; notes = w.notes
-            sets = w.sets.sorted { $0.order < $1.order }.map(SetDTO.init)
+            sets = w.sets.sorted { $0.order < $1.order }.map { SetDTO($0) }
             healthKitID = w.healthKitID; watchActivity = w.watchActivity
             activeKcal = w.activeKcal; avgHeartRate = w.avgHeartRate; maxHeartRate = w.maxHeartRate
         }

@@ -19,10 +19,10 @@ struct SkinView: View {
     @State private var today: SkinDayLog?
 
     private var amSteps: [SkinRoutineStep] {
-        steps.filter { $0.zone == .face && $0.time == .am && $0.enabled }.sorted { $0.order < $1.order }
+        steps.filter { $0.zone == .face && $0.time == .am && $0.enabled }
     }
     private var pmSteps: [SkinRoutineStep] {
-        steps.filter { $0.zone == .face && $0.time == .pm && $0.enabled }.sorted { $0.order < $1.order }
+        steps.filter { $0.zone == .face && $0.time == .pm && $0.enabled }
     }
 
     var body: some View {
@@ -165,9 +165,9 @@ struct SkinView: View {
     private func routineCard(_ log: SkinDayLog) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                routineToggle(time: .am, steps: amSteps, done: boolBinding(\.amDone))
+                routineToggle(time: .am, steps: amSteps, done: binding(\.amDone, false))
                 Divider().overlay(Color.hairline)
-                routineToggle(time: .pm, steps: pmSteps, done: boolBinding(\.pmDone))
+                routineToggle(time: .pm, steps: pmSteps, done: binding(\.pmDone, false))
             }
         }
     }
@@ -193,7 +193,7 @@ struct SkinView: View {
     private func sunscreenCard(_ log: SkinDayLog) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 10) {
-                Toggle(isOn: boolBinding(\.sunscreenApplied)) {
+                Toggle(isOn: binding(\.sunscreenApplied, false)) {
                     HStack(spacing: 6) {
                         Image(systemName: "sun.max.trianglebadge.exclamationmark.fill").foregroundStyle(Color.carbs)
                         Text("Protector solar puesto").font(.body(14, weight: .medium)).foregroundStyle(Color.appForeground)
@@ -204,7 +204,7 @@ struct SkinView: View {
                     HStack {
                         Text("Reaplicaciones").font(.body(13)).foregroundStyle(Color.mutedForeground)
                         Spacer()
-                        Stepper(value: intStepperBinding(\.sunscreenReapplied, defaultZero: true), in: 0...10) {
+                        Stepper(value: binding(\.sunscreenReapplied, 0), in: 0...10) {
                             Text("\(log.sunscreenReapplied)").font(.body(15, weight: .medium)).monospacedDigit()
                                 .foregroundStyle(Color.appForeground)
                         }
@@ -357,7 +357,7 @@ struct SkinView: View {
             for t in SkinTip.seed() { context.insert(t) }
             try? context.save()
         }
-        let key = Self.todayKey()
+        let key = FoodTotalsStore.dayKey(Date())
         if let existing = logs.first(where: { $0.day == key }) {
             today = existing
         } else {
@@ -390,19 +390,8 @@ struct SkinView: View {
         Binding(get: { today?[keyPath: kp] ?? 0 },
                 set: { today?[keyPath: kp] = $0; persist() })
     }
-    private func intStepperBinding(_ kp: ReferenceWritableKeyPath<SkinDayLog, Int>, defaultZero: Bool) -> Binding<Int> {
-        Binding(get: { today?[keyPath: kp] ?? 0 },
+    private func binding<T>(_ kp: ReferenceWritableKeyPath<SkinDayLog, T>, _ fallback: T) -> Binding<T> {
+        Binding(get: { today?[keyPath: kp] ?? fallback },
                 set: { today?[keyPath: kp] = $0; persist() })
-    }
-    private func boolBinding(_ kp: ReferenceWritableKeyPath<SkinDayLog, Bool>) -> Binding<Bool> {
-        Binding(get: { today?[keyPath: kp] ?? false },
-                set: { today?[keyPath: kp] = $0; persist() })
-    }
-
-    static func todayKey() -> String {
-        let df = DateFormatter()
-        df.calendar = Calendar.current; df.timeZone = .current
-        df.locale = Locale(identifier: "en_US_POSIX"); df.dateFormat = "yyyy-MM-dd"
-        return df.string(from: Date())
     }
 }

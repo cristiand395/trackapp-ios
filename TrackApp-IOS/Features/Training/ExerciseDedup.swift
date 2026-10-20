@@ -34,16 +34,10 @@ enum ExerciseCreator {
     }
 
     /// Reconoce `typed` con IA evitando duplicados. `force` = el usuario ya dijo
-    /// que es nuevo: no se vuelve a preguntar.
+    /// que es nuevo: no se vuelve a preguntar. Los parecidos locales los mira
+    /// quien llama antes de pedir la key.
     static func resolve(typed: String, force: Bool, exercises: [GymExercise],
                         gemini: GeminiClient) async throws -> Outcome {
-        if !force {
-            let similar = GymExercise.candidates(for: typed, in: exercises)
-            if !similar.isEmpty {
-                return .askDuplicate(DuplicatePrompt(typed: typed, candidates: similar,
-                                                     aiRecognized: false, match: nil))
-            }
-        }
         let match = try await gemini.matchExercise(name: typed, bank: GymExercise.promptList(exercises))
         if !force, let existing = recognized(match, in: exercises) {
             return .askDuplicate(DuplicatePrompt(typed: typed, candidates: [existing],

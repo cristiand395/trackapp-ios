@@ -31,6 +31,8 @@ struct FoodView: View {
 
     @State private var date = Date()
     @State private var time = Date()
+    /// Fecha u hora elegidas a mano (o desde Hoy): no se refrescan a "ahora".
+    @State private var pickedDateTime = false
     @State private var mode: FoodMode = .texto
 
     @State private var textInput = ""
@@ -52,20 +54,16 @@ struct FoodView: View {
     /// loggedAt = fecha + hora locales, nunca en el futuro (Salud rechaza muestras
     /// futuras en silencio y la app y Salud divergirían para siempre).
     private var loggedAt: Date {
-        var cal = Calendar.current
-        cal.timeZone = .current
-        let d = cal.dateComponents([.year, .month, .day], from: date)
+        let cal = Calendar.current
         let t = cal.dateComponents([.hour, .minute], from: time)
-        var c = DateComponents()
-        c.year = d.year; c.month = d.month; c.day = d.day
-        c.hour = t.hour; c.minute = t.minute
-        return min(cal.date(from: c) ?? Date(), Date())
+        let d = cal.date(bySettingHour: t.hour ?? 0, minute: t.minute ?? 0, second: 0, of: date)
+        return min(d ?? Date(), Date())
     }
 
-    /// Fecha/hora precargadas se quedan rancias si la vista sobrevive a la medianoche
-    /// (la pestaña Comidas no se recrea al cambiar de día): reponerlas a "ahora".
+    /// La pestaña Comidas sobrevive horas: con el formulario vacío, fecha y hora
+    /// vuelven a "ahora" para que la comida no se guarde con la hora de apertura.
     private func refreshStaleDateTime() {
-        guard draft == nil, !Calendar.current.isDate(time, inSameDayAs: Date()) else { return }
+        guard draft == nil, !pickedDateTime, textInput.isEmpty, photoImage == nil else { return }
         date = Date()
         time = Date()
     }
@@ -236,7 +234,8 @@ struct FoodView: View {
                     Image(systemName: "calendar")
                         .font(.body(15))
                         .foregroundStyle(Color.mutedForeground)
-                    DatePicker("", selection: $date, in: ...Date(), displayedComponents: .date)
+                    DatePicker("", selection: Binding(get: { date }, set: { date = $0; pickedDateTime = true }),
+                               in: ...Date(), displayedComponents: .date)
                         .labelsHidden()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -249,7 +248,8 @@ struct FoodView: View {
                     Image(systemName: "clock")
                         .font(.body(15))
                         .foregroundStyle(Color.mutedForeground)
-                    DatePicker("", selection: $time, displayedComponents: .hourAndMinute)
+                    DatePicker("", selection: Binding(get: { time }, set: { time = $0; pickedDateTime = true }),
+                               displayedComponents: .hourAndMinute)
                         .labelsHidden()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -358,22 +358,14 @@ struct FoodView: View {
                     .font(.body(11))
                     .foregroundStyle(Color.mutedForeground)
             } else {
-                Button { showPhotoSource = true } label: {
+                DashedEmptyBox(action: { showPhotoSource = true }) {
                     VStack(spacing: 8) {
                         Image(systemName: "camera").font(.system(size: 36))
                         Text("Toca para hacer o elegir una foto")
                             .font(.body(14, weight: .medium))
                     }
                     .foregroundStyle(Color.mutedForeground)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 32)
-                    .background(
-                        RoundedRectangle(cornerRadius: Radius.base)
-                            .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [6, 4]))
-                            .foregroundStyle(Color.hairline)
-                    )
                 }
-                .buttonStyle(.plain)
             }
         }
         .confirmationDialog("Añadir foto", isPresented: $showPhotoSource, titleVisibility: .visible) {
@@ -468,7 +460,7 @@ struct FoodView: View {
     private func loadPhoto(_ item: PhotosPickerItem?) async {
         guard let item else { return }
         if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) {
-            await MainActor.run { self.photoImage = img }
+            photoImage = img
         }
     }
 
@@ -479,10 +471,11 @@ struct FoodView: View {
         router.pendingFoodDay = nil
         guard draft == nil else { return }
         date = min(day, Date())
+        pickedDateTime = true
     }
 
     private func resetInputs() {
-        textInput = ""; hint = ""; photoImage = nil; photoItem = nil
+        textInput = ""; hint = ""; photoImage = nil; photoItem = nil; pickedDateTime = false
     }
 }
 

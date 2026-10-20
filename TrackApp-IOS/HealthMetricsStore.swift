@@ -20,7 +20,6 @@ final class HealthMetricsStore {
     /// Lecturas de tensión arterial (Salud), ordenadas ascendente.
     var bloodPressureSamples: [BloodPressureReading] = []
     var lastRefreshedAt: Date? = nil
-    private(set) var isAuthorized: Bool = false
 
     init() {}
 
@@ -29,10 +28,8 @@ final class HealthMetricsStore {
     func requestAuthorization() async {
         do {
             try await service.requestAuthorization()
-            self.isAuthorized = true
             await startObservers()
         } catch {
-            self.isAuthorized = false
             print("Health auth error: \(error)")
         }
     }
@@ -68,17 +65,9 @@ final class HealthMetricsStore {
                 d.hrvMs = m.hrvMs
                 newDays[key] = d
             }
-            // Peso/grasa: último pesaje de cada día.
             var cal = Calendar.current; cal.timeZone = .current
             let engineStart = cal.date(byAdding: .day, value: -(Self.engineWeighInDays - 1),
                                        to: cal.startOfDay(for: Date())) ?? .distantPast
-            for wi in fetchedWeighIns where wi.date >= engineStart {
-                let key = dayKeyFromDate(wi.date)
-                var d = newDays[key] ?? DayMetrics(date: key)
-                d.weightKg = wi.weightKg
-                if let fat = wi.bodyFatPct { d.bodyFatPct = fat }
-                newDays[key] = d
-            }
             self.days = newDays
             self.weighInHistory = fetchedWeighIns
             self.weighIns = fetchedWeighIns.filter { $0.date >= engineStart }
@@ -90,25 +79,12 @@ final class HealthMetricsStore {
         }
     }
 
-    func refreshOnForeground() async {
-        await refresh()
-    }
-
     // MARK: - Accessors (today)
-    func todayKey() -> String {
-        let df = DateFormatter()
-        df.calendar = Calendar.current
-        df.timeZone = .current
-        df.locale = Locale(identifier: "en_US_POSIX")
-        df.dateFormat = "yyyy-MM-dd"
-        return df.string(from: Date())
-    }
-
-    func activeKcalToday() -> Int? { days[todayKey()]?.activeKcal }
-    func stepsToday() -> Int? { days[todayKey()]?.steps }
-    func sleepMinutesToday() -> Int? { days[todayKey()]?.sleepMinutes }
+    func activeKcalToday() -> Int? { days[FoodTotalsStore.dayKey(.now)]?.activeKcal }
+    func stepsToday() -> Int? { days[FoodTotalsStore.dayKey(.now)]?.steps }
+    func sleepMinutesToday() -> Int? { days[FoodTotalsStore.dayKey(.now)]?.sleepMinutes }
     /// Tramos en que se partió el sueño de hoy (>1 = noche interrumpida y retomada).
-    func sleepSegmentsToday() -> Int? { days[todayKey()]?.sleepSegments }
+    func sleepSegmentsToday() -> Int? { days[FoodTotalsStore.dayKey(.now)]?.sleepSegments }
 
     // MARK: - Energy goal helpers (§6.2)
     func avgActiveKcalExcludingToday(lookbackDays: Int = 28) -> Int? {
@@ -117,7 +93,7 @@ final class HealthMetricsStore {
         let today = cal.startOfDay(for: Date())
         let values: [Int] = (1...lookbackDays).compactMap { offset in
             guard let date = cal.date(byAdding: .day, value: -offset, to: today),
-                  let active = days[dayKeyFromDate(date)]?.activeKcal,
+                  let active = days[FoodTotalsStore.dayKey(date)]?.activeKcal,
                   active > 0 else { return nil }
             return active
         }
@@ -134,34 +110,7 @@ final class HealthMetricsStore {
         return base + bonus
     }
 
-    func remainingKcalToday(baseGoalKcal: Int?, eatenKcal: Int) -> Int? {
-        guard let adjusted = adjustedGoalToday(baseGoalKcal: baseGoalKcal) else { return nil }
-        return adjusted - eatenKcal
-    }
-
     // MARK: - Weekly balance (§6.3)
-    func last7CompleteDaysKeys() -> [String] {
-        var cal = Calendar.current
-        cal.timeZone = .current
-        let today = cal.startOfDay(for: Date())
-        var keys: [String] = []
-        for i in (1...7).reversed() { // 7 days ago ... 1 day ago
-            if let d = cal.date(byAdding: .day, value: -i, to: today) {
-                keys.append(dayKeyFromDate(d))
-            }
-        }
-        return keys
-    }
-
-    private func dayKeyFromDate(_ date: Date) -> String {
-        let df = DateFormatter()
-        df.calendar = Calendar.current
-        df.timeZone = .current
-        df.locale = Locale(identifier: "en_US_POSIX")
-        df.dateFormat = "yyyy-MM-dd"
-        return df.string(from: date)
-    }
-
     func adjustedGoalForDay(baseGoalKcal: Int?, activeKcal: Int?, avgActive: Int?) -> Int? {
         guard let base = baseGoalKcal else { return nil }
         guard let active = activeKcal, let avg = avgActive else { return base }
@@ -172,23 +121,18 @@ final class HealthMetricsStore {
 
     func weeklyBalance(baseGoalKcal: Int?, kcalByDay: [String: Int]) -> WeekBalance {
         var wb = WeekBalance()
-        let keys = last7CompleteDaysKeys()
         let avgActive = avgActiveKcalExcludingToday()
+        var cal = Calendar.current
+        cal.timeZone = .current
+        let today = cal.startOfDay(for: Date())
 
         var sum = 0
         var loggedDays = 0
         var balances: [DayBalance] = []
-        var weekdayNet: Int = 0
-        var weekendNet: Int = 0
 
-        let df = DateFormatter()
-        df.calendar = Calendar.current
-        df.timeZone = .current
-        df.locale = Locale(identifier: "en_US_POSIX")
-        df.dateFormat = "yyyy-MM-dd"
-
-        for key in keys {
-            let date = df.date(from: key) ?? Date()
+        for i in (1...7).reversed() { // de hace 7 días a ayer
+            guard let date = cal.date(byAdding: .day, value: -i, to: today) else { continue }
+            let key = FoodTotalsStore.dayKey(date)
             let wIndex = weekdayIndex(for: date)
             let active = self.days[key]?.activeKcal
             let goal = adjustedGoalForDay(baseGoalKcal: baseGoalKcal, activeKcal: active, avgActive: avgActive)
@@ -196,7 +140,6 @@ final class HealthMetricsStore {
                 let net = goal - intake
                 sum += net
                 loggedDays += 1
-                if wIndex >= 1 && wIndex <= 5 { weekdayNet += net } else { weekendNet += net }
                 balances.append(DayBalance(weekdayIndex: wIndex, net: net))
             } else {
                 balances.append(DayBalance(weekdayIndex: wIndex, net: nil))
@@ -206,8 +149,6 @@ final class HealthMetricsStore {
         wb.net = loggedDays > 0 ? sum : nil
         wb.loggedDays = loggedDays
         wb.totalDays = 7
-        wb.weekdayNet = loggedDays > 0 ? weekdayNet : nil
-        wb.weekendNet = loggedDays > 0 ? weekendNet : nil
 
         if baseGoalKcal == nil || loggedDays < 3 { wb.status = .insufficient }
         else if let net = wb.net, net < -1000 { wb.status = .over }
@@ -228,7 +169,12 @@ final class HealthMetricsStore {
 
     /// Últimos dos pesajes (para deltas de composición en Ajustes).
     var latestWeighIn: WeighIn? { weighIns.last }
-    var previousWeighIn: WeighIn? { weighIns.count >= 2 ? weighIns[weighIns.count - 2] : nil }
+    /// Último pesaje de un día anterior: la grasa se empareja por día, así que dos
+    /// pesajes del mismo día comparten %grasa y darían un delta falso de 0.
+    var previousWeighIn: WeighIn? {
+        guard let l = latestWeighIn else { return nil }
+        return weighIns.last { !Calendar.current.isDate($0.date, inSameDayAs: l.date) }
+    }
 
     /// Tendencia de peso/composición de los últimos 30 días.
     func compositionTrend() -> CompositionTrend {
@@ -255,7 +201,7 @@ final class HealthMetricsStore {
         var total = 0, nights = 0
         for offset in endDaysAgo..<(endDaysAgo + windowDays) {
             guard let day = cal.date(byAdding: .day, value: -offset, to: today) else { continue }
-            if let m = days[dayKeyFromDate(day)]?.sleepMinutes, m > 0 {
+            if let m = days[FoodTotalsStore.dayKey(day)]?.sleepMinutes, m > 0 {
                 total += m
                 nights += 1
             }
@@ -272,7 +218,7 @@ final class HealthMetricsStore {
         var nights: [Int] = []
         for i in 0..<windowDays {
             guard let d = cal.date(byAdding: .day, value: -i, to: today) else { continue }
-            if let m = days[dayKeyFromDate(d)]?.sleepMinutes, m > 0 { nights.append(m) }
+            if let m = days[FoodTotalsStore.dayKey(d)]?.sleepMinutes, m > 0 { nights.append(m) }
         }
         return SleepAnalytics.compute(nights: nights, lastNight: sleepMinutesToday())
     }
@@ -286,7 +232,7 @@ final class HealthMetricsStore {
         var hrv: [(date: Date, value: Double)] = []
         for i in 0..<windowDays {
             guard let d = cal.date(byAdding: .day, value: -i, to: today) else { continue }
-            let m = days[dayKeyFromDate(d)]
+            let m = days[FoodTotalsStore.dayKey(d)]
             if let v = m?.restingHR { hr.append((d, Double(v))) }
             if let v = m?.hrvMs { hrv.append((d, v)) }
         }
@@ -300,7 +246,7 @@ final class HealthMetricsStore {
         let today = cal.startOfDay(for: Date())
         let values: [Int] = (0..<7).compactMap { i in
             guard let d = cal.date(byAdding: .day, value: -i, to: today) else { return nil }
-            return days[dayKeyFromDate(d)]?[keyPath: keyPath]
+            return days[FoodTotalsStore.dayKey(d)]?[keyPath: keyPath]
         }
         guard !values.isEmpty else { return nil }
         return Int((Double(values.reduce(0, +)) / Double(values.count)).rounded())
@@ -316,7 +262,7 @@ final class HealthMetricsStore {
         let today = cal.startOfDay(for: Date())
         let totals: [Int] = (1...lookbackDays).compactMap { offset in
             guard let date = cal.date(byAdding: .day, value: -offset, to: today),
-                  let d = days[dayKeyFromDate(date)],
+                  let d = days[FoodTotalsStore.dayKey(date)],
                   let a = d.activeKcal, let r = d.restingKcal,
                   a > 0, r > 0 else { return nil }
             return a + r
@@ -332,7 +278,7 @@ final class HealthMetricsStore {
         let today = cal.startOfDay(for: Date())
         return (1...count).reversed().compactMap { i in
             guard let date = cal.date(byAdding: .day, value: -i, to: today) else { return nil }
-            let key = dayKeyFromDate(date)
+            let key = FoodTotalsStore.dayKey(date)
             guard let d = days[key], let r = d.restingKcal, let a = d.activeKcal,
                   r > 0, a > 0 else { return nil }
             return (date: date, resting: r, active: a)

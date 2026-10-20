@@ -68,8 +68,10 @@ enum AdaptiveGoal {
         return Calendar.current.date(byAdding: .day, value: days, to: now) ?? now
     }
 
-    private static func fmt1(_ x: Double) -> String {
-        String(format: "%.1f", (x * 10).rounded() / 10)
+    /// Un decimal con coma, como el resto de la app ("0,2"). Sin Fmt: Domain se
+    /// compila suelto en los scripts de verificación.
+    nonisolated static func fmt1(_ x: Double) -> String {
+        String(format: "%.1f", (x * 10).rounded() / 10).replacingOccurrences(of: ".", with: ",")
     }
 
     /// - waistCmPerWeek: tendencia de cintura (cm/sem); nil si aún no fiable.

@@ -148,18 +148,4 @@ final class AppSettings {
         training = UserDefaults.standard.data(forKey: "trainingPreferences")
             .flatMap { try? JSONDecoder().decode(TrainingPreferences.self, from: $0) } ?? TrainingPreferences()
     }
-
-    /// Aproxima si la UI está en oscuro (para el icono del botón sol/luna).
-    var isDark: Bool {
-        switch appearance {
-        case .dark: true
-        case .light: false
-        case .system: UITraitCollection.current.userInterfaceStyle == .dark
-        }
-    }
-
-    /// El botón sol/luna alterna claro/oscuro (paridad web §12.7).
-    func toggleLightDark() {
-        appearance = isDark ? .light : .dark
-    }
 }

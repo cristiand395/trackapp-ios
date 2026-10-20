@@ -15,7 +15,7 @@ enum RecRow: String, Identifiable {
 }
 
 struct DayEnergy: Identifiable {
-    let id = UUID()
+    var id: Date { date }   // un punto por día: estable entre renders
     let date: Date
     let resting: Int
     let active: Int
@@ -28,7 +28,7 @@ struct RecommendationDetail: View {
     let bmr: Int
     let leanMassKg: Double
     let weightKg: Double
-    let maintenanceSource: MaintenanceSource?
+    let maintenanceSource: MaintenanceSource
     let dailyEnergy: [DayEnergy]
 
     @Environment(\.dismiss) private var dismiss
@@ -102,7 +102,6 @@ struct RecommendationDetail: View {
             switch maintenanceSource {
             case .adaptive: "Media de ingesta de días completos − cambio de peso diario × 7.700. Requiere ≥80% de cobertura y ~3 semanas de datos."
             case .healthKit: "Media de energía en reposo + activa de los últimos 28 días completos con datos de Salud."
-            case nil: "Sin una estimación que supere los controles de calidad no se publica un TDEE."
             }
         case .balance:
             switch goalTarget.mode {
@@ -121,7 +120,7 @@ struct RecommendationDetail: View {
         case .bmr:
             "370 + 21,6 × \(Fmt.decimal(leanMassKg, places: 1)) = \(Fmt.int(bmr)) kcal."
         case .tdee:
-            "\(Fmt.int(goalTarget.maintenanceKcal)) kcal/día mediante \(maintenanceSource?.label ?? "los datos disponibles")."
+            "\(Fmt.int(goalTarget.maintenanceKcal)) kcal/día mediante \(maintenanceSource.label)."
         case .balance:
             switch goalTarget.mode {
             case .bulk, .cut:

@@ -15,6 +15,7 @@ struct SupplementEditor: View {
 
     @Environment(\.modelContext) private var context
     @State private var confirmDelete = false
+    @State private var deleting = false
 
     var body: some View {
         NavigationStack {
@@ -32,8 +33,7 @@ struct SupplementEditor: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("CUÁNDO").font(.body(11, weight: .semibold)).tracking(0.8)
                             .foregroundStyle(Color.mutedForeground)
-                        Picker("Cuándo", selection: Binding(
-                            get: { supplement.time }, set: { supplement.time = $0 })) {
+                        Picker("Cuándo", selection: $supplement.time) {
                             ForEach(SupplementTime.allCases) { t in Text(t.label).tag(t) }
                         }
                         .pickerStyle(.menu).tint(Color.brand)
@@ -42,8 +42,7 @@ struct SupplementEditor: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("FRECUENCIA").font(.body(11, weight: .semibold)).tracking(0.8)
                             .foregroundStyle(Color.mutedForeground)
-                        Picker("Frecuencia", selection: Binding(
-                            get: { supplement.cadence }, set: { supplement.cadence = $0 })) {
+                        Picker("Frecuencia", selection: $supplement.cadence) {
                             ForEach(SupplementCadence.allCases) { c in Text(c.label).tag(c) }
                         }
                         .pickerStyle(.menu).tint(Color.brand)
@@ -95,8 +94,7 @@ struct SupplementEditor: View {
             .confirmationDialog("¿Eliminar «\(supplement.name)»?",
                                 isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Eliminar", role: .destructive) {
-                    context.delete(supplement)
-                    try? context.save()
+                    deleting = true
                     onDone()
                 }
                 Button("Cancelar", role: .cancel) {}
@@ -105,6 +103,15 @@ struct SupplementEditor: View {
             }
         }
         .presentationDetents([.large])
+        .onDisappear {
+            // Se borra al cerrar la hoja: así no se pinta un modelo ya borrado. El
+            // alta en blanco que se cierra sin rellenar tampoco se queda.
+            let untouchedBlank = supplement.name == SupplementsView.blankName && supplement.dose.isEmpty
+                && supplement.purpose.isEmpty && supplement.note == nil
+            guard deleting || untouchedBlank else { return }
+            context.delete(supplement)
+            try? context.save()
+        }
     }
 
     private func field<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {

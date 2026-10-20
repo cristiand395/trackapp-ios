@@ -15,8 +15,8 @@ struct ContextView: View {
 
     @State private var personal = ""
     @State private var science = ""
-    @State private var isSaving = false
     @State private var savedOK = false
+    @State private var saveError: String?
     @State private var loaded = false
 
     private var profile: UserProfile? { profiles.first }
@@ -44,13 +44,15 @@ struct ContextView: View {
                 )
 
                 Button(action: save) {
-                    Text(isSaving ? "Guardando…" : "Guardar contexto")
+                    Text("Guardar contexto")
                 }
                 .buttonStyle(PrimaryButtonStyle())
-                .disabled(isSaving)
 
                 if savedOK {
                     Pill(text: "Guardado correctamente.", color: .brand)
+                }
+                if let saveError {
+                    Pill(text: saveError, color: .destructive)
                 }
             }
             .frame(maxWidth: Metrics.contentMaxWidth)
@@ -98,15 +100,19 @@ struct ContextView: View {
     }
 
     private func save() {
-        isSaving = true
         savedOK = false
-        defer { isSaving = false }
+        saveError = nil
         let target = profile ?? {
             let p = UserProfile(); context.insert(p); return p
         }()
         target.personalContext = String(personal.prefix(limit))
         target.scienceContext = String(science.prefix(limit))
-        try? context.save()
+        do {
+            try context.save()
+        } catch {
+            saveError = "No se pudo guardar: \(String(error.localizedDescription.prefix(220)))"
+            return
+        }
         savedOK = true
         Task {
             try? await Task.sleep(for: .seconds(2))

@@ -17,7 +17,7 @@ struct SkinRoutineEditor: View {
     @State private var selected: SkinRoutineStep?
 
     private func stepsFor(_ time: RoutineTime) -> [SkinRoutineStep] {
-        steps.filter { $0.zone == zone && $0.time == time }.sorted { $0.order < $1.order }
+        steps.filter { $0.zone == zone && $0.time == time }
     }
 
     var body: some View {

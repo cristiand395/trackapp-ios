@@ -173,7 +173,7 @@ struct TrainingView: View {
             }
             .buttonStyle(SecondaryButtonStyle())
 
-            if let last = workouts.first {
+            if let last = workouts.first(where: { !($0.isFromWatch && $0.sets.isEmpty) }) {
                 Button {
                     draft = WorkoutDraft.repeating(last, context: context)
                 } label: {
@@ -187,7 +187,7 @@ struct TrainingView: View {
     private func analyzeSummary() {
         errorMessage = nil
         guard let gemini = GeminiClient.fromKeychain() else {
-            errorMessage = "Configura tu API key de Gemini en Ajustes."
+            errorMessage = GeminiError.missingKey.errorDescription
             return
         }
         let text = summaryText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -322,6 +322,7 @@ struct WorkoutDetailSheet: View {
     }
 
     var body: some View {
+        let groups = self.groups   // una sola agrupación por render
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
@@ -330,7 +331,7 @@ struct WorkoutDetailSheet: View {
                         .font(.body(13)).foregroundStyle(Color.mutedForeground)
 
                     if workout.isFromWatch {
-                        watchSummary
+                        watchSummary(noSets: groups.isEmpty)
                     }
 
                     if workout.kind == .movilidad && groups.isEmpty {
@@ -399,7 +400,7 @@ struct WorkoutDetailSheet: View {
     }
 
     /// Lo que midió el Apple Watch. Sin series, explica cómo añadirlas.
-    private var watchSummary: some View {
+    private func watchSummary(noSets: Bool) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
@@ -415,7 +416,7 @@ struct WorkoutDetailSheet: View {
                     watchStat("FC media", workout.avgHeartRate.map { "\($0)" })
                     watchStat("FC máx.", workout.maxHeartRate.map { "\($0)" })
                 }
-                if groups.isEmpty {
+                if noSets {
                     Text("El reloj no sabe qué ejercicios hiciste. Si quieres seguir tu fuerza, escribe el resumen en Registrar sesión: las series se guardan dentro de esta sesión.")
                         .font(.body(12))
                         .foregroundStyle(Color.mutedForeground)
@@ -482,7 +483,7 @@ struct WorkoutDetailSheet: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(Array(group.sets.enumerated()), id: \.element.id) { i, s in
                         HStack(spacing: 10) {
-                            Text(s.isWarmup ? "C" : "\(i + 1)")
+                            Text(s.isWarmup ? "C" : "\(group.sets[..<i].filter { !$0.isWarmup }.count + 1)")
                                 .font(.body(13, weight: .semibold))
                                 .foregroundStyle(s.isWarmup ? Color.carbs : Color.mutedForeground)
                                 .frame(width: 22)

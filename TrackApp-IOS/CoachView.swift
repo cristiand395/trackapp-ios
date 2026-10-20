@@ -167,7 +167,7 @@ struct CoachView: View {
                 .font(.body(20, weight: .semibold))
                 .foregroundStyle(Color.primaryForeground)
                 .frame(width: 40, height: 40)
-                .background(Color.brandPrimary, in: .rect(cornerRadius: 12))
+                .background(Color.brand, in: .rect(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 2) {
                 Text(domain.title).font(.body(20, weight: .bold))
                     .foregroundStyle(Color.appForeground)
@@ -267,7 +267,7 @@ struct CoachView: View {
                     .font(.body(20, weight: .semibold))
                     .foregroundStyle(Color.primaryForeground)
                     .frame(width: 52, height: 52)
-                    .background(Color.brandPrimary.opacity(canSend ? 1 : 0.4), in: .circle)
+                    .background(Color.brand.opacity(canSend ? 1 : 0.4), in: .circle)
             }
             .disabled(!canSend)
             .accessibilityLabel("Enviar")
@@ -365,7 +365,7 @@ struct CoachView: View {
     private func labsSummary() -> String {
         guard let latest = labPanels.first else { return "" }
         let body = latest.body(profileHeightCm: profile?.heightCm,
-                               waistSamples: health.waistSamples, weighIns: health.weighIns)
+                               waistSamples: health.waistSamples, weighIns: health.weighInHistory)
         return LabSummary.coachText(
             date: latest.date, source: latest.source, fasting: latest.fasting,
             trainedWithin72h: latest.trainedWithin72h, note: latest.note,
@@ -462,9 +462,8 @@ struct CoachView: View {
 
     /// Copys de error del chat (§11.1).
     private func coachError(_ error: Error) -> String {
-        if case GeminiError.rateLimited(let secs) = error {
-            return secs != nil ? "Límite de Gemini alcanzado. Espera \(secs!)s." : "Límite de Gemini alcanzado."
-        }
+        // El límite de uso ya trae su propio texto completo (§11.1).
+        if case GeminiError.rateLimited = error, let msg = (error as? GeminiError)?.errorDescription { return msg }
         let detail = (error as? GeminiError)?.errorDescription ?? error.localizedDescription
         return "Error del asistente: \(String(detail.prefix(220)))"
     }
@@ -530,7 +529,7 @@ private struct MessageBubble: View {
     @ViewBuilder
     private var bubbleBackground: some View {
         if isUser {
-            RoundedRectangle(cornerRadius: 14).fill(Color.brandPrimary)
+            RoundedRectangle(cornerRadius: 14).fill(Color.brand)
         } else {
             RoundedRectangle(cornerRadius: 14)
                 .fill(Color.card)

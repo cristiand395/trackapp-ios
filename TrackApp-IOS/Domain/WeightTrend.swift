@@ -20,19 +20,6 @@ enum WeightTrendMath {
     static let minSpanDays = 18
     static let deadbandKg = 0.5
 
-    /// Pendiente por día (mínimos cuadrados). nil si <2 puntos o sin varianza en x.
-    static func slopePerDay(_ points: [(x: Double, y: Double)]) -> Double? {
-        let n = Double(points.count)
-        guard n >= 2 else { return nil }
-        let sumX = points.reduce(0) { $0 + $1.x }
-        let sumY = points.reduce(0) { $0 + $1.y }
-        let sumXY = points.reduce(0) { $0 + $1.x * $1.y }
-        let sumXX = points.reduce(0) { $0 + $1.x * $1.x }
-        let denom = n * sumXX - sumX * sumX
-        guard abs(denom) > 1e-9 else { return nil }
-        return (n * sumXY - sumX * sumY) / denom
-    }
-
     private static func round1(_ x: Double) -> Double { (x * 10).rounded() / 10 }
 
     /// Calcula la tendencia desde los pesajes (ordenados o no) de los últimos ~30 días.

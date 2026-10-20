@@ -58,7 +58,7 @@ enum GoalCoherence {
     }
 
     static func message(_ issue: Issue, goalFatPct: Int) -> String {
-        func kg(_ x: Double) -> String { String(format: "%.1f", x).replacingOccurrences(of: ".", with: ",") }
+        let kg = AdaptiveGoal.fmt1
         switch issue {
         case let .losesLean(lost, minWeight):
             return "Ese peso con un \(goalFatPct)% de grasa implica perder \(kg(lost)) kg de masa magra (músculo). Para llegar al \(goalFatPct)% sin perder músculo, el peso mínimo sería ~\(kg(minWeight)) kg; si ganas músculo, la cifra sube."

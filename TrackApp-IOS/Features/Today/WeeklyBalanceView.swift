@@ -10,14 +10,9 @@ import SwiftUI
 
 struct WeeklyBalanceView: View {
     let balance: WeekBalance
-    let hasGoal: Bool
-    /// Acción del link "Configura tu objetivo" (→ Ajustes).
-    var onConfigureGoal: () -> Void = {}
 
     var body: some View {
-        if !hasGoal {
-            noGoalState
-        } else if balance.loggedDays < 3 {
+        if balance.loggedDays < 3 {
             fewDaysState
         } else {
             fullState
@@ -69,22 +64,6 @@ struct WeeklyBalanceView: View {
     }
 
     // MARK: - Estados insuficientes
-
-    private var noGoalState: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Configura tu objetivo para ver el balance")
-                .font(.body(12))
-                .foregroundStyle(Color.mutedForeground)
-            Button(action: onConfigureGoal) {
-                Text("Configura tu objetivo")
-                    .font(.body(12, weight: .medium))
-                    .foregroundStyle(Color.brandText)
-                    .underline()
-            }
-            .buttonStyle(.plain)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
 
     private var fewDaysState: some View {
         let remaining = max(0, 3 - balance.loggedDays)
@@ -183,7 +162,7 @@ private struct BalanceBars: View {
     wb.loggedDays = 6
     wb.days = sample
 
-    return WeeklyBalanceView(balance: wb, hasGoal: true)
+    return WeeklyBalanceView(balance: wb)
         .padding()
         .frame(width: 200)
         .background(Color.card)

@@ -17,6 +17,11 @@ struct WeeklyMuscleCard: View {
     @State private var weekOffset = 0
 
     private var interval: DateInterval { WeeklyMuscleVolume.week(containing: .now, offset: weekOffset) }
+    /// Sesiones de la semana, con el fin exclusivo igual que `summarize`.
+    private var done: Int {
+        let range = interval
+        return workouts.filter { $0.date >= range.start && $0.date < range.end }.count
+    }
 
     private var summary: WeeklyMuscleVolume.Summary {
         let byID = Dictionary(exercises.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -43,7 +48,7 @@ struct WeeklyMuscleCard: View {
             VStack(alignment: .leading, spacing: 14) {
                 weekHeader
                 if s.workSets == 0 {
-                    Text("Sin series registradas esta semana · 0/\(settings.training.weeklySessions) sesiones.")
+                    Text("Sin series registradas \(weekOffset == 0 ? "esta" : "esa") semana · \(done)/\(settings.training.weeklySessions) sesiones.")
                         .font(.body(13)).foregroundStyle(Color.mutedForeground)
                 } else {
                     totals(s)
@@ -78,11 +83,7 @@ struct WeeklyMuscleCard: View {
     }
 
     private var rangeLabel: String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "es_ES")
-        f.setLocalizedDateFormatFromTemplate("d MMM")
-        let last = interval.end.addingTimeInterval(-1)
-        return "\(f.string(from: interval.start)) – \(f.string(from: last))"
+        "\(Fmt.shortDate(interval.start)) – \(Fmt.shortDate(interval.end.addingTimeInterval(-1)))"
     }
 
     private func totals(_ s: WeeklyMuscleVolume.Summary) -> some View {
@@ -98,7 +99,7 @@ struct WeeklyMuscleCard: View {
                 Text("series").font(.body(11)).foregroundStyle(Color.mutedForeground)
             }
             VStack(alignment: .leading, spacing: 2) {
-                let done = workouts.filter { interval.contains($0.date) }.count
+                let done = self.done
                 let goal = settings.training.weeklySessions
                 Text("\(done)/\(goal)")
                     .font(.display(24)).monospacedDigit()

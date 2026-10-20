@@ -114,7 +114,9 @@ struct ShoppingPlanView: View {
     // MARK: - Configuración
 
     private var configSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        // El reparto resuelve el solver y la proyección: una vez por evaluación, no por fila.
+        let servings = servingsByFood
+        return VStack(alignment: .leading, spacing: 14) {
             SectionHeader("Días que cubre la compra")
             Card {
                 VStack(alignment: .leading, spacing: 10) {
@@ -141,7 +143,7 @@ struct ShoppingPlanView: View {
                     VStack(spacing: 0) {
                         ForEach(Array(savedMeals.enumerated()), id: \.element.id) { index, meal in
                             if index > 0 { Divider().overlay(Color.hairline).padding(.leading, 16) }
-                            foodRow(meal)
+                            foodRow(meal, servings: servings[meal.id])
                         }
                     }
                 }
@@ -164,7 +166,7 @@ struct ShoppingPlanView: View {
                     if !isAuto { manualServings = solved.servings }
                 }
 
-                dailySummary
+                dailySummary(servings: servings)
             }
 
             Button(action: build) {
@@ -197,9 +199,8 @@ struct ShoppingPlanView: View {
         .buttonStyle(.plain)
     }
 
-    private func foodRow(_ meal: SavedMeal) -> some View {
+    private func foodRow(_ meal: SavedMeal, servings: Double?) -> some View {
         let selected = selectedFoods.contains(meal.id)
-        let servings = servingsByFood[meal.id]
         return VStack(spacing: 0) {
             Button {
                 if selected {
@@ -305,8 +306,8 @@ struct ShoppingPlanView: View {
 
     /// Qué consigue el reparto: lo que suma al día frente al objetivo, y un aviso
     /// honesto si la selección no da para cuadrarlo por mucho que se ajuste.
-    private var dailySummary: some View {
-        let items = draftItems()
+    private func dailySummary(servings: [UUID: Double]) -> some View {
+        let items = draftItems(servings: servings)
         let kcal = items.reduce(0.0) { $0 + Double($1.kcal) * $1.servingsPerDay }
         let protein = items.reduce(0.0) { $0 + $1.proteinG * $1.servingsPerDay }
         let carbs = items.reduce(0.0) { $0 + $1.carbsG * $1.servingsPerDay }
@@ -320,7 +321,7 @@ struct ShoppingPlanView: View {
         let fatFloor = ShoppingPlanSolver.minFatShareOfKcal * Double(t.kcal) / 9
         let fatShort = fat < fatFloor
         let capped = savedMeals.filter { selectedFoods.contains($0.id) }
-            .filter { isCapped($0, servings: servingsByFood[$0.id] ?? 0) }
+            .filter { isCapped($0, servings: servings[$0.id] ?? 0) }
         let gap = Int((kcal - Double(t.kcal)).rounded())
         return VStack(alignment: .leading, spacing: 10) {
             Card {
@@ -550,9 +551,8 @@ struct ShoppingPlanView: View {
 
     /// Líneas del plan a partir de la selección actual, con los valores por
     /// ración ya escalados (los suplementos se guardan por 100 g).
-    private func draftItems() -> [ShoppingPlanItem] {
-        let servingsMap = servingsByFood
-        return savedMeals.compactMap { meal in
+    private func draftItems(servings servingsMap: [UUID: Double]) -> [ShoppingPlanItem] {
+        savedMeals.compactMap { meal in
             guard selectedFoods.contains(meal.id), let servings = servingsMap[meal.id] else { return nil }
             let isSupp = meal.kind == .supplement
             let factor = servingFactor(meal)
@@ -570,7 +570,7 @@ struct ShoppingPlanView: View {
 
     private func build() {
         errorMessage = nil
-        let items = draftItems()
+        let items = draftItems(servings: servingsByFood)
         guard !items.isEmpty, !selectedDays.isEmpty else { return }
         // Un solo plan vigente: el anterior se reemplaza.
         for old in plans { context.delete(old) }

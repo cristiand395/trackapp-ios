@@ -169,15 +169,6 @@ enum RepRange: String, Codable, CaseIterable, Identifiable {
         case .r15plus: "15+"
         }
     }
-    var bounds: ClosedRange<Int> {
-        switch self {
-        case .r4to6: 4...6
-        case .r6to8: 6...8
-        case .r8to12: 8...12
-        case .r12to15: 12...15
-        case .r15plus: 15...25
-        }
-    }
 }
 
 enum RepProgression: String, Codable, CaseIterable, Identifiable {
@@ -244,7 +235,7 @@ enum InjuryArea: String, Codable, CaseIterable, Identifiable {
 
 enum PlateCalculator {
     /// "20", "2,5", "1,25": sin decimales sobrantes.
-    static func kg(_ v: Double) -> String {
+    nonisolated static func kg(_ v: Double) -> String {
         let f = NumberFormatter()
         f.locale = Locale(identifier: "es_ES")
         f.minimumFractionDigits = 0

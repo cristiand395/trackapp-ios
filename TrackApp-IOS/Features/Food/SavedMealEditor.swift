@@ -50,15 +50,13 @@ struct SavedMealEditor: View {
                             Text("Los suplementos se guardan siempre por 100 g.")
                                 .font(.body(12)).foregroundStyle(Color.mutedForeground)
                         } else {
-                            TextField("100", value: $weightG, format: .number)
-                                .keyboardType(.numberPad).font(.body(15))
+                            LabeledIntField(value: $weightG)
                         }
                     }
 
                     field("Formato del envase (g) — opcional") {
                         VStack(alignment: .leading, spacing: 4) {
-                            TextField("0", value: $packageG, format: .number)
-                                .keyboardType(.numberPad).font(.body(15))
+                            LabeledIntField(value: $packageG)
                             Text("Cómo se vende en el súper. El plan de compra lo usa para decirte cuántos paquetes coger, no solo cuántos gramos.")
                                 .font(.body(11)).foregroundStyle(Color.mutedForeground)
                                 .fixedSize(horizontal: false, vertical: true)

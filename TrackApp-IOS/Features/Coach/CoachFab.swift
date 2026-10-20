@@ -20,7 +20,7 @@ struct CoachFab: ViewModifier {
                         .font(.body(20, weight: .semibold))
                         .foregroundStyle(Color.primaryForeground)
                         .frame(width: 54, height: 54)
-                        .background(Color.brandPrimary, in: .circle)
+                        .background(Color.brand, in: .circle)
                         .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
                 }
                 .padding(.trailing, 16)

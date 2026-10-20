@@ -220,7 +220,8 @@ struct FlowLayout: Layout {
         let maxWidth = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0
         for sv in subviews {
-            let size = sv.sizeThatFits(.unspecified)
+            // Ancho acotado: un chip más largo que la fila se parte en líneas en vez de desbordar.
+            let size = sv.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
             if x + size.width > maxWidth, x > 0 {
                 x = 0; y += rowHeight + spacing; rowHeight = 0
             }
@@ -233,7 +234,7 @@ struct FlowLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
         var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
         for sv in subviews {
-            let size = sv.sizeThatFits(.unspecified)
+            let size = sv.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
             if x + size.width > bounds.maxX, x > bounds.minX {
                 x = bounds.minX; y += rowHeight + spacing; rowHeight = 0
             }

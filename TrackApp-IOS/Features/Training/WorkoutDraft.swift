@@ -168,12 +168,8 @@ final class WorkoutDraft: Identifiable {
 
     /// Nombre automático: los 2 grupos musculares con más trabajo ("Pecho y Tríceps").
     var autoName: String {
-        var work: [MuscleGroup: Double] = [:]
-        for e in entries {
-            let sets = Double(max(1, e.sets.filter { !$0.isWarmup }.count))
-            for share in e.involvement { work[share.muscle.group, default: 0] += sets * Double(share.pct) }
-        }
-        let top = work.sorted { $0.value > $1.value }.prefix(2).map(\.key.label)
+        let top = SessionSummary.groupShares(entries.map { ($0.involvement, $0.sets.filter { !$0.isWarmup }.count) })
+            .prefix(2).map(\.group.label)
         switch top.count {
         case 0: return kind.label
         case 1: return top[0]
@@ -207,13 +203,15 @@ final class WorkoutDraft: Identifiable {
     @discardableResult
     func save(context: ModelContext) throws -> Workout {
         let workout: Workout
-        if let watch = try Self.watchSessionToFill(near: date, context: context) {
+        if let watch = try Self.watchSessionToFill(near: date, kind: kind, context: context) {
             // El Apple Watch ya registró esta sesión: las series van dentro de
             // ella (con su pulso y sus kcal) en vez de duplicarla.
             workout = watch
             workout.name = autoName
             workout.kind = kind
             if workout.durationMin == nil { workout.durationMin = durationMin }
+            if workout.intensity == nil { workout.intensity = intensity }
+            if workout.areas.isEmpty { workout.areas = areas }
             if !notes.isEmpty { workout.notes = notes }
         } else {
             workout = Workout(date: date, name: autoName, kind: kind,
@@ -272,16 +270,16 @@ final class WorkoutDraft: Identifiable {
     }
 
     /// Sesión del Apple Watch del mismo día, aún sin series, la más cercana en
-    /// hora a `date`.
+    /// hora a `date`. Movilidad solo con movilidad: el yoga de la mañana no absorbe el gym.
     @MainActor
-    static func watchSessionToFill(near date: Date, context: ModelContext) throws -> Workout? {
-        var cal = Calendar.current; cal.timeZone = .current
+    static func watchSessionToFill(near date: Date, kind: WorkoutKind, context: ModelContext) throws -> Workout? {
+        let cal = Calendar.current
         let start = cal.startOfDay(for: date)
         guard let end = cal.date(byAdding: .day, value: 1, to: start) else { return nil }
         let sameDay = try context.fetch(FetchDescriptor<Workout>(
             predicate: #Predicate { $0.date >= start && $0.date < end }))
         return sameDay
-            .filter { $0.isFromWatch && $0.sets.isEmpty }
+            .filter { $0.isFromWatch && $0.sets.isEmpty && ($0.kind == .movilidad) == (kind == .movilidad) }
             .min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
     }
 

@@ -532,7 +532,7 @@ struct GeminiClient {
         return .api(message: env?.error?.message ?? "HTTP \(status)")
     }
 
-    private static func parseSeconds(_ s: String) -> Int? {
+    private nonisolated static func parseSeconds(_ s: String) -> Int? {
         // "17s", "7.5s" → entero de segundos
         let digits = s.prefix { $0.isNumber || $0 == "." }
         return Double(digits).map { Int($0.rounded()) }

@@ -9,8 +9,6 @@
 //    respecto a ESA recta y reajusta. Sin sesgo de retardo: una EMA corta
 //    infraestima la pendiente real (~50% en ventanas de 21 días con semivida 10),
 //    lo que empujaba el mantenimiento estimado hacia la ingesta media.
-//  · smooth/currentTrend: EMA consciente del tiempo, solo para VISUALIZAR el
-//    valor de tendencia "de hoy" (no para pendientes).
 //
 
 import Foundation
@@ -46,34 +44,5 @@ enum TrendFilter {
         guard abs(denom) > 1e-9 else { return nil }
         let slope = (n * sumXY - sumX * sumY) / denom
         return (slope, (sumY - slope * sumX) / n)
-    }
-
-    // MARK: - EMA (solo visualización del valor de tendencia)
-
-    /// Suaviza la serie con EMA consciente del tiempo. El recorte de saltos escala
-    /// con los días transcurridos (un hueco de 10 días admite más cambio real).
-    static func smooth(_ raw: [Point], halfLifeDays: Double = 10, maxJumpPerDay: Double = 0.5,
-                       maxJumpFloor: Double = 2.5) -> [Point] {
-        let pts = raw.sorted { $0.date < $1.date }
-        guard let first = pts.first else { return [] }
-        var trend = first.value
-        var out: [Point] = [Point(date: first.date, value: trend)]
-        var prevDate = first.date
-        for p in pts.dropFirst() {
-            let dt = max(0, p.date.timeIntervalSince(prevDate) / 86_400)
-            // dt = 0 (muestra duplicada) → alpha = 0: no desplaza la tendencia.
-            let alpha = 1 - pow(0.5, dt / halfLifeDays)
-            let allowed = max(maxJumpFloor, maxJumpPerDay * dt)
-            let clamped = min(trend + allowed, max(trend - allowed, p.value))
-            trend += alpha * (clamped - trend)
-            out.append(Point(date: p.date, value: trend))
-            prevDate = p.date
-        }
-        return out
-    }
-
-    /// Último valor de la línea suave (peso/grasa de tendencia "de hoy").
-    static func currentTrend(_ raw: [Point], halfLifeDays: Double = 10) -> Double? {
-        smooth(raw, halfLifeDays: halfLifeDays).last?.value
     }
 }

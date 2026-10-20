@@ -357,7 +357,9 @@ enum MealAnalyzer {
                 }
                 let query = parsed.search_query ?? parsed.saved_name ?? ""
                 let weight = parsed.weight_g
-                group.addTask {
+                // MainActor: los tipos y helpers del módulo lo son por defecto; la
+                // consulta USDA suspende, así que las búsquedas siguen en paralelo.
+                group.addTask { @MainActor in
                     guard !query.isEmpty else {
                         return (index, FoodBreakdownItem(name: "Alimento", weightG: Int(weight.rounded()),
                                                          kcal: 0, proteinG: 0, carbsG: 0, fatG: 0, fiberG: 0))

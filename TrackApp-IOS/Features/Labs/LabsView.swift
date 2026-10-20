@@ -58,7 +58,7 @@ struct LabsView: View {
     }
 
     private func bodyContext(of panel: LabPanel) -> LabBody {
-        panel.body(profileHeightCm: profileHeightCm, waistSamples: health.waistSamples, weighIns: health.weighIns)
+        panel.body(profileHeightCm: profileHeightCm, waistSamples: health.waistSamples, weighIns: health.weighInHistory)
     }
 
     // MARK: - Última analítica

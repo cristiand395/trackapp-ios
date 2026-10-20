@@ -135,13 +135,22 @@ enum CoachPrompt {
                          labs: String = "") -> String {
         """
         Eres el coach de FUERZA del usuario. Responde en español, directo y concreto, con base científica.
-        \(baseSnapshot(health: health, profile: profile))
+        \(baseSnapshot(health: health, profile: profile))\(recoveryLine(health.recoveryInsight()))
 
         ENTRENOS RECIENTES:
         \(workoutsSummary.isEmpty ? "sin sesiones registradas todavía" : workoutsSummary)\(labsBlock(labs))
 
         Guía: como principiante en recomposición, prioriza sobrecarga progresiva, ~10-15 series duras por músculo/semana y descanso. La descarga se plantea tras ~4-8 semanas duras o si el rendimiento se estanca. Cruza con su recuperación (sueño/pasos): si duerme poco, modera la intensidad. No inventes datos que no tengas; si faltan, dilo.
         """
+    }
+
+    /// Pulso en reposo y HRV frente a su base (para decidir una descarga). Vacío sin datos.
+    private static func recoveryLine(_ r: RecoveryInsight) -> String {
+        func value(_ m: RecoveryMetric, _ label: String, _ unit: String) -> String? {
+            m.latest.map { "\(label) \(Fmt.decimal($0, places: 0)) \(unit)" + (m.baseline.map { " (base \(Fmt.decimal($0, places: 0)))" } ?? "") }
+        }
+        let parts = [value(r.restingHR, "pulso en reposo", "lpm"), value(r.hrv, "HRV", "ms")].compactMap { $0 }
+        return parts.isEmpty ? "" : "\n- Recuperación: \(parts.joined(separator: ", "))."
     }
 
     /// Piel: rutina + registro reciente + factores de estilo de vida. Con guardarraíl de seguridad.
