@@ -130,6 +130,9 @@ struct FoodView: View {
             .padding(.vertical, 20)
         }
         .screenBackground()
+        // Con un borrador abierto, su barra Descartar/Guardar ocupa el sitio de
+        // las pestañas: si no, quedaría tapada por ellas.
+        .toolbar(draft == nil ? .automatic : .hidden, for: .tabBar)
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
         .keyboardDoneToolbar()

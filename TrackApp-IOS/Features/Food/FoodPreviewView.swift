@@ -26,6 +26,9 @@ struct FoodPreviewView: View {
     /// Copia del ítem al empezar a editar su peso: los macros se reescalan SIEMPRE
     /// desde esta base (no en cadena por pulsación, que acumularía redondeos).
     @State private var weightEditBase: [UUID: FoodBreakdownItem] = [:]
+    /// Ingredientes abiertos para editar. El resto se ve como una fila compacta,
+    /// para que un plato de varios ingredientes no empuje Guardar fuera de vista.
+    @State private var expanded: Set<UUID> = []
 
     private var totals: FoodTotals { draft.totals }
 
@@ -92,8 +95,21 @@ struct FoodPreviewView: View {
                 .tracking(1.2)
                 .foregroundStyle(Color.mutedForeground)
 
-            ForEach(draft.items) { item in
-                itemCard(item.id)
+            if draft.items.count == 1, let only = draft.items.first {
+                itemCard(only.id)   // un solo alimento: editor abierto, sin toque extra
+            } else if !draft.items.isEmpty {
+                Card(padding: 0) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(draft.items.enumerated()), id: \.element.id) { index, item in
+                            if index > 0 { Divider().overlay(Color.hairline).padding(.leading, 14) }
+                            if expanded.contains(item.id) {
+                                itemEditor(item.id).padding(12)
+                            } else {
+                                itemRow(item)
+                            }
+                        }
+                    }
+                }
             }
 
             // 5. Añadir alimento: desde guardados ("armar plato") o manual.
@@ -106,7 +122,10 @@ struct FoodPreviewView: View {
                     .font(.body(14, weight: .medium))
                     .foregroundStyle(Color.brandText)
                 }
-                DashedEmptyBox(action: { draft.addEmptyItem() }) {
+                DashedEmptyBox(action: {
+                    draft.addEmptyItem()
+                    if let id = draft.items.last?.id { expanded.insert(id) }   // vacío: hay que rellenarlo
+                }) {
                     HStack(spacing: 6) {
                         Image(systemName: "plus")
                         Text("Manual")
@@ -126,14 +145,13 @@ struct FoodPreviewView: View {
                     .foregroundStyle(Color.destructive)
             }
 
-            // 8. Descartar / Guardar
-            HStack(spacing: 12) {
-                Button("Descartar", role: .cancel, action: onDiscard)
-                    .buttonStyle(SecondaryButtonStyle())
-                Button("Guardar", action: save)
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(!draft.canSave)
-            }
+        }
+        // 8. Descartar / Guardar fijos abajo: siempre a mano, tenga el plato los
+        // ingredientes que tenga. Barra inferior de la NavigationStack que la
+        // contiene: un inset aquí dentro quedaría al final del scroll.
+        .toolbar {
+            ToolbarItem(placement: .bottomBar) { actionBar }
+                .sharedBackgroundVisibility(.hidden)   // los botones ya son cápsulas
         }
         .sheet(isPresented: $showIngredientPicker) {
             SavedIngredientPicker { meal in
@@ -332,8 +350,54 @@ struct FoodPreviewView: View {
     // MARK: - Ítem del desglose
 
     // Trabaja por `id` del ítem (no por índice) para ser robusto a borrados/reordenamientos.
+    private var actionBar: some View {
+        HStack(spacing: 12) {
+            // En la barra inferior cada botón mide lo que su texto: anchos mínimos
+            // para que llene el ancho (cabe en 375 pt) y no parta el texto.
+            Button(role: .cancel, action: onDiscard) {
+                Text("Descartar").frame(minWidth: 110)
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            Button(action: save) {
+                Text("Guardar · \(Fmt.int(totals.kcal)) kcal").lineLimit(1).frame(minWidth: 200)
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(!draft.canSave)
+        }
+    }
+
+    /// Ingrediente plegado: nombre, gramos y kcal. Tocar abre el editor.
+    private func itemRow(_ item: FoodBreakdownItem) -> some View {
+        Button {
+            withAnimation(.snappy(duration: 0.2)) { _ = expanded.insert(item.id) }
+        } label: {
+            HStack(spacing: 10) {
+                Text(item.name.isEmpty ? "Sin nombre" : item.name)
+                    .font(.body(14))
+                    .foregroundStyle(item.name.isEmpty ? Color.mutedForeground : Color.appForeground)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                Text("\(item.weightG) g · \(Fmt.int(item.kcal)) kcal")
+                    .font(.body(13))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.mutedForeground)
+                Image(systemName: "chevron.down")
+                    .font(.body(11, weight: .semibold))
+                    .foregroundStyle(Color.mutedForeground)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 13)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Abre el ingrediente para editarlo")
+    }
+
     private func itemCard(_ id: UUID) -> some View {
-        Card(padding: 12) {
+        Card(padding: 12) { itemEditor(id) }
+    }
+
+    private func itemEditor(_ id: UUID) -> some View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
                     TextField("Alimento", text: stringBinding(id, \.name))
@@ -346,6 +410,18 @@ struct FoodPreviewView: View {
                             .foregroundStyle(Color.destructive)
                     }
                     .buttonStyle(.plain)
+                    if draft.items.count > 1 {
+                        Button {
+                            withAnimation(.snappy(duration: 0.2)) { _ = expanded.remove(id) }
+                        } label: {
+                            Image(systemName: "chevron.up")
+                                .font(.body(13, weight: .semibold))
+                                .foregroundStyle(Color.mutedForeground)
+                                .frame(width: 28, height: 28)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Plegar ingrediente")
+                    }
                 }
 
                 HStack(spacing: 8) {
@@ -357,7 +433,6 @@ struct FoodPreviewView: View {
             LabeledDecimalField(label: "Fib", value: doubleBinding(id, \.fiberG))
                 }
             }
-        }
     }
 
     private func itemIndex(_ id: UUID) -> Int? { draft.items.firstIndex { $0.id == id } }
