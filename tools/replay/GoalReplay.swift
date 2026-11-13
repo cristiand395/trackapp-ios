@@ -74,16 +74,19 @@ struct GoalReplay {
 
         // Lunes a las 09:00 hacia atrás desde la fecha de exportación.
         let lastMonday = WeeklyGoalUpdaterBoundary.lastMonday(before: export.exportedAt, calendar: cal)
-        let dates = (0..<weeks).reversed().compactMap {
+        var dates = (0..<weeks).reversed().compactMap {
             cal.date(byAdding: .day, value: -7 * $0, to: lastMonday).flatMap {
                 cal.date(bySettingHour: 9, minute: 0, second: 0, of: $0)
             }
         }
+        // Última fila: el momento de exportar, para cuadrarla con `engine` del export.
+        if let last = dates.last, export.exportedAt > last { dates.append(export.exportedAt) }
 
         // Cabecera por stderr: stdout es solo la tabla (el script la alinea con `column`).
         FileHandle.standardError.write(Data("""
             Histórico: \(path)
             Exportado: \(export.exportedAt.formatted(date: .numeric, time: .shortened)) (\(export.timeZone))
+            La última fila es el momento de exportar (lo que mostraba la app).
             comida28 = días con comida / días de la ventana; pesajes28 = pesajes en 28 días.
             «+suelo» = el gasto estimado quedaba por debajo de BMR × 1,3 y se subió a ese mínimo.
 

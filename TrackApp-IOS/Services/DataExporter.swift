@@ -209,6 +209,7 @@ enum DataExporter {
                     .init(maintenanceKcal: $0.maintenanceKcal, avgIntakeKcal: $0.avgIntakeKcal,
                           weeklyRateKg: $0.weeklyRateRawKg, loggedDays: $0.loggedDays,
                           completeness: $0.completeness, nonFatGainIgnored: $0.nonFatGainIgnored,
+                          partialDaysIgnored: $0.partialDaysIgnored,
                           windowStart: $0.windowStart, windowDays: $0.windowDays)
                 })
             let t = AdaptiveGoal.compute(

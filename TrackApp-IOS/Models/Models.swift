@@ -226,6 +226,8 @@ final class SavedMeal {
     /// Tope de consumo diario (g). 0 = sin límite. El reparto del plan de compra
     /// no pasa de aquí por mucho que le convenga para cuadrar el objetivo.
     var maxPerDayG: Int = 0
+    /// Preparación (receta). No vacío = se lista en "Recetas"; el desglose son sus ingredientes.
+    var steps: String = ""
 
     /// Gramos de una ración: el peso del desglose, o 30 g de referencia en
     /// suplementos (que se guardan siempre por 100 g).

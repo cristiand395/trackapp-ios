@@ -2,15 +2,14 @@
 //  SavedMealsPicker.swift
 //  TrackApp-IOS
 //
-//  Lista de guardados (§10.2): modos "Guardados" (meal) y "Suplem." (supplement).
-//  Buscador solo si hay > 6; tap → abre preview.
+//  Lista de guardados (§10.2): comidas, recetas y suplementos juntos.
+//  Recetas arriba; buscador solo si hay > 6; tap abre la preview.
 //
 
 import SwiftUI
 import SwiftData
 
 struct SavedMealsPicker: View {
-    let kind: SavedMealKind
     var onSelect: (SavedMeal) -> Void
     var onManage: () -> Void
 
@@ -22,16 +21,17 @@ struct SavedMealsPicker: View {
 
     @State private var search = ""
 
-    private var ofKind: [SavedMeal] { allMeals.filter { $0.kind == kind } }
-    private var showSearch: Bool { ofKind.count > 6 }
+    private var showSearch: Bool { allMeals.count > 6 }
     /// Sin buscador visible no se filtra: si se borran guardados con una búsqueda
     /// puesta, la lista quedaría vacía sin forma de limpiarla.
     private var isSearching: Bool { showSearch && !search.isEmpty }
 
     private var items: [SavedMeal] {
-        guard isSearching else { return ofKind }
-        return ofKind.filter { $0.name.localizedStandardContains(search) }
+        guard isSearching else { return allMeals.filter { $0.steps.isEmpty } }
+        return allMeals.filter { $0.name.localizedStandardContains(search) }
     }
+    /// Recetas arriba (sin búsqueda): por usos quedarían al final de la lista.
+    private var recipes: [SavedMeal] { isSearching ? [] : allMeals.filter { !$0.steps.isEmpty } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -45,22 +45,20 @@ struct SavedMealsPicker: View {
                 .background(Color.muted, in: .rect(cornerRadius: 12))
             }
 
-            if items.isEmpty {
+            if !recipes.isEmpty {
+                sectionTitle("Recetas")
+                list(recipes)
+                sectionTitle("Comidas")
+            }
+
+            if items.isEmpty && recipes.isEmpty {
                 Text(emptyMessage)
                     .font(.body(13))
                     .foregroundStyle(Color.mutedForeground)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 8)
-            } else {
-                Card(padding: 0) {
-                    VStack(spacing: 0) {
-                        ForEach(Array(items.enumerated()), id: \.element.id) { index, meal in
-                            if index > 0 { Divider().overlay(Color.hairline).padding(.leading, 16) }
-                            Button { onSelect(meal) } label: { row(meal) }
-                                .buttonStyle(.plain)
-                        }
-                    }
-                }
+            } else if !items.isEmpty {
+                list(items)
             }
 
             Button(action: onManage) {
@@ -69,6 +67,25 @@ struct SavedMealsPicker: View {
                     .foregroundStyle(Color.brandText)
             }
             .buttonStyle(.plain)
+        }
+    }
+
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title.uppercased())
+            .font(.body(12, weight: .semibold))
+            .tracking(1.2)
+            .foregroundStyle(Color.mutedForeground)
+    }
+
+    private func list(_ meals: [SavedMeal]) -> some View {
+        Card(padding: 0) {
+            VStack(spacing: 0) {
+                ForEach(Array(meals.enumerated()), id: \.element.id) { index, meal in
+                    if index > 0 { Divider().overlay(Color.hairline).padding(.leading, 16) }
+                    Button { onSelect(meal) } label: { row(meal) }
+                        .buttonStyle(.plain)
+                }
+            }
         }
     }
 
@@ -95,8 +112,6 @@ struct SavedMealsPicker: View {
 
     private var emptyMessage: String {
         if isSearching { return "Sin resultados." }
-        return kind == .supplement
-            ? "Aún no tienes suplementos. Créalos con sus valores por 100g desde Gestionar."
-            : "Aún no tienes comidas guardadas. Analiza una comida y marca «Guardar como favorito», o créala desde Gestionar."
+        return "Aún no tienes comidas guardadas. Analiza una comida y marca «Guardar como favorito», o créala desde Gestionar."
     }
 }

@@ -52,6 +52,39 @@ struct GoalMathRegression {
         require(stable?.avgIntakeKcal == 2_200, "hoy parcial alteró la ingesta media")
         require(stable?.maintenanceKcal == 2_200, "peso estable debe conservar la ingesta como mantenimiento")
 
+        // Un día registrado a medias cuenta para la cobertura, pero no rebaja la
+        // ingesta media; un día de comer algo menos (1.800 de 2.400) sí cuenta.
+        var withPartials: [String: Int] = [:]
+        for offset in 1...22 { withPartials[key(daysAgo: offset)] = 2_400 }
+        withPartials[key(daysAgo: 5)] = 1_800
+        withPartials[key(daysAgo: 8)] = 900
+        withPartials[key(daysAgo: 12)] = 1_100
+        withPartials[key(daysAgo: 17)] = 1_500
+        let partial = AdaptiveMaintenance.estimate(
+            kcalByDay: withPartials, weighIns: stableWeights, now: now
+        )
+        require(partial?.partialDaysIgnored == 3, "los tres días a medias deben ignorarse")
+        require(partial?.loggedDays == 22 && partial?.completeness == 1,
+                "los días a medias siguen contando para la cobertura")
+        require(partial?.avgIntakeKcal == (18 * 2_400 + 1_800) / 19,
+                "la ingesta media debe salir solo de los días completos")
+
+        // Un pesaje bajo y aislado al principio de la ventana no puede inventar una
+        // subida: con mínimos cuadrados esta serie plana daba +0,17 kg/sem.
+        var flatIntake: [String: Int] = [:]
+        for offset in 1...26 { flatIntake[key(daysAgo: offset)] = 2_500 }
+        let leveragedWeights = [WeighIn(date: date(daysAgo: 26), weightKg: 65.7, bodyFatPct: 17),
+                                WeighIn(date: date(daysAgo: 16), weightKg: 64.15, bodyFatPct: 17)]
+            + (0..<13).map { i in
+                WeighIn(date: date(daysAgo: 13 - i), weightKg: i % 2 == 0 ? 66.1 : 65.5, bodyFatPct: 17)
+            }
+        let leveraged = AdaptiveMaintenance.estimate(
+            kcalByDay: flatIntake, weighIns: leveragedWeights, now: now)
+        require(abs(leveraged?.weeklyRateRawKg ?? 1) < 0.05,
+                "un pesaje atípico aislado no debe mover la tendencia")
+        require(abs((leveraged?.maintenanceKcal ?? 0) - 2_500) <= 60,
+                "con peso plano, el mantenimiento debe quedar cerca de la ingesta")
+
         // El ritmo objetivo se convierte una sola vez en balance energético.
         let target = AdaptiveGoal.compute(
             maintenanceKcal: 2_000, weightKg: 65.85, goalWeightKg: 70,
@@ -208,6 +241,6 @@ struct GoalMathRegression {
         require((WaistTrendMath.enginePerWeek(samples: waist, now: now) ?? 0) > 0,
                 "el motor debe ver la subida reciente de cintura")
 
-        print("GoalMathRegression: 31 comprobaciones superadas")
+        print("GoalMathRegression: 33 comprobaciones superadas")
     }
 }

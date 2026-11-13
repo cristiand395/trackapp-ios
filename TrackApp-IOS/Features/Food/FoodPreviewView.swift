@@ -72,6 +72,20 @@ struct FoodPreviewView: View {
                 .background(Color.brand.opacity(0.08), in: .rect(cornerRadius: Radius.base))
             }
 
+            // 3d. Preparación (receta).
+            if !draft.steps.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("PREPARACIÓN")
+                        .font(.body(11, weight: .semibold)).tracking(0.8)
+                        .foregroundStyle(Color.mutedForeground)
+                    Text(draft.steps).font(.body(13))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.card, in: .rect(cornerRadius: Radius.base))
+            }
+
             // 4. Desglose
             Text("Desglose")
                 .font(.body(12, weight: .semibold))

@@ -35,9 +35,8 @@ enum WaistTrendMath {
         let span = last.date.timeIntervalSince(first.date) / 86_400
         t.spanDays = Int(span.rounded())
         guard entries.count >= minPoints, span >= minSpanDays else { return t }
-        // Pendiente robusta (maxJump menor: la cinta mide con ±1 cm).
         let tf = entries.map { TrendFilter.Point(date: $0.date, value: $0.cm) }
-        if let slope = TrendFilter.slopePerDay(tf, maxJump: 2.0) {
+        if let slope = TrendFilter.slopePerDay(tf) {
             t.slopeCmPerDay = slope
             t.changeCm = round1(slope * span)
         }

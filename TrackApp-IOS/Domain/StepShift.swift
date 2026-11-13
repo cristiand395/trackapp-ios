@@ -41,17 +41,16 @@ enum StepShift {
         guard let recentStart = cal.date(byAdding: .day, value: -recentDays, to: today),
               start < today else { return nil }
 
-        let df = DateFormatter()
-        df.calendar = cal; df.timeZone = .current
-        df.locale = Locale(identifier: "en_US_POSIX"); df.dateFormat = "yyyy-MM-dd"
+        let todayKey = DayKey.string(today, calendar: cal), startKey = DayKey.string(start, calendar: cal)
+        let recentKey = DayKey.string(recentStart, calendar: cal)
 
         // Un día con 0 pasos es reloj/móvil sin datos, no reposo absoluto.
         var baseline: [Int] = []
         var recent: [Int] = []
         for (key, steps) in stepsByDay {
-            guard steps > 0, let d = df.date(from: key), d < today else { continue }
-            if d >= start { baseline.append(steps) }
-            if d >= recentStart { recent.append(steps) }
+            guard steps > 0, key < todayKey else { continue }
+            if key >= startKey { baseline.append(steps) }
+            if key >= recentKey { recent.append(steps) }
         }
         guard baseline.count >= minBaselineDays, recent.count >= minRecentDays else { return nil }
 

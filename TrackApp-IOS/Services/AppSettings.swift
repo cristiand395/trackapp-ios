@@ -114,8 +114,14 @@ final class AppSettings {
     }
     /// Foto de avatar del usuario (JPEG pequeño) persistida localmente.
     var avatarData: Data? {
-        didSet { UserDefaults.standard.set(avatarData, forKey: "avatarData") }
+        didSet {
+            UserDefaults.standard.set(avatarData, forKey: "avatarData")
+            avatarImage = avatarData.flatMap(UIImage.init(data:))
+        }
     }
+    /// Avatar ya decodificado: el botón lo pinta en cada render de Hoy y
+    /// decodificar el JPEG ahí costaba un fotograma.
+    private(set) var avatarImage: UIImage?
 
     /// Ajustes del entrenamiento (JSON en UserDefaults).
     var training: TrainingPreferences {
@@ -147,5 +153,6 @@ final class AppSettings {
         avatarData = UserDefaults.standard.data(forKey: "avatarData")
         training = UserDefaults.standard.data(forKey: "trainingPreferences")
             .flatMap { try? JSONDecoder().decode(TrainingPreferences.self, from: $0) } ?? TrainingPreferences()
+        avatarImage = avatarData.flatMap(UIImage.init(data:))   // didSet no corre dentro de init
     }
 }

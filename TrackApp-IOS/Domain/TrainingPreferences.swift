@@ -236,11 +236,8 @@ enum InjuryArea: String, Codable, CaseIterable, Identifiable {
 enum PlateCalculator {
     /// "20", "2,5", "1,25": sin decimales sobrantes.
     nonisolated static func kg(_ v: Double) -> String {
-        let f = NumberFormatter()
-        f.locale = Locale(identifier: "es_ES")
-        f.minimumFractionDigits = 0
-        f.maximumFractionDigits = 2
-        return f.string(from: NSNumber(value: v)) ?? "\(v)"
+        v.formatted(.number.precision(.fractionLength(0...2)).grouping(.never)
+            .locale(Locale(identifier: "es_ES")))
     }
 
     /// Discos por lado para `totalKg` con la barra y los discos disponibles

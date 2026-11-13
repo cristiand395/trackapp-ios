@@ -76,11 +76,18 @@ struct EnergyCard: View {
         RoundedRectangle(cornerRadius: Radius.card)
             .fill(Color.card)
             .overlay(alignment: .topLeading) {
-                Circle()
-                    .fill(Color.brand.opacity(0.15))
-                    .frame(width: 160, height: 160)
-                    .blur(radius: 48)
-                    .offset(x: -50, y: -60)
+                // Halo de marca: degradado radial en vez de un círculo con blur,
+                // que el compositor recalculaba en cada fotograma de scroll.
+                RadialGradient(
+                    stops: [
+                        .init(color: Color.brand.opacity(0.15), location: 0),
+                        .init(color: Color.brand.opacity(0.11), location: 0.35),
+                        .init(color: Color.brand.opacity(0.04), location: 0.7),
+                        .init(color: Color.brand.opacity(0), location: 1)
+                    ],
+                    center: .center, startRadius: 0, endRadius: 150)
+                    .frame(width: 300, height: 300)
+                    .offset(x: -120, y: -130)
             }
             .clipShape(RoundedRectangle(cornerRadius: Radius.card))
     }

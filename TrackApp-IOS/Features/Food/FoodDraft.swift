@@ -34,6 +34,8 @@ final class FoodDraft: Identifiable {
     var nameIsAutomatic = true
     /// Aviso del análisis (p. ej. divergencia con el total declarado por la receta).
     var analysisNote: String?
+    /// Preparación, si el guardado de origen es una receta.
+    var steps = ""
 
     init(name: String = "", items: [FoodBreakdownItem] = [], source: FoodSource = .manual,
          savedBase: [FoodBreakdownItem]? = nil, savedKind: SavedMealKind? = nil,
@@ -167,6 +169,7 @@ final class FoodDraft: Identifiable {
         let draft = FoodDraft(name: meal.name, items: base, source: .saved,
                               savedBase: base, savedKind: .meal, originSavedMealID: meal.id)
         draft.grams = draft.baseTotalWeightG ?? 100   // ×1 = el peso total de la base
+        draft.steps = meal.steps
         return draft
     }
 

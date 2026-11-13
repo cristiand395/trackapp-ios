@@ -42,6 +42,13 @@ enum AdaptiveMaintenance {
     /// Caída de cintura a partir de la cual una subida de peso deja de leerse
     /// como grasa. Por debajo de esto es ruido de cinta métrica.
     static let waistFallCmPerWeek = -0.05
+    /// Un día con menos de esta fracción de la mediana de la ventana se toma por
+    /// registrado a medias (una o dos entradas apuntadas y el resto olvidado), no
+    /// por un día de comer poco. Sigue contando para la cobertura, porque ese día
+    /// sí se registró, pero no entra en la ingesta media: con 5 de esos días en 51,
+    /// la media caía ~120 kcal y el mantenimiento con ella (2026-07 a 2026-10).
+    /// El precio es ignorar también un día real de ayuno o enfermedad.
+    static let partialDayFraction = 0.70
 
     struct Coverage {
         var loggedDays: Int
@@ -61,6 +68,9 @@ enum AdaptiveMaintenance {
         /// El peso subía mientras la cintura bajaba, así que esa subida no se ha
         /// contado como superávit: no era grasa.
         var nonFatGainIgnored: Bool = false
+        /// Días registrados a medias (por debajo de `partialDayFraction` de la
+        /// mediana) que cuentan para la cobertura pero no para la ingesta media.
+        var partialDaysIgnored: Int = 0
         /// Primer día de la ventana efectiva (el primero con comida registrada).
         /// El mantenimiento refleja el gasto medio desde aquí hasta ayer.
         var windowStart: Date
@@ -87,14 +97,11 @@ enum AdaptiveMaintenance {
         guard let lastCompleteDay = cal.date(byAdding: .day, value: -1, to: today),
               let start = cal.date(byAdding: .day, value: -(windowDays - 1), to: lastCompleteDay)
         else { return Coverage(loggedDays: 0, effectiveDays: 0, completeness: 0) }
-        let df = DateFormatter()
-        df.calendar = cal; df.timeZone = .current
-        df.locale = Locale(identifier: "en_US_POSIX"); df.dateFormat = "yyyy-MM-dd"
-        let dates = kcalByDay.compactMap { key, kcal -> Date? in
-            guard kcal > 0, let date = df.date(from: key), date >= start, date < today else { return nil }
-            return date
+        let startKey = DayKey.string(start, calendar: cal), todayKey = DayKey.string(today, calendar: cal)
+        let dates = kcalByDay.compactMap { key, kcal -> String? in
+            kcal > 0 && key >= startKey && key < todayKey ? key : nil
         }
-        guard let first = dates.min() else {
+        guard let first = dates.min().flatMap({ DayKey.date($0, calendar: cal) }) else {
             return Coverage(loggedDays: 0, effectiveDays: windowDays, completeness: 0)
         }
         let effectiveDays = (cal.dateComponents([.day], from: first, to: lastCompleteDay).day ?? 0) + 1
@@ -118,24 +125,32 @@ enum AdaptiveMaintenance {
               let windowStart = cal.date(byAdding: .day, value: -(windowDays - 1), to: lastCompleteDay)
         else { return nil }
 
-        let df = DateFormatter()
-        df.calendar = cal; df.timeZone = .current
-        df.locale = Locale(identifier: "en_US_POSIX")
-        df.dateFormat = "yyyy-MM-dd"
-
         // Ingesta: días con comida dentro de la ventana (y fecha del primero).
+        let startKey = DayKey.string(windowStart, calendar: cal), todayKey = DayKey.string(today, calendar: cal)
         var intakes: [Int] = []
-        var firstLoggedDay: Date?
+        var firstLoggedKey: String?
         for (key, kcal) in kcalByDay {
-            guard kcal > 0, let d = df.date(from: key), d >= windowStart, d < today else { continue }
+            guard kcal > 0, key >= startKey, key < todayKey else { continue }
             intakes.append(kcal)
-            if firstLoggedDay == nil || d < firstLoggedDay! { firstLoggedDay = d }
+            if firstLoggedKey == nil || key < firstLoggedKey! { firstLoggedKey = key }
         }
-        guard intakes.count >= window.minLoggedDays, let firstLogged = firstLoggedDay else { return nil }
+        guard intakes.count >= window.minLoggedDays,
+              let firstLogged = firstLoggedKey.flatMap({ DayKey.date($0, calendar: cal) }) else { return nil }
         let effectiveDays = (cal.dateComponents([.day], from: firstLogged, to: lastCompleteDay).day ?? 0) + 1
         let completeness = min(1, Double(intakes.count) / Double(max(1, effectiveDays)))
         guard completeness >= window.minCompleteness else { return nil }
-        let avgIntake = Double(intakes.reduce(0, +)) / Double(intakes.count)
+
+        // Los días registrados a medias no son ingesta real: fuera de la media.
+        // Menos de la mitad de los días puede quedar por debajo del 70 % de la
+        // mediana, así que siempre queda la mayoría.
+        let sortedIntakes = intakes.sorted()
+        let mid = sortedIntakes.count / 2
+        let median = sortedIntakes.count % 2 == 0
+            ? Double(sortedIntakes[mid - 1] + sortedIntakes[mid]) / 2
+            : Double(sortedIntakes[mid])
+        let fullDays = intakes.filter { Double($0) >= median * partialDayFraction }
+        guard !fullDays.isEmpty else { return nil }
+        let avgIntake = Double(fullDays.reduce(0, +)) / Double(fullDays.count)
 
         // Peso: la pendiente usa exactamente el periodo para el que conocemos la
         // ingesta. No se amplía hacia días sin registro: mezclar ventanas convertiría
@@ -146,7 +161,7 @@ enum AdaptiveMaintenance {
         let span = last.date.timeIntervalSince(first.date) / 86_400
         guard span >= window.minSpanDays else { return nil }
 
-        // Pendiente robusta (dos pasadas, recorte de atípicos): sin sesgo de retardo.
+        // Pendiente robusta (Theil–Sen): sin sesgo de retardo ni palanca de atípicos.
         let tfPoints = ws.map { TrendFilter.Point(date: $0.date, value: $0.weightKg) }
         guard let slopeKgPerDay = TrendFilter.slopePerDay(tfPoints) else { return nil }
 
@@ -170,6 +185,7 @@ enum AdaptiveMaintenance {
             loggedDays: intakes.count,
             completeness: completeness,
             nonFatGainIgnored: nonFatGainIgnored,
+            partialDaysIgnored: intakes.count - fullDays.count,
             windowStart: firstLogged,
             windowDays: windowDays
         )

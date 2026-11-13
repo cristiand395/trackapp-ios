@@ -16,7 +16,8 @@ struct TrainingView: View {
     @Query(sort: \Workout.date, order: .reverse) private var workouts: [Workout]
     @Query private var exercises: [GymExercise]
 
-    @State private var summaryText = ""
+    /// Sube al guardar una sesión: vacía el texto del resumen.
+    @State private var summaryResets = 0
     @State private var isAnalyzing = false
     @State private var errorMessage: String?
     @State private var draft: WorkoutDraft?
@@ -32,7 +33,7 @@ struct TrainingView: View {
                 stepsCard
 
                 SectionHeader("Registrar sesión")
-                summaryCard
+                SummaryCard(isAnalyzing: isAnalyzing, resetToken: summaryResets, onAnalyze: analyzeSummary)
                 actionButtons
 
                 if let errorMessage {
@@ -67,7 +68,7 @@ struct TrainingView: View {
             WorkoutPreviewSheet(draft: d,
                                 onSaved: {
                                     draft = nil
-                                    summaryText = ""
+                                    summaryResets += 1
                                 },
                                 onDiscard: { draft = nil })
         }
@@ -138,32 +139,6 @@ struct TrainingView: View {
 
     // MARK: - Registro
 
-    private var summaryCard: some View {
-        Card {
-            VStack(alignment: .leading, spacing: 10) {
-                ZStack(alignment: .topLeading) {
-                    if summaryText.isEmpty {
-                        Text("Ej: press banca 4x10 con 40kg, jalón 3x12 con 50, fondos en anillas 4x8, colgadas 3 de 30 seg…")
-                            .font(.body(14))
-                            .foregroundStyle(Color.mutedForeground)
-                            .padding(.horizontal, 5).padding(.vertical, 8)
-                    }
-                    TextEditor(text: $summaryText)
-                        .font(.body(14))
-                        .frame(minHeight: 84)
-                        .scrollContentBackground(.hidden)
-                }
-                Button(action: analyzeSummary) {
-                    Label(isAnalyzing ? "Analizando…" : "Analizar con IA", systemImage: "sparkles")
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(isAnalyzing || summaryText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                Text("Escribe (o dicta 🎙️) tu resumen al terminar: la IA lo estructura y cruza con tu banco.")
-                    .font(.body(11)).foregroundStyle(Color.mutedForeground)
-            }
-        }
-    }
-
     private var actionButtons: some View {
         HStack(spacing: 10) {
             Button {
@@ -184,13 +159,13 @@ struct TrainingView: View {
         }
     }
 
-    private func analyzeSummary() {
+    private func analyzeSummary(_ summary: String) {
         errorMessage = nil
         guard let gemini = GeminiClient.fromKeychain() else {
             errorMessage = GeminiError.missingKey.errorDescription
             return
         }
-        let text = summaryText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = summary.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         isAnalyzing = true
         let known = GymExercise.promptList(exercises)
@@ -287,6 +262,45 @@ struct TrainingView: View {
             }
         }
         .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Resumen de la sesión
+
+/// El texto vive aquí y no en TrainingView: así cada tecla repinta solo esta
+/// tarjeta, no el volumen semanal ni el historial.
+private struct SummaryCard: View {
+    let isAnalyzing: Bool
+    let resetToken: Int
+    var onAnalyze: (String) -> Void
+
+    @State private var text = ""
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 10) {
+                ZStack(alignment: .topLeading) {
+                    if text.isEmpty {
+                        Text("Ej: press banca 4x10 con 40kg, jalón 3x12 con 50, fondos en anillas 4x8, colgadas 3 de 30 seg…")
+                            .font(.body(14))
+                            .foregroundStyle(Color.mutedForeground)
+                            .padding(.horizontal, 5).padding(.vertical, 8)
+                    }
+                    TextEditor(text: $text)
+                        .font(.body(14))
+                        .frame(minHeight: 84)
+                        .scrollContentBackground(.hidden)
+                }
+                Button { onAnalyze(text) } label: {
+                    Label(isAnalyzing ? "Analizando…" : "Analizar con IA", systemImage: "sparkles")
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(isAnalyzing || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Text("Escribe (o dicta 🎙️) tu resumen al terminar: la IA lo estructura y cruza con tu banco.")
+                    .font(.body(11)).foregroundStyle(Color.mutedForeground)
+            }
+        }
+        .onChange(of: resetToken) { text = "" }
     }
 }
 

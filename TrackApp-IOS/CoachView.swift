@@ -27,12 +27,10 @@ struct CoachView: View {
     @Query(sort: \SkinRoutineStep.order) private var skinSteps: [SkinRoutineStep]
     @Query(sort: [SortDescriptor(\LabPanel.date, order: .reverse)]) private var labPanels: [LabPanel]
 
-    @State private var input = ""
     @State private var threadWidth: CGFloat = 320
     @State private var showPantry = false
     @State private var recipeDraft: FoodDraft?
     @State private var analyzingRecipe = false
-    @FocusState private var inputFocused: Bool
 
     private var chat: CoachChat { hub.chat(for: domain) }
     private var profile: UserProfile? { profiles.first }
@@ -60,7 +58,7 @@ struct CoachView: View {
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
                 suggestionChips
-                inputBar
+                CoachInputBar(isPending: chat.isPending, onSend: send)
             }
         }
         .sheet(isPresented: $showPantry) {
@@ -252,55 +250,17 @@ struct CoachView: View {
 
     // MARK: - Barra de entrada (§11.1)
 
-    private var inputBar: some View {
-        HStack(alignment: .bottom, spacing: 10) {
-            TextField("Pregunta algo…", text: $input, axis: .vertical)
-                .lineLimit(1...8)
-                .font(.body(17))
-                .focused($inputFocused)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 15)
-                .background(Color.muted, in: .rect(cornerRadius: 26))
-
-            Button(action: send) {
-                Image(systemName: "arrow.up")
-                    .font(.body(20, weight: .semibold))
-                    .foregroundStyle(Color.primaryForeground)
-                    .frame(width: 52, height: 52)
-                    .background(Color.brand.opacity(canSend ? 1 : 0.4), in: .circle)
-            }
-            .disabled(!canSend)
-            .accessibilityLabel("Enviar")
-        }
-        .padding(.horizontal, Metrics.hPadding)
-        .padding(.top, 8)
-        .padding(.bottom, 6)
-        .background(Color.appBackground)
-    }
-
-    private var canSend: Bool {
-        !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !chat.isPending
-    }
-
     // MARK: - Envío
 
-    /// Envía un mensaje predefinido (chips de atajo).
-    private func send(_ text: String) {
-        guard !chat.isPending else { return }
-        input = text
-        send()
-    }
-
-    private func send() {
-        let text = String(input.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
+    /// Envía lo escrito en la barra o un mensaje predefinido (chips de atajo).
+    private func send(_ raw: String) {
+        let text = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
         guard !text.isEmpty, !chat.isPending else { return }
 
         // Una propuesta pendiente se descarta al enviar otro mensaje (§11.3).
         chat.proposal = nil
         chat.errorMessage = nil
         chat.messages.append(CoachMessage(role: .user, text: text))
-        input = ""
-        inputFocused = false // ocultar el teclado al enviar
 
         guard let gemini = GeminiClient.fromKeychain() else {
             chat.messages.append(CoachMessage(role: .assistant, text: GeminiError.missingKey.errorDescription ?? "Falta la API key."))
@@ -535,6 +495,53 @@ private struct MessageBubble: View {
                 .fill(Color.card)
                 .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.hairline))
         }
+    }
+}
+
+// MARK: - Barra de entrada (§11.1)
+
+/// El texto vive aquí y no en CoachView: así cada tecla repinta solo la barra,
+/// no la conversación entera con su Markdown.
+private struct CoachInputBar: View {
+    let isPending: Bool
+    var onSend: (String) -> Void
+
+    @State private var input = ""
+    @FocusState private var focused: Bool
+
+    private var canSend: Bool {
+        !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isPending
+    }
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 10) {
+            TextField("Pregunta algo…", text: $input, axis: .vertical)
+                .lineLimit(1...8)
+                .font(.body(17))
+                .focused($focused)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 15)
+                .background(Color.muted, in: .rect(cornerRadius: 26))
+
+            Button {
+                let text = input
+                input = ""
+                focused = false // ocultar el teclado al enviar
+                onSend(text)
+            } label: {
+                Image(systemName: "arrow.up")
+                    .font(.body(20, weight: .semibold))
+                    .foregroundStyle(Color.primaryForeground)
+                    .frame(width: 52, height: 52)
+                    .background(Color.brand.opacity(canSend ? 1 : 0.4), in: .circle)
+            }
+            .disabled(!canSend)
+            .accessibilityLabel("Enviar")
+        }
+        .padding(.horizontal, Metrics.hPadding)
+        .padding(.top, 8)
+        .padding(.bottom, 6)
+        .background(Color.appBackground)
     }
 }
 

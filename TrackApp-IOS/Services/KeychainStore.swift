@@ -2,7 +2,7 @@
 //  KeychainStore.swift
 //  TrackApp-IOS
 //
-//  Almacén de secretos en Keychain (§2/§12.6): GEMINI_API_KEY y USDA_API_KEY,
+//  Almacén de secretos en Keychain (§2/§12.6): ANTHROPIC_API_KEY, GEMINI_API_KEY y USDA_API_KEY,
 //  accesibles tras el primer desbloqueo.
 //
 
@@ -13,6 +13,7 @@ import Security
 nonisolated enum KeychainStore {
     enum Key: String {
         case gemini = "GEMINI_API_KEY"
+        case anthropic = "ANTHROPIC_API_KEY"
         case usda = "USDA_API_KEY"
     }
 

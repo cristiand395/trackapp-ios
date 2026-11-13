@@ -13,6 +13,9 @@ final class HealthMetricsStore {
     var weighIns: [WeighIn] = []
     /// Pesajes del último año, para la composición a largo plazo.
     var weighInHistory: [WeighIn] = []
+    /// Composición a 3, 6 y 12 meses, calculada al refrescar: son nueve
+    /// pendientes robustas (cuadráticas en pesajes) que Ajustes pintaba en cada tecla.
+    var compositionHistory: [CompositionPeriod] = []
     static let engineWeighInDays = 120
     static let historyWeighInDays = 365
     /// Mediciones de cintura (Salud), fuente de la tendencia de cintura.
@@ -37,9 +40,21 @@ final class HealthMetricsStore {
     @MainActor
     func startObservers() async {
         await service.startObservers { [weak self] in
-            Task { @MainActor in
-                await self?.refresh()
-            }
+            Task { @MainActor in self?.scheduleObserverRefresh() }
+        }
+    }
+
+    @ObservationIgnored private var observerRefresh: Task<Void, Never>?
+
+    /// Los seis observadores avisan a la vez (al registrarse y en cada tanda de
+    /// muestras): se agrupan en un solo refresco en vez de seis seguidos.
+    @MainActor
+    private func scheduleObserverRefresh() {
+        observerRefresh?.cancel()
+        observerRefresh = Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            await refresh()
         }
     }
 
@@ -68,11 +83,17 @@ final class HealthMetricsStore {
             var cal = Calendar.current; cal.timeZone = .current
             let engineStart = cal.date(byAdding: .day, value: -(Self.engineWeighInDays - 1),
                                        to: cal.startOfDay(for: Date())) ?? .distantPast
-            self.days = newDays
-            self.weighInHistory = fetchedWeighIns
-            self.weighIns = fetchedWeighIns.filter { $0.date >= engineStart }
-            self.waistSamples = fetchedWaist
-            self.bloodPressureSamples = fetchedBP
+            // Solo se asigna lo que cambió: cada asignación repinta todas las
+            // vistas que lo leen, y la mayoría de refrescos traen lo mismo.
+            if newDays != days { days = newDays }
+            if fetchedWeighIns != weighInHistory {
+                weighInHistory = fetchedWeighIns
+                compositionHistory = CompositionHistoryMath.compute(weighIns: fetchedWeighIns)
+            }
+            let engineWeighIns = fetchedWeighIns.filter { $0.date >= engineStart }
+            if engineWeighIns != weighIns { weighIns = engineWeighIns }
+            if fetchedWaist != waistSamples { waistSamples = fetchedWaist }
+            if fetchedBP != bloodPressureSamples { bloodPressureSamples = fetchedBP }
             self.lastRefreshedAt = Date()
         } catch {
             print("Health fetch error: \(error)")

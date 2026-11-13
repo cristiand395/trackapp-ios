@@ -2,8 +2,9 @@
 //  FoodView.swift
 //  TrackApp-IOS
 //
-//  Pantalla "Registrar comida" (§10.1): Fecha/Hora, segmented de 4 modos
-//  (Texto | Foto | Guardados | Suplem.) y preview editable del borrador.
+//  Pantalla "Registrar comida" (§10.1): Fecha/Hora, segmented de 2 modos
+//  (Nueva | Guardados) y preview editable del borrador. Planes y "Armar plato"
+//  van en el menú de la cabecera.
 //
 
 import SwiftUI
@@ -12,14 +13,12 @@ import PhotosUI
 import UIKit
 
 enum FoodMode: String, CaseIterable, Identifiable {
-    case texto, foto, guardados, suplem
+    case nueva, guardados
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .texto: "Texto"
-        case .foto: "Foto"
+        case .nueva: "Nueva"
         case .guardados: "Guardados"
-        case .suplem: "Suplem."
         }
     }
 }
@@ -33,10 +32,9 @@ struct FoodView: View {
     @State private var time = Date()
     /// Fecha u hora elegidas a mano (o desde Hoy): no se refrescan a "ahora".
     @State private var pickedDateTime = false
-    @State private var mode: FoodMode = .texto
+    @State private var mode: FoodMode = .nueva
 
     @State private var textInput = ""
-    @State private var hint = ""
     @State private var photoItem: PhotosPickerItem?
     @State private var photoImage: UIImage?
     @State private var showPhotoSource = false
@@ -50,6 +48,8 @@ struct FoodView: View {
     @State private var isLookingUp = false
     @State private var showManager = false
     @State private var showScanner = false
+    @State private var showWeekPlan = false
+    @State private var showShoppingPlan = false
 
     /// loggedAt = fecha + hora locales, nunca en el futuro (Salud rechaza muestras
     /// futuras en silencio y la app y Salud divergirían para siempre).
@@ -71,16 +71,20 @@ struct FoodView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text("Registrar comida")
-                    .font(.display(34))
-                    .foregroundStyle(Color.appForeground)
+                HStack(alignment: .center) {
+                    Text("Registrar comida")
+                        .font(.display(34))
+                        .foregroundStyle(Color.appForeground)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Spacer(minLength: 8)
+                    moreMenu
+                }
 
-                dateTimeCard
+                DateTimeCard(date: $date, time: $time, picked: $pickedDateTime)
 
-                // Segmented + escáner — ocultos mientras hay borrador (§10.1).
+                // Segmented — oculto mientras hay borrador (§10.1).
                 if draft == nil {
-                    quickActionsRow
-
                     Picker("Modo", selection: $mode) {
                         ForEach(FoodMode.allCases) { m in Text(m.label).tag(m) }
                     }
@@ -140,77 +144,45 @@ struct FoodView: View {
         .navigationDestination(isPresented: $showManager) {
             SavedMealsManagerView()
         }
+        .navigationDestination(isPresented: $showWeekPlan) { WeekPlanView() }
+        .navigationDestination(isPresented: $showShoppingPlan) { ShoppingPlanView() }
         .sheet(isPresented: $showScanner) {
             BarcodeScannerView { code in lookupBarcode(code) }
         }
     }
 
-    // MARK: - Acciones rápidas
+    // MARK: - Menú de la cabecera
 
-    /// Tres accesos en una sola fila: dejan sitio al contenido del modo y evitan
-    /// tener que desplazarse cada vez que se adjunta una foto.
-    private var quickActionsRow: some View {
-        HStack(spacing: 10) {
-            scanButton
-            weekPlanLink
-            shoppingPlanLink
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    /// Tarjeta compacta común a las tres acciones: icono arriba, rótulo debajo.
-    private func quickActionTile(icon: String, title: String, showsSpinner: Bool = false) -> some View {
-        VStack(spacing: 6) {
-            ZStack {
-                if showsSpinner {
-                    ProgressView()
-                } else {
-                    Image(systemName: icon)
-                        .font(.body(20, weight: .medium))
-                        .foregroundStyle(Color.brand)
-                }
+    /// Lo que no es registrar al momento: fuera de la vista principal.
+    private var moreMenu: some View {
+        Menu {
+            Button {
+                openDraft(FoodDraft(name: "Plato combinado", items: [], source: .manual))
+            } label: {
+                Label("Armar plato", systemImage: "square.stack.3d.up")
             }
-            .frame(height: 24)
-            Text(title)
-                .font(.body(11, weight: .medium))
+            .disabled(draft != nil)
+            Button { showWeekPlan = true } label: {
+                Label("Plan semanal", systemImage: "calendar.badge.clock")
+            }
+            Button { showShoppingPlan = true } label: {
+                Label("Plan de compra", systemImage: "cart")
+            }
+            Button { showManager = true } label: {
+                Label("Gestionar", systemImage: "slider.horizontal.3")
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.body(17, weight: .semibold))
                 .foregroundStyle(Color.appForeground)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .minimumScaleFactor(0.85)
-                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: 44, height: 44)
+                .background(Color.card, in: .circle)
+                .overlay(Circle().strokeBorder(Color.hairline))
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .padding(.horizontal, 8)
-        .background(Color.card, in: .rect(cornerRadius: Radius.base))
-        .overlay(RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.hairline))
-    }
-
-    private var shoppingPlanLink: some View {
-        NavigationLink { ShoppingPlanView() } label: {
-            quickActionTile(icon: "cart.fill", title: "Plan de compra")
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var weekPlanLink: some View {
-        NavigationLink { WeekPlanView() } label: {
-            quickActionTile(icon: "calendar.badge.clock", title: "Plan semanal")
-        }
-        .buttonStyle(.plain)
+        .accessibilityLabel("Más opciones")
     }
 
     // MARK: - Escáner de código de barras
-
-    private var scanButton: some View {
-        Button { showScanner = true } label: {
-            quickActionTile(icon: "barcode.viewfinder",
-                            title: isLookingUp ? "Buscando…" : "Escanear código",
-                            showsSpinner: isLookingUp)
-        }
-        .buttonStyle(.plain)
-        .disabled(isLookingUp)
-    }
 
     private func lookupBarcode(_ code: String) {
         clearError()
@@ -219,43 +191,9 @@ struct FoodView: View {
             if let product = await OpenFoodFactsClient.product(barcode: code) {
                 draft = FoodDraft.fromProduct(product)
             } else {
-                errorMessage = "No encontré ese producto (código \(code)). Puedes registrarlo a mano en Texto o Guardados."
+                errorMessage = "No encontré ese producto (código \(code)). Puedes describirlo en Nueva o elegirlo en Guardados."
             }
             isLookingUp = false
-        }
-    }
-
-    // MARK: - Fecha / Hora
-
-    private var dateTimeCard: some View {
-        Card(padding: 0) {
-            HStack(spacing: 0) {
-                HStack(spacing: 8) {
-                    Image(systemName: "calendar")
-                        .font(.body(15))
-                        .foregroundStyle(Color.mutedForeground)
-                    DatePicker("", selection: Binding(get: { date }, set: { date = $0; pickedDateTime = true }),
-                               in: ...Date(), displayedComponents: .date)
-                        .labelsHidden()
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 12)
-                .padding(.horizontal, 14)
-
-                Divider().overlay(Color.hairline).frame(height: 28)
-
-                HStack(spacing: 8) {
-                    Image(systemName: "clock")
-                        .font(.body(15))
-                        .foregroundStyle(Color.mutedForeground)
-                    DatePicker("", selection: Binding(get: { time }, set: { time = $0; pickedDateTime = true }),
-                               displayedComponents: .hourAndMinute)
-                        .labelsHidden()
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 12)
-                .padding(.horizontal, 14)
-            }
         }
     }
 
@@ -264,67 +202,24 @@ struct FoodView: View {
     @ViewBuilder
     private var modeContent: some View {
         switch mode {
-        case .texto: textMode
-        case .foto: photoMode
+        case .nueva: newMode
         case .guardados:
-            VStack(alignment: .leading, spacing: 12) {
-                // Armar plato: empezar vacío y componer con varios guardados,
-                // ajustando los gramos de cada uno.
-                DashedEmptyBox(action: {
-                    openDraft(FoodDraft(name: "Plato combinado", items: [], source: .manual))
-                }) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "square.stack.3d.up")
-                        Text("Armar plato (combinar guardados)")
-                    }
-                    .font(.body(14, weight: .medium))
-                    .foregroundStyle(Color.brandText)
-                }
-                SavedMealsPicker(kind: .meal,
-                                 onSelect: { openDraft(FoodDraft.fromSavedMeal($0)) },
-                                 onManage: { showManager = true })
-            }
-        case .suplem:
-            SavedMealsPicker(kind: .supplement,
-                             onSelect: { openDraft(FoodDraft.fromSupplement($0)) },
-                             onManage: { showManager = true })
+            SavedMealsPicker(onSelect: { meal in
+                openDraft(meal.kind == .supplement ? FoodDraft.fromSupplement(meal) : FoodDraft.fromSavedMeal(meal))
+            }, onManage: { showManager = true })
         }
     }
 
-    private var textMode: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ZStack(alignment: .topLeading) {
-                if textInput.isEmpty {
-                    Text("Ej: 2 huevos fritos con tostada · o usa tus guardadas: \"300g de chapo de plátano y 30g de clear whey\"")
-                        .font(.body(15))
-                        .foregroundStyle(Color.mutedForeground)
-                        .padding(.horizontal, 5).padding(.vertical, 8)
-                }
-                TextEditor(text: $textInput)
-                    .font(.body(15))
-                    .frame(minHeight: 96)
-                    .scrollContentBackground(.hidden)
-            }
-            .padding(10)
-            .background(Color.card, in: .rect(cornerRadius: Radius.base))
-            .overlay(RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.hairline))
-
-            Button(action: analyzeText) {
-                Text(isAnalyzing ? "Analizando…" : "Analizar")
-            }
-            .buttonStyle(PrimaryButtonStyle())
-            .disabled(isAnalyzing)
-        }
-    }
-
-    private var photoMode: some View {
+    /// Texto, foto y código de barras en un solo sitio. Con foto, el texto es la
+    /// pista de qué hay en ella.
+    private var newMode: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let photoImage {
                 ZStack(alignment: .topTrailing) {
                     Image(uiImage: photoImage)
                         .resizable()
                         .scaledToFill()
-                        .frame(maxWidth: .infinity, maxHeight: 256)
+                        .frame(maxWidth: .infinity, maxHeight: 220)
                         .clipShape(RoundedRectangle(cornerRadius: Radius.base))
                     Button {
                         self.photoImage = nil; self.photoItem = nil
@@ -335,20 +230,49 @@ struct FoodView: View {
                             .padding(8)
                             .background(Color.black.opacity(0.6), in: .circle)
                     }
+                    .accessibilityLabel("Quitar foto")
                     .padding(8)
                 }
-                TextField("¿Qué es? Ej: pollo con arroz (opcional)", text: $hint)
-                    .textFieldStyle(.plain)
-                    .padding(12)
-                    .background(Color.card, in: .rect(cornerRadius: Radius.base))
-                    .overlay(RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.hairline))
+            }
 
-                Button(action: analyzePhoto) {
-                    Text(isAnalyzing ? "Analizando…" : "Analizar foto")
+            ZStack(alignment: .topLeading) {
+                if textInput.isEmpty {
+                    Text(photoImage == nil
+                         ? "Ej: 2 huevos fritos con tostada · o usa tus guardadas: \"300g de chapo de plátano y 30g de clear whey\""
+                         : "¿Qué es? Ej: pollo con arroz (opcional)")
+                        .font(.body(15))
+                        .foregroundStyle(Color.mutedForeground)
+                        .padding(.horizontal, 5).padding(.vertical, 8)
                 }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(isAnalyzing)
+                TextEditor(text: $textInput)
+                    .font(.body(15))
+                    .frame(minHeight: photoImage == nil ? 96 : 56)
+                    .scrollContentBackground(.hidden)
+            }
+            .padding(10)
+            .background(Color.card, in: .rect(cornerRadius: Radius.base))
+            .overlay(RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.hairline))
 
+            HStack(spacing: 10) {
+                Button { showPhotoSource = true } label: {
+                    Label(photoImage == nil ? "Foto" : "Cambiar foto", systemImage: "camera")
+                }
+                .buttonStyle(SecondaryButtonStyle())
+                Button { showScanner = true } label: {
+                    Label(isLookingUp ? "Buscando…" : "Código", systemImage: "barcode.viewfinder")
+                }
+                .buttonStyle(SecondaryButtonStyle())
+                .disabled(isLookingUp)
+            }
+            .disabled(isAnalyzing)
+
+            Button(action: { photoImage == nil ? analyzeText() : analyzePhoto() }) {
+                Text(isAnalyzing ? "Analizando…" : "Analizar")
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(isAnalyzing)
+
+            if photoImage != nil {
                 Button(action: analyzeLabelPhoto) {
                     Label(isAnalyzing ? "Leyendo…" : "Leer tabla nutricional", systemImage: "tablecells")
                 }
@@ -357,15 +281,6 @@ struct FoodView: View {
                 Text("Usa «tabla nutricional» si fotografiaste la etiqueta del envase: copia los valores exactos en vez de estimarlos.")
                     .font(.body(11))
                     .foregroundStyle(Color.mutedForeground)
-            } else {
-                DashedEmptyBox(action: { showPhotoSource = true }) {
-                    VStack(spacing: 8) {
-                        Image(systemName: "camera").font(.system(size: 36))
-                        Text("Toca para hacer o elegir una foto")
-                            .font(.body(14, weight: .medium))
-                    }
-                    .foregroundStyle(Color.mutedForeground)
-                }
             }
         }
         .confirmationDialog("Añadir foto", isPresented: $showPhotoSource, titleVisibility: .visible) {
@@ -410,6 +325,8 @@ struct FoodView: View {
         guard let img = photoImage, let data = img.uploadJPEG(quality: 0.8) else {
             errorMessage = "Selecciona una foto"; return
         }
+        let hint = textInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard hint.count <= 300 else { errorMessage = "La descripción es demasiado larga"; return }
         isAnalyzing = true
         Task {
             do { draft = try await MealAnalyzer.analyze(imageData: data, hint: hint.isEmpty ? nil : hint) }
@@ -475,7 +392,51 @@ struct FoodView: View {
     }
 
     private func resetInputs() {
-        textInput = ""; hint = ""; photoImage = nil; photoItem = nil; pickedDateTime = false
+        textInput = ""; photoImage = nil; photoItem = nil; pickedDateTime = false
+    }
+}
+
+// MARK: - Fecha / Hora
+
+/// Fecha y hora en su propia vista: con los pickers dentro de FoodView, cada
+/// tecla del texto volvía a configurar los dos (el tope `...Date()` cambia en
+/// cada render).
+private struct DateTimeCard: View {
+    @Binding var date: Date
+    @Binding var time: Date
+    /// Se activa al tocar cualquiera de los dos pickers.
+    @Binding var picked: Bool
+
+    var body: some View {
+        Card(padding: 0) {
+            HStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    Image(systemName: "calendar")
+                        .font(.body(15))
+                        .foregroundStyle(Color.mutedForeground)
+                    DatePicker("", selection: Binding(get: { date }, set: { date = $0; picked = true }),
+                               in: ...Date(), displayedComponents: .date)
+                        .labelsHidden()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 12)
+                .padding(.horizontal, 14)
+
+                Divider().overlay(Color.hairline).frame(height: 28)
+
+                HStack(spacing: 8) {
+                    Image(systemName: "clock")
+                        .font(.body(15))
+                        .foregroundStyle(Color.mutedForeground)
+                    DatePicker("", selection: Binding(get: { time }, set: { time = $0; picked = true }),
+                               displayedComponents: .hourAndMinute)
+                        .labelsHidden()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 12)
+                .padding(.horizontal, 14)
+            }
+        }
     }
 }
 

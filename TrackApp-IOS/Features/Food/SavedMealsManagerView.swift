@@ -63,7 +63,8 @@ struct SavedMealsManagerView: View {
         }
     }
 
-    private var meals: [SavedMeal] { sorted(allMeals.filter { $0.kind == .meal }) }
+    private var meals: [SavedMeal] { sorted(allMeals.filter { $0.kind == .meal && $0.steps.isEmpty }) }
+    private var recipes: [SavedMeal] { sorted(allMeals.filter { $0.kind == .meal && !$0.steps.isEmpty }) }
     private var supplements: [SavedMeal] { sorted(allMeals.filter { $0.kind == .supplement }) }
 
     var body: some View {
@@ -83,12 +84,15 @@ struct SavedMealsManagerView: View {
                         .font(.body(13))
                         .foregroundStyle(Color.mutedForeground)
                 } else {
+                    if !recipes.isEmpty {
+                        listSection(title: "Recetas", items: recipes, perHundred: false)
+                    }
                     if !supplements.isEmpty {
                         listSection(title: "Suplementos", items: supplements, perHundred: true)
                     }
                     if !meals.isEmpty {
-                        // El label "Comidas" solo se muestra si también hay suplementos.
-                        listSection(title: supplements.isEmpty ? nil : "Comidas", items: meals, perHundred: false)
+                        // El label "Comidas" solo se muestra si hay otra sección.
+                        listSection(title: supplements.isEmpty && recipes.isEmpty ? nil : "Comidas", items: meals, perHundred: false)
                     }
                 }
             }

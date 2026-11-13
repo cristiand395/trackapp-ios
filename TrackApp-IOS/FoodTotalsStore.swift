@@ -23,11 +23,11 @@ final class FoodTotalsStore {
         let descriptor = FetchDescriptor<FoodLog>(predicate: #Predicate { $0.loggedAt >= start && $0.loggedAt < end })
         do {
             let items = try context.fetch(descriptor)
-            self.eatenKcalToday = items.reduce(0) { $0 + $1.kcal }
-            self.eatenProteinToday = Int(items.reduce(0.0) { $0 + $1.proteinG }.rounded())
-            self.eatenCarbsToday = Int(items.reduce(0.0) { $0 + $1.carbsG }.rounded())
-            self.eatenFatToday = Int(items.reduce(0.0) { $0 + $1.fatG }.rounded())
-            self.eatenFiberToday = Int(items.reduce(0.0) { $0 + $1.fiberG }.rounded())
+            set(\.eatenKcalToday, items.reduce(0) { $0 + $1.kcal })
+            set(\.eatenProteinToday, Int(items.reduce(0.0) { $0 + $1.proteinG }.rounded()))
+            set(\.eatenCarbsToday, Int(items.reduce(0.0) { $0 + $1.carbsG }.rounded()))
+            set(\.eatenFatToday, Int(items.reduce(0.0) { $0 + $1.fatG }.rounded()))
+            set(\.eatenFiberToday, Int(items.reduce(0.0) { $0 + $1.fiberG }.rounded()))
         } catch {
             print("Food fetch error: \(error)")
             self.eatenKcalToday = 0
@@ -59,11 +59,16 @@ final class FoodTotalsStore {
                 guard !incomplete.contains(key) else { continue }
                 map[key, default: 0] += log.kcal
             }
-            self.kcalByDay = map
+            if map != kcalByDay { kcalByDay = map }   // sin cambios no se repinta nada
         } catch {
             print("Food fetch error: \(error)")
             self.kcalByDay = [:]
         }
+    }
+
+    /// Asigna solo si cambia: así un refresco sin novedades no repinta nada.
+    private func set(_ keyPath: ReferenceWritableKeyPath<FoodTotalsStore, Int>, _ value: Int) {
+        if self[keyPath: keyPath] != value { self[keyPath: keyPath] = value }
     }
 
     nonisolated static func bounds(for date: Date) -> (Date, Date) {
@@ -74,7 +79,6 @@ final class FoodTotalsStore {
     }
 
     nonisolated static func dayKey(_ date: Date) -> String {
-        let comps = Calendar.current.dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d-%02d-%02d", comps.year ?? 0, comps.month ?? 0, comps.day ?? 0)
+        DayKey.string(date)
     }
 }

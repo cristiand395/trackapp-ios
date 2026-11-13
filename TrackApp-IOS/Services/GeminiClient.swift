@@ -2,8 +2,9 @@
 //  GeminiClient.swift
 //  TrackApp-IOS
 //
-//  Cliente de Gemini 3.8 Flash (§13.1): análisis de comida (texto/foto) y chat.
-//  La API key se lee del Keychain (§12.6).
+//  Cliente de IA (§13.1): análisis de comida (texto/foto), entreno y chat.
+//  Proveedor principal Claude Haiku 5.5 (ClaudeTransport) y Gemini como respaldo.
+//  Las API keys se leen del Keychain (§12.6).
 //
 
 import Foundation
@@ -28,20 +29,23 @@ enum GeminiError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingKey:
-            "Configura tu API key de Gemini en Ajustes."
+            "Configura una API key de Anthropic o de Gemini en Ajustes."
         case .rateLimited(let secs):
-            secs != nil ? "Límite de Gemini alcanzado. Espera \(secs!)s."
-                        : "Límite de Gemini alcanzado. Inténtalo en un momento."
+            secs != nil ? "Límite de la IA alcanzado. Espera \(secs!)s."
+                        : "Límite de la IA alcanzado. Inténtalo en un momento."
         case .api(let message):
             "No se pudo analizar: \(String(message.prefix(220)))"
         case .badResponse:
-            "No se pudo analizar: respuesta inesperada de Gemini."
+            "No se pudo analizar: respuesta inesperada de la IA."
         }
     }
 }
 
 struct GeminiClient {
-    let apiKey: String
+    /// Key de Google AI Studio (respaldo); nil si no está configurada.
+    let apiKey: String?
+    /// Key de Anthropic (proveedor principal, Claude Haiku 5.5); nil si no está configurada.
+    let anthropicKey: String?
     // 3.8 Flash (GA sep 2026) para texto, chat del Coach y fotos: el Flash más listo,
     // mismo precio que 3.6 Flash y mejor en visión. Con billing activo el coste con
     // el uso real (1 foto + 3 consultas/día) ronda $1/mes.
@@ -62,10 +66,16 @@ struct GeminiClient {
         return URLSession(configuration: config)
     }()
 
+    /// nil solo si no hay ninguna de las dos keys.
     static func fromKeychain() -> GeminiClient? {
-        guard let key = KeychainStore.get(.gemini)?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !key.isEmpty else { return nil }
-        return GeminiClient(apiKey: key)
+        func key(_ k: KeychainStore.Key) -> String? {
+            guard let value = KeychainStore.get(k)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !value.isEmpty else { return nil }
+            return value
+        }
+        let gemini = key(.gemini), anthropic = key(.anthropic)
+        guard gemini != nil || anthropic != nil else { return nil }
+        return GeminiClient(apiKey: gemini, anthropicKey: anthropic)
     }
 
     private func endpoint(model: String) -> URL {
@@ -195,8 +205,8 @@ struct GeminiClient {
             "contents": [["parts": [["text": prompt]]]],
             "generationConfig": ["responseMimeType": "application/json", "maxOutputTokens": 8192]
         ]
-        let data = try await send(body)
-        guard let out = firstText(from: data), let json = out.data(using: .utf8),
+        let reply = try await send(body)
+        guard let out = cleanedText(reply), let json = out.data(using: .utf8),
               let parse = try? JSONDecoder().decode(WeekPlanParse.self, from: json) else {
             throw GeminiError.badResponse
         }
@@ -240,8 +250,8 @@ struct GeminiClient {
             "contents": [["parts": [["text": prompt + "\n\nRECIPE:\n\"\"\"\(String(text.prefix(4000)))\"\"\""]]]],
             "generationConfig": ["responseMimeType": "application/json"]
         ]
-        let data = try await send(body)
-        guard let out = firstText(from: data), let json = out.data(using: .utf8),
+        let reply = try await send(body)
+        guard let out = cleanedText(reply), let json = out.data(using: .utf8),
               let parse = try? JSONDecoder().decode(RecipeParse.self, from: json) else {
             throw GeminiError.badResponse
         }
@@ -289,8 +299,8 @@ struct GeminiClient {
                 "mediaResolution": "MEDIA_RESOLUTION_HIGH"
             ]
         ]
-        let data = try await send(body, model: visionModel)
-        guard let text = firstText(from: data), let jsonData = text.data(using: .utf8) else {
+        let reply = try await send(body, model: visionModel)
+        guard let text = cleanedText(reply), let jsonData = text.data(using: .utf8) else {
             throw GeminiError.badResponse
         }
         struct Raw: Decodable {
@@ -386,8 +396,8 @@ struct GeminiClient {
             "contents": [["parts": [["text": prompt]]]],
             "generationConfig": ["responseMimeType": "application/json"]
         ]
-        let data = try await send(body)
-        guard let text = firstText(from: data), let json = text.data(using: .utf8),
+        let reply = try await send(body)
+        guard let text = cleanedText(reply), let json = text.data(using: .utf8),
               let match = try? JSONDecoder().decode(ExerciseMatch.self, from: json) else {
             throw GeminiError.badResponse
         }
@@ -454,8 +464,8 @@ struct GeminiClient {
             "contents": [["parts": [["text": prompt + "\n\nSUMMARY:\n\"\"\"\(String(text.prefix(2000)))\"\"\""]]]],
             "generationConfig": ["responseMimeType": "application/json"]
         ]
-        let data = try await send(body)
-        guard let out = firstText(from: data), let json = out.data(using: .utf8),
+        let reply = try await send(body)
+        guard let out = cleanedText(reply), let json = out.data(using: .utf8),
               let parse = try? JSONDecoder().decode(WorkoutParse.self, from: json) else {
             throw GeminiError.badResponse
         }
@@ -471,22 +481,42 @@ struct GeminiClient {
             "systemInstruction": ["parts": [["text": systemPrompt]]],
             "contents": messages.map { ["role": $0.role, "parts": [["text": $0.text]]] }
         ]
-        let data = try await send(body)
-        guard let text = firstText(from: data) else { throw GeminiError.badResponse }
+        let reply = try await send(body)
+        guard let text = cleanedText(reply) else { throw GeminiError.badResponse }
         return text
     }
 
     /// Generación de texto de un solo turno (reescritura de contexto §11.4).
     func complete(prompt: String) async throws -> String {
         let body: [String: Any] = ["contents": [["parts": [["text": prompt]]]]]
-        let data = try await send(body)
-        guard let text = firstText(from: data) else { throw GeminiError.badResponse }
+        let reply = try await send(body)
+        guard let text = cleanedText(reply) else { throw GeminiError.badResponse }
         return text
     }
 
     // MARK: - Transporte
 
-    private func send(_ body: [String: Any], model modelOverride: String? = nil) async throws -> Data {
+    /// Claude primero; si falla por cualquier motivo y hay key de Gemini, la cadena
+    /// de modelos Gemini. Devuelve el texto de la respuesta.
+    private func send(_ body: [String: Any], model modelOverride: String? = nil) async throws -> String {
+        if let anthropicKey {
+            do {
+                return try await ClaudeTransport(apiKey: anthropicKey, session: Self.session).send(geminiBody: body)
+            } catch {
+                if error is CancellationError || (error as? URLError)?.code == .cancelled { throw error }
+                guard apiKey != nil else { throw error }
+            }
+        }
+        guard let apiKey else { throw GeminiError.missingKey }
+        let data = try await sendGemini(body, apiKey: apiKey, model: modelOverride)
+        guard let env = try? JSONDecoder().decode(GeminiResponseEnvelope.self, from: data),
+              let text = env.candidates?.first?.content?.parts?.compactMap({ $0.text }).joined() else {
+            throw GeminiError.badResponse
+        }
+        return text
+    }
+
+    private func sendGemini(_ body: [String: Any], apiKey: String, model modelOverride: String?) async throws -> Data {
         let payload = try JSONSerialization.data(withJSONObject: body)
         let primary = modelOverride ?? model
         // Intento normal, un reintento tras 2 s en el mismo modelo y, si sigue
@@ -538,13 +568,19 @@ struct GeminiClient {
         return Double(digits).map { Int($0.rounded()) }
     }
 
-    private func firstText(from data: Data) -> String? {
-        guard let env = try? JSONDecoder().decode(GeminiResponseEnvelope.self, from: data) else { return nil }
-        return env.candidates?.first?.content?.parts?.compactMap { $0.text }.joined()
+    /// Recorta espacios y, si el modelo envolvió el JSON en un bloque ```json, las vallas.
+    private func cleanedText(_ text: String) -> String? {
+        var t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.hasPrefix("```") {
+            t = String(t.drop { $0 != "\n" }.dropFirst())
+            if t.hasSuffix("```") { t = String(t.dropLast(3)) }
+            t = t.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return t.isEmpty ? nil : t
     }
 
-    private func decodeMeal(from data: Data) throws -> MealParse {
-        guard let text = firstText(from: data), let jsonData = text.data(using: .utf8) else {
+    private func decodeMeal(from reply: String) throws -> MealParse {
+        guard let text = cleanedText(reply), let jsonData = text.data(using: .utf8) else {
             throw GeminiError.badResponse
         }
         guard let parsed = try? JSONDecoder().decode(MealParse.self, from: jsonData) else {

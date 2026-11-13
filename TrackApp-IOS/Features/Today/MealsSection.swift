@@ -21,6 +21,9 @@ struct MealsSection: View {
     @Query private var dayFlags: [FoodDayFlag]
 
     let day: Date
+    /// Objetivo actual (sin el extra por actividad): referencia para los días que no son hoy.
+    var goalKcal: Int? = nil
+    var goals = TodayMacros()
 
     @State private var pendingDelete: DeleteTarget?
     @State private var editTarget: EditTarget?
@@ -29,9 +32,11 @@ struct MealsSection: View {
     // Captura el nombre como texto para no leer el modelo tras borrarlo (evita crash SwiftData).
     private struct DeleteTarget: Identifiable { let id: UUID; let name: String; let meal: FoodLog }
 
-    init(day: Date = .now) {
+    init(day: Date = .now, goalKcal: Int? = nil, goals: TodayMacros = TodayMacros()) {
         let (start, end) = FoodTotalsStore.bounds(for: day)
         self.day = start
+        self.goalKcal = goalKcal
+        self.goals = goals
         _meals = Query(
             filter: #Predicate<FoodLog> { $0.loggedAt >= start && $0.loggedAt < end },
             sort: \.loggedAt, order: .reverse
@@ -57,6 +62,8 @@ struct MealsSection: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 10) {
+                    // Hoy ya lo enseña la tarjeta de Energía.
+                    if !Calendar.current.isDateInToday(day) { dayTotals }
                     Card(padding: 0) {
                         VStack(spacing: 0) {
                             ForEach(Array(meals.enumerated()), id: \.element.id) { index, meal in
@@ -97,6 +104,34 @@ struct MealsSection: View {
         }
         .sheet(item: $editTarget) { target in
             EditMealView(meal: target.meal)
+        }
+    }
+
+    // MARK: - Totales del día elegido
+
+    private var dayTotals: some View {
+        let sum = { (v: (FoodLog) -> Double) in Int(meals.reduce(0.0) { $0 + v($1) }.rounded()) }
+        var m = goals
+        m.protein.eaten = sum(\.proteinG)
+        m.carbs.eaten = sum(\.carbsG)
+        m.fat.eaten = sum(\.fatG)
+        m.fiber.eaten = sum(\.fiberG)
+        let kcal = meals.reduce(0) { $0 + $1.kcal }
+        return Card {
+            HStack(alignment: .center, spacing: 16) {
+                VStack(spacing: 2) {
+                    Text(Fmt.int(kcal))
+                        .font(.display(30))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.appForeground)
+                    Text(goalKcal.map { "de \(Fmt.int($0)) kcal" } ?? "kcal")
+                        .font(.body(12))
+                        .foregroundStyle(Color.mutedForeground)
+                }
+                .frame(maxWidth: .infinity)
+                CompactMacrosSummary(macros: m)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 
@@ -154,6 +189,7 @@ struct MealsSection: View {
 
     @ViewBuilder
     private var futureDay: some View {
+        let plannedMeals = plannedMeals   // decodifica el JSON del plan: una vez
         if plannedMeals.isEmpty {
             DashedEmptyBox(action: nil) {
                 VStack(spacing: 4) {

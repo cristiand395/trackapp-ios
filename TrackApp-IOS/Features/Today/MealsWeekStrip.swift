@@ -15,13 +15,15 @@ enum MealsWeekRange {
     /// Semanas navegables relativas a la actual.
     static let offsets = -1...1
 
-    static var calendar: Calendar {
+    /// Uno para toda la app: crearlo en cada acceso (varios por chip y uno por
+    /// comida al sumar kcal) era lo más caro de pintar la tira.
+    static let calendar: Calendar = {
         var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = .current
+        cal.timeZone = .autoupdatingCurrent
         cal.locale = Locale(identifier: "es_ES")
         cal.firstWeekday = 2   // lunes
         return cal
-    }
+    }()
 
     /// Lunes (00:00) de la semana que contiene `date`.
     static func monday(of date: Date) -> Date {
@@ -73,7 +75,7 @@ struct MealsWeekStrip: View {
         }
     }
 
-    private var weekTitle: String {
+    private func weekTitle(_ offset: Int) -> String {
         switch offset {
         case ..<0: "Semana pasada"
         case 0: "Esta semana"
@@ -81,19 +83,19 @@ struct MealsWeekStrip: View {
         }
     }
 
-    private var weekRangeText: String {
-        guard let first = days.first, let last = days.last else { return "" }
-        return "\(Fmt.shortDate(first)) – \(Fmt.shortDate(last))"
-    }
-
     var body: some View {
+        // Una sola pasada por render: antes cada chip volvía a sumar las tres semanas.
+        let offset = offset, days = days, kcalByDay = kcalByDay
+        let weekRangeText = days.first.flatMap { first in
+            days.last.map { "\(Fmt.shortDate(first)) – \(Fmt.shortDate($0))" }
+        } ?? ""
         VStack(spacing: 10) {
             HStack(spacing: 8) {
                 arrow("chevron.left", label: "Semana anterior", delta: -1,
                       enabled: offset > MealsWeekRange.offsets.lowerBound)
                 Spacer(minLength: 0)
                 VStack(spacing: 1) {
-                    Text(weekTitle)
+                    Text(weekTitle(offset))
                         .font(.body(14, weight: .semibold))
                         .foregroundStyle(Color.appForeground)
                     Text(weekRangeText)
@@ -107,7 +109,7 @@ struct MealsWeekStrip: View {
 
             HStack(spacing: 4) {
                 ForEach(days, id: \.self) { day in
-                    dayChip(day)
+                    dayChip(day, kcal: kcalByDay[day])
                 }
             }
 
@@ -138,10 +140,9 @@ struct MealsWeekStrip: View {
         .accessibilityLabel(label)
     }
 
-    private func dayChip(_ day: Date) -> some View {
+    private func dayChip(_ day: Date, kcal: Int?) -> some View {
         let isSelected = cal.isDate(day, inSameDayAs: selectedDay)
         let isToday = cal.isDateInToday(day)
-        let kcal = kcalByDay[day]
         let letter = day.formatted(.dateTime.weekday(.abbreviated).locale(cal.locale ?? .current))
             .prefix(2).capitalized
         return Button { select(day) } label: {

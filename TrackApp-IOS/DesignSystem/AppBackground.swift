@@ -13,30 +13,27 @@ struct AppGradientBackground: View {
         ZStack(alignment: .top) {
             Color.appBackground
             // Barba de color horizontal (cálido → púrpura → frío) difuminada hacia abajo.
-            LinearGradient(colors: [warm, mid, cool], startPoint: .leading, endPoint: .trailing)
-                .frame(height: 400)
-                .mask(
+            // El difuminado es el color de fondo pintado encima con alfa creciente:
+            // da los mismos píxeles que una máscara, sin su pasada fuera de pantalla
+            // en cada fotograma de scroll.
+            LinearGradient(colors: [Self.warm, Self.mid, Self.cool], startPoint: .leading, endPoint: .trailing)
+                .overlay(
                     LinearGradient(
                         stops: [
-                            .init(color: .black, location: 0),
-                            .init(color: .black.opacity(0.4), location: 0.45),
-                            .init(color: .clear, location: 1)
+                            .init(color: Color.appBackground.opacity(0), location: 0),
+                            .init(color: Color.appBackground.opacity(0.6), location: 0.45),
+                            .init(color: Color.appBackground, location: 1)
                         ],
                         startPoint: .top, endPoint: .bottom
                     )
                 )
+                .frame(height: 400)
         }
     }
 
-    private var warm: Color {
-        .dynamic(light: Color(hex: 0xffb08a, alpha: 0.7), dark: Color(hex: 0xff6a3d, alpha: 0.55))
-    }
-    private var mid: Color {
-        .dynamic(light: Color(hex: 0xd9a5f5, alpha: 0.7), dark: Color(hex: 0xb14bf4, alpha: 0.5))
-    }
-    private var cool: Color {
-        .dynamic(light: Color(hex: 0xa9e0ee, alpha: 0.7), dark: Color(hex: 0x2fb8d9, alpha: 0.5))
-    }
+    private static let warm = Color.dynamic(light: Color(hex: 0xffb08a, alpha: 0.7), dark: Color(hex: 0xff6a3d, alpha: 0.55))
+    private static let mid = Color.dynamic(light: Color(hex: 0xd9a5f5, alpha: 0.7), dark: Color(hex: 0xb14bf4, alpha: 0.5))
+    private static let cool = Color.dynamic(light: Color(hex: 0xa9e0ee, alpha: 0.7), dark: Color(hex: 0x2fb8d9, alpha: 0.5))
 }
 
 extension View {

@@ -4,11 +4,14 @@
 //
 //  Filtro de tendencia para series ruidosas (peso, %grasa, cintura).
 //
-//  · slopePerDay: regresión robusta en DOS pasADAS sobre los puntos crudos —
-//    ajusta una recta, recorta los residuos atípicos (días de agua/glucógeno)
-//    respecto a ESA recta y reajusta. Sin sesgo de retardo: una EMA corta
+//  · slopePerDay: pendiente de Theil–Sen sobre los puntos crudos — la mediana de
+//    las pendientes entre cada par de puntos. Sin sesgo de retardo: una EMA corta
 //    infraestima la pendiente real (~50% en ventanas de 21 días con semivida 10),
 //    lo que empujaba el mantenimiento estimado hacia la ingesta media.
+//    Sustituye a una regresión en dos pasadas que recortaba residuos a ±2,5 kg:
+//    un solo pesaje 1,5 kg bajo, aislado al principio de la ventana, quedaba
+//    dentro del recorte y, por su palanca, cambiaba la tendencia de −0,04 a
+//    +0,09 kg/sem (−100 kcal de mantenimiento, 2026-10-24).
 //
 
 import Foundation
@@ -16,33 +19,29 @@ import Foundation
 enum TrendFilter {
     struct Point { var date: Date; var value: Double }
 
+    /// Dos medidas más juntas que esto (p. ej. pesarse dos veces seguidas) no
+    /// forman par: su pendiente sería ruido dividido entre casi cero.
+    static let minPairGapDays = 0.5
+
     // MARK: - Pendiente robusta (para mantenimiento/composición)
 
-    /// Pendiente por día vía mínimos cuadrados en dos pasadas: la 2ª recorta cada
-    /// punto a la recta de la 1ª ± maxJump, neutralizando atípicos sin retardo.
-    static func slopePerDay(_ raw: [Point], maxJump: Double = 2.5) -> Double? {
+    /// Pendiente por día de Theil–Sen. Un atípico solo mueve la mediana un
+    /// puesto, esté donde esté; hasta ~29 % de puntos atípicos no la arrastran.
+    /// nil si no hay ningún par separado al menos `minPairGapDays`.
+    static func slopePerDay(_ raw: [Point]) -> Double? {
         let pts = raw.sorted { $0.date < $1.date }
-        guard pts.count >= 2, let base = pts.first?.date else { return nil }
-        let xy = pts.map { (x: $0.date.timeIntervalSince(base) / 86_400, y: $0.value) }
-        guard let first = fitLine(xy) else { return nil }
-        let clamped = xy.map { p -> (x: Double, y: Double) in
-            let pred = first.intercept + first.slope * p.x
-            return (x: p.x, y: min(pred + maxJump, max(pred - maxJump, p.y)))
+        var slopes: [Double] = []
+        slopes.reserveCapacity(pts.count * (pts.count - 1) / 2)
+        for i in pts.indices {
+            for j in pts.indices where j > i {
+                let dx = pts[j].date.timeIntervalSince(pts[i].date) / 86_400
+                guard dx >= minPairGapDays else { continue }
+                slopes.append((pts[j].value - pts[i].value) / dx)
+            }
         }
-        return fitLine(clamped)?.slope
-    }
-
-    /// Recta de mínimos cuadrados. nil si <2 puntos o sin varianza en x.
-    private static func fitLine(_ pts: [(x: Double, y: Double)]) -> (slope: Double, intercept: Double)? {
-        let n = Double(pts.count)
-        guard n >= 2 else { return nil }
-        let sumX = pts.reduce(0) { $0 + $1.x }
-        let sumY = pts.reduce(0) { $0 + $1.y }
-        let sumXY = pts.reduce(0) { $0 + $1.x * $1.y }
-        let sumXX = pts.reduce(0) { $0 + $1.x * $1.x }
-        let denom = n * sumXX - sumX * sumX
-        guard abs(denom) > 1e-9 else { return nil }
-        let slope = (n * sumXY - sumX * sumY) / denom
-        return (slope, (sumY - slope * sumX) / n)
+        guard !slopes.isEmpty else { return nil }
+        slopes.sort()
+        let mid = slopes.count / 2
+        return slopes.count % 2 == 0 ? (slopes[mid - 1] + slopes[mid]) / 2 : slopes[mid]
     }
 }

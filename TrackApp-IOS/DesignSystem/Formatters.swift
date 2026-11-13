@@ -44,36 +44,38 @@ enum Fmt {
 
     // MARK: Fechas
 
-    /// Fecha larga capitalizada: "Viernes, 4 de julio".
-    static func longDate(_ date: Date) -> String {
+    /// Un DateFormatter por formato, creado una vez: crearlo en cada llamada
+    /// costaba más que el propio render de la fila que lo pedía.
+    static func dateFormatter(_ format: String) -> DateFormatter {
         let f = DateFormatter()
         f.locale = locale
-        f.dateFormat = "EEEE, d 'de' MMMM"
-        return f.string(from: date).capitalizedFirst
+        f.dateFormat = format
+        return f
     }
-
-    /// Fecha corta: "4 jul".
-    static func shortDate(_ date: Date) -> String {
-        let f = DateFormatter()
-        f.locale = locale
-        f.dateFormat = "d MMM"
-        return f.string(from: date)
-    }
-
-    /// Hora "HH:MM".
-    static func time(_ date: Date) -> String {
-        let f = DateFormatter()
-        f.locale = locale
-        f.dateFormat = "HH:mm"
-        return f.string(from: date)
-    }
-
-    /// Relativo ("hace 5 minutos", "ayer").
-    static func relative(_ date: Date, to now: Date = .now) -> String {
+    private static let longDateFormatter = dateFormatter("EEEE, d 'de' MMMM")
+    private static let shortDateFormatter = dateFormatter("d MMM")
+    private static let timeFormatter = dateFormatter("HH:mm")
+    private static let relativeFormatter: RelativeDateTimeFormatter = {
         let f = RelativeDateTimeFormatter()
         f.locale = locale
         f.unitsStyle = .full
-        return f.localizedString(for: date, relativeTo: now)
+        return f
+    }()
+
+    /// Fecha larga capitalizada: "Viernes, 4 de julio".
+    static func longDate(_ date: Date) -> String {
+        longDateFormatter.string(from: date).capitalizedFirst
+    }
+
+    /// Fecha corta: "4 jul".
+    static func shortDate(_ date: Date) -> String { shortDateFormatter.string(from: date) }
+
+    /// Hora "HH:MM".
+    static func time(_ date: Date) -> String { timeFormatter.string(from: date) }
+
+    /// Relativo ("hace 5 minutos", "ayer").
+    static func relative(_ date: Date, to now: Date = .now) -> String {
+        relativeFormatter.localizedString(for: date, relativeTo: now)
     }
 
     /// Peso de compra: gramos hasta 1 kg, luego kilos ("850 g", "1,4 kg").

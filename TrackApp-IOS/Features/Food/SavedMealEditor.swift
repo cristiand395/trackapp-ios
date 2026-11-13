@@ -25,6 +25,7 @@ struct SavedMealEditor: View {
     @State private var fatG: Double = 0
     @State private var fiberG: Double = 0
     @State private var packageG = 0
+    @State private var steps = ""
     @State private var errorMessage: String?
     @State private var loaded = false
 
@@ -101,6 +102,25 @@ struct SavedMealEditor: View {
                     }
 
                     if itemCount > 1 {
+                        field("Ingredientes") {
+                            VStack(alignment: .leading, spacing: 4) {
+                                ForEach(meal.breakdown ?? []) { item in
+                                    Text("\(item.name.capitalizedFirst) · \(item.weightG) g · \(item.kcal) kcal · P \(Fmt.decimal(item.proteinG))g")
+                                        .font(.body(12)).monospacedDigit()
+                                }
+                            }
+                        }
+                    }
+
+                    if !isSupplement {
+                        field("Preparación (receta) — opcional") {
+                            TextField("Pasos. Si lo rellenas, aparece en Recetas.", text: $steps, axis: .vertical)
+                                .font(.body(13))
+                                .lineLimit(3...12)
+                        }
+                    }
+
+                    if itemCount > 1 {
                         Text("Este guardado tiene \(itemCount) ingredientes. Al cambiar los valores, se reparten entre ellos proporcionalmente para que el desglose siga cuadrando.")
                             .font(.body(11)).foregroundStyle(Color.mutedForeground)
                     }
@@ -159,6 +179,7 @@ struct SavedMealEditor: View {
         fatG = meal.fatG
         fiberG = meal.fiberG
         packageG = meal.packageG
+        steps = meal.steps
     }
 
     private func save() {
@@ -187,6 +208,7 @@ struct SavedMealEditor: View {
         meal.fatG = totals.fatG
         meal.fiberG = totals.fiberG
         meal.packageG = max(0, packageG)
+        meal.steps = steps.trimmingCharacters(in: .whitespacesAndNewlines)
 
         // Mantener el desglose coherente con los nuevos totales y peso.
         var items = meal.breakdown ?? []

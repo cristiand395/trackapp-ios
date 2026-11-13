@@ -23,9 +23,6 @@ struct TodayView: View {
 
     @State private var showGoalSheet = false
     @State private var showSleepDetail = false
-    /// Día mostrado en la sección Comidas (inicio del día); navegable una semana
-    /// completa hacia atrás y otra hacia delante con MealsWeekStrip.
-    @State private var mealsDay = Calendar.current.startOfDay(for: .now)
     init() {
         let (start, end) = FoodTotalsStore.bounds(for: .now)
         _todaysMeals = Query(
@@ -130,6 +127,8 @@ struct TodayView: View {
     // MARK: - Body
 
     var body: some View {
+        // Cada lectura recalcula la proyección del objetivo: una por render.
+        let baseGoalKcal = baseGoalKcal, macros = macros
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
                 header
@@ -160,43 +159,24 @@ struct TodayView: View {
                     onTapGoal: { showGoalSheet = true },
                     onConfigureGoal: { router.go(to: .settings) }
                 )
-                // ACTIVIDAD
-                SectionHeader("Actividad")
+                // COMIDAS: el día elegido vive en TodayMeals, así que cambiarlo
+                // no vuelve a evaluar toda la pantalla.
+                TodayMeals(goalKcal: baseGoalKcal, goals: macros)
+
+                // Resumen de actividad y peso, compacto al final.
                 ActivitySection(
                     steps: steps,
                     activeKcal: activeKcal,
                     sleepMinutes: sleepMinutes,
                     sleepSegments: sleepSegments,
+                    weighIn: WeighInWeekMath.compute(weighIns: health.weighIns),
                     onTapSleep: { showSleepDetail = true })
-
-                // PESO
-                SectionHeader("Peso")
-                WeighInCard(week: WeighInWeekMath.compute(weighIns: health.weighIns))
-
-                SupplementsSection()
-
-                // COMIDAS
-                SectionHeader("Comidas") {
-                    Button { router.logFood(on: mealsDay) } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "plus")
-                            Text("Añadir")
-                        }
-                        .font(.body(14, weight: .medium))
-                        .foregroundStyle(Color.brandText)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(mealsDay > Calendar.current.startOfDay(for: .now))
-                    .opacity(mealsDay > Calendar.current.startOfDay(for: .now) ? 0.35 : 1)
-                }
-                MealsWeekStrip(selectedDay: $mealsDay)
-                MealsSection(day: mealsDay)
-                    .id(mealsDay)
             }
             .frame(maxWidth: Metrics.contentMaxWidth)
             .frame(maxWidth: .infinity, alignment: .center)
             .padding(.horizontal, Metrics.hPadding)
-            .padding(.vertical, 20)
+            .padding(.top, 20)
+            .padding(.bottom, 84)   // la última tarjeta queda por encima del botón del coach
         }
         .screenBackground()
         .refreshable { await forceSync() }
@@ -215,11 +195,6 @@ struct TodayView: View {
         .sheet(isPresented: $showSleepDetail) {
             SleepDetailSheet(insight: health.sleepInsight())
         }
-    }
-
-    /// "hace un momento" para refrescos recientes; relativo para el resto.
-    private func updatedText(_ date: Date) -> String {
-        -date.timeIntervalSinceNow < 60 ? "hace un momento" : Fmt.relative(date)
     }
 
     /// Fuerza sincronización con Salud + recálculo de comidas (pull-to-refresh).
@@ -261,11 +236,7 @@ struct TodayView: View {
                         .foregroundStyle(Color.mutedForeground)
                     expiryBadge
                 }
-                if let last = health.lastRefreshedAt {
-                    Text("Actualizado \(updatedText(last))")
-                        .font(.body(12))
-                        .foregroundStyle(Color.mutedForeground)
-                }
+                LastRefreshedText()
             }
             Spacer()
             HStack(spacing: 10) {
@@ -273,6 +244,52 @@ struct TodayView: View {
                 AvatarButton()
             }
         }
+    }
+}
+
+/// "Actualizado hace…" lee la hora del último refresco por su cuenta: cambia en
+/// cada sincronización y, leída desde TodayView, repintaba la pantalla entera.
+private struct LastRefreshedText: View {
+    @Environment(HealthMetricsStore.self) private var health
+
+    var body: some View {
+        if let last = health.lastRefreshedAt {
+            // "hace un momento" para refrescos recientes; relativo para el resto.
+            Text("Actualizado \(-last.timeIntervalSinceNow < 60 ? "hace un momento" : Fmt.relative(last))")
+                .font(.body(12))
+                .foregroundStyle(Color.mutedForeground)
+        }
+    }
+}
+
+/// Sección Comidas de Hoy: selector de semana y lista del día elegido.
+private struct TodayMeals: View {
+    @Environment(AppRouter.self) private var router
+    let goalKcal: Int?
+    let goals: TodayMacros
+
+    /// Día mostrado (inicio del día); navegable una semana completa hacia atrás
+    /// y otra hacia delante con MealsWeekStrip.
+    @State private var mealsDay = Calendar.current.startOfDay(for: .now)
+
+    var body: some View {
+        let isFuture = mealsDay > Calendar.current.startOfDay(for: .now)
+        SectionHeader("Comidas") {
+            Button { router.logFood(on: mealsDay) } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "plus")
+                    Text("Añadir")
+                }
+                .font(.body(14, weight: .medium))
+                .foregroundStyle(Color.brandText)
+            }
+            .buttonStyle(.plain)
+            .disabled(isFuture)
+            .opacity(isFuture ? 0.35 : 1)
+        }
+        MealsWeekStrip(selectedDay: $mealsDay)
+        MealsSection(day: mealsDay, goalKcal: goalKcal, goals: goals)
+            .id(mealsDay)
     }
 }
 

@@ -87,6 +87,7 @@ struct AppRoot: View {
             .task {
                 ExerciseSeeder.runIfNeeded(context: modelContext) // banco de ejercicios precargado
                 LabSeeder.runIfNeeded(context: modelContext)      // analíticas de LabSeed.json (local)
+                FoodSeeder.runIfNeeded(context: modelContext)     // productos de Consum y recetas
                 await foodTotals.refreshToday()
                 await foodTotals.refreshRecent(daysBack: 90)
                 await health.requestAuthorization()

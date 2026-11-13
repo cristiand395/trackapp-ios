@@ -14,7 +14,9 @@ enum WeeklyGoalUpdater {
     /// Sube cuando cambia el cálculo del objetivo: fuerza una actualización
     /// inmediata en vez de esperar al próximo ciclo semanal.
     /// 2 = ventana larga de 12 semanas en el mantenimiento adaptativo.
-    static let engineVersion = 2
+    /// 3 = los días registrados a medias no entran en la ingesta media.
+    /// 4 = tendencia de peso por Theil–Sen (un pesaje atípico ya no la mueve).
+    static let engineVersion = 4
     private static let engineVersionKey = "goalEngineVersion"
 
     /// Aplica el objetivo si toca (nuevo ciclo semanal) y hay mantenimiento válido.

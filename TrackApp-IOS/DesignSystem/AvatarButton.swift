@@ -27,7 +27,7 @@ struct AvatarButton: View {
 
     @ViewBuilder
     private var avatar: some View {
-        if let data = settings.avatarData, let image = UIImage(data: data) {
+        if let image = settings.avatarImage {
             Image(uiImage: image)
                 .resizable()
                 .scaledToFill()

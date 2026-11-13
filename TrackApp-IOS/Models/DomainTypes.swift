@@ -9,6 +9,28 @@
 
 import Foundation
 
+/// Claves de día local "YYYY-MM-DD". Ordenan igual como texto que como fecha,
+/// así que las ventanas se comparan sin parsear: hacerlo con DateFormatter
+/// costaba ~18 ms por proyección de objetivo y Hoy la calcula en cada render.
+enum DayKey {
+    nonisolated static func string(_ date: Date, calendar: Calendar = .current) -> String {
+        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        func pad(_ value: Int, _ width: Int) -> String {
+            let text = String(value)
+            return String(repeating: "0", count: max(0, width - text.count)) + text
+        }
+        return "\(pad(c.year ?? 0, 4))-\(pad(c.month ?? 0, 2))-\(pad(c.day ?? 0, 2))"
+    }
+
+    /// Inicio (00:00 local) del día de la clave; nil si no tiene la forma esperada.
+    nonisolated static func date(_ key: String, calendar: Calendar = .current) -> Date? {
+        let parts = key.split(separator: "-")
+        guard parts.count == 3, let y = Int(parts[0]), let m = Int(parts[1]), let d = Int(parts[2])
+        else { return nil }
+        return calendar.date(from: DateComponents(year: y, month: m, day: d))
+    }
+}
+
 /// Espejo del agregado diario de HealthKit (§5.3).
 struct DayMetrics: Identifiable, Hashable {
     var date: String            // YYYY-MM-DD local

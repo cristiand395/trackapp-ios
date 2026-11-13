@@ -158,6 +158,9 @@ lo usa — se omite).
 | `timesUsed` | `Int` | default 0 |
 | `lastUsedAt` | `Date?` | |
 | `createdAt` | `Date` | |
+| `steps` | `String` | default `""`. Preparación de una receta: si no está vacío, el guardado se lista en "Recetas" y `breakdown` son sus ingredientes |
+
+`FoodSeeder` precarga una vez productos de Consum (por 100 g, de la tabla del envase) y recetas hechas con ellos; nunca pisa un guardado con el mismo nombre.
 
 **Orden de listado** (en todas las vistas de guardados): `timesUsed DESC, lastUsedAt DESC, createdAt DESC`.
 
@@ -573,6 +576,10 @@ ya no aparece como sección independiente en Hoy; el modal también conserva su 
 
 - Encabezado de sección con acción a la derecha: icono `plus` + "**Añadir**" (14pt medium verde)
   → navega al tab Comidas.
+- Tira de días (semana pasada a semana próxima). En un día que no es hoy y tiene comidas, encima
+  de la lista va una tarjeta con sus kcal y macros frente al objetivo actual (sin extra por
+  actividad). Hoy no la lleva: ya está en Energía. Los suplementos no tienen sección en Hoy; se
+  gestionan en Ajustes › Suplementos.
 - **Lista de comidas de HOY**, orden descendente por hora, tarjeta única con filas separadas por
   hairline:
   - Fila: descripción (14pt, truncada) / sublínea: hora "HH:MM" + puntos de macro
@@ -608,13 +615,19 @@ Título: **"Registrar comida"** (34pt bold display). Orden visual:
 1. **Card Fecha/Hora**: dos selectores nativos (`DatePicker` compacto) — fecha con **tope hoy**
    (no futuro), hora default = ahora (fallback "12:00" si inválida). El `loggedAt` final se
    compone de fecha + hora locales.
-2. **Segmented** de 4 modos (labels exactos): **"Texto" | "Foto" | "Guardados" | "Suplem."** —
-   default Texto. Se **oculta** mientras hay un borrador (preview) abierto.
+   A la derecha del título, botón circular "…" (menú): **Armar plato**, **Plan semanal**,
+   **Plan de compra**, **Gestionar**.
+2. **Segmented** de 2 modos (labels exactos): **"Nueva" | "Guardados"** — default Nueva. Se
+   **oculta** mientras hay un borrador (preview) abierto.
 3. Contenido del modo activo.
 4. Mensaje de error (si lo hay) — 13pt destructive.
 5. **Preview editable** (si hay borrador) — §10.3.
 
 ### 10.2 Modos de entrada
+
+**Nueva**: texto, foto y código de barras juntos. Con foto, el texto hace de pista y
+"Analizar" analiza la foto; aparece además "Leer tabla nutricional". Botones secundarios
+"Foto" y "Código" (escáner) bajo el texto.
 
 **Texto**: `TextEditor` (placeholder: "Ej: 2 huevos fritos con tostada de pan integral y 10g de
 mantequilla", ≤ 1000 chars) + botón primario "**Analizar**" (pending: "Analizando…").
@@ -630,7 +643,8 @@ calidad **0.82**; si el resultado no es más pequeño que el original, usar el o
 **10 MB** ("La imagen es demasiado grande (máx. 10 MB)"; tipo no imagen → "El archivo debe ser
 una imagen"; sin foto → "Selecciona una foto").
 
-**Guardados**: lista de `SavedMeal` kind `meal` (orden §4.3). Buscador (placeholder "Buscar…")
+**Guardados**: lista de todos los `SavedMeal`, comidas y suplementos juntos (orden §4.3);
+recetas arriba en su sección. Buscador (placeholder "Buscar…")
 **solo si hay > 6**; filtro contains case-insensitive sin normalizar acentos. Fila: nombre
 (capitalizado, truncado) + sublínea "{kcal} kcal · P {p}g · C {c}g · G {f}g". Tap → abre preview
 con `base = breakdown` (si no hay breakdown, sintetizar 1 ítem con `weightG = 0` desde los
@@ -638,7 +652,7 @@ macros), `source = .saved`, modo ración. Link secundario "Gestionar" → pantal
 Vacío: "Aún no tienes comidas guardadas. Analiza una comida y marca «Guardar como favorito», o
 créala desde Gestionar." Búsqueda sin resultados: "Sin resultados."
 
-**Suplem.**: ídem con kind `supplement`. Tap → preview en modo gramos: breakdown = 1 ítem por
+Suplementos (kind `supplement`) dentro de Guardados: tap → preview en modo gramos: breakdown = 1 ítem por
 100 g, `grams = 100`. Vacío: "Aún no tienes suplementos. Créalos con sus valores por 100g desde
 Gestionar."
 
@@ -958,7 +972,20 @@ Fila "**Analíticas**" en la lista principal de Ajustes (push a `LabsView`). Sub
 
 ## 13. Servicios externos
 
-### 13.1 Gemini (Google Generative Language API)
+### 13.1 IA: Claude (principal) y Gemini (respaldo)
+
+- **Proveedor principal: Claude Haiku 5.5** (`claude-haiku-5-5`, Messages API de Anthropic,
+  `POST https://api.anthropic.com/v1/messages`, headers `x-api-key`, `anthropic-version: 2023-06-01`).
+  Key `ANTHROPIC_API_KEY` en Keychain (Ajustes › API Keys).
+  - `ClaudeTransport` traduce el cuerpo Gemini descrito abajo: `systemInstruction` → `system`,
+    `contents` → `messages` (rol `model` → `assistant`), `inlineData` → bloque `image` base64.
+    `responseMimeType: application/json` se pide en `system` y las vallas ```json se limpian al
+    parsear. Sin `temperature` ni prefill (400 en Haiku 5.5); effort por defecto (`medium`);
+    `max_tokens` ≥ 16000 porque el thinking cuenta dentro.
+  - Ante 429/500/502/503/504/529 reintenta una vez tras 1 s. Si Claude falla por cualquier
+    motivo y hay key de Gemini, la petición pasa a la cadena Gemini; si no la hay, se muestra el error.
+  - `stop_reason: refusal` se trata como error.
+- **Respaldo: Gemini** (Google Generative Language API), solo si hay key de Gemini.
 
 - Endpoint: `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent`
   - Texto y chat: `gemini-3.8-flash`.

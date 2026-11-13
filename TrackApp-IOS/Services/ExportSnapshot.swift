@@ -120,6 +120,8 @@ struct ExportSnapshot: Codable {
             var loggedDays: Int
             var completeness: Double
             var nonFatGainIgnored: Bool
+            /// Días registrados a medias, fuera de la ingesta media (no de la cobertura).
+            var partialDaysIgnored: Int?
             var windowStart: Date
             /// 28 = ventana estándar; 84 = ventana larga (registro a rachas).
             var windowDays: Int
@@ -224,13 +226,14 @@ struct ExportSnapshot: Codable {
         var isQuickAction: Bool
         var packageG: Int
         var maxPerDayG: Int
+        var steps: String
 
         init(_ m: SavedMeal) {
             name = m.name; kind = m.kindRaw; kcal = m.kcal
             proteinG = m.proteinG; carbsG = m.carbsG; fatG = m.fatG; fiberG = m.fiberG
             breakdown = m.breakdown; timesUsed = m.timesUsed; lastUsedAt = m.lastUsedAt
             isStaple = m.isStaple; isQuickAction = m.isQuickAction
-            packageG = m.packageG; maxPerDayG = m.maxPerDayG
+            packageG = m.packageG; maxPerDayG = m.maxPerDayG; steps = m.steps
         }
     }
 

@@ -262,19 +262,11 @@ struct LabPanelHeader: View {
         }
     }
 
-    static func longDate(_ date: Date) -> String {
-        let f = DateFormatter()
-        f.locale = Fmt.locale
-        f.dateFormat = "d 'de' MMMM 'de' yyyy"
-        return f.string(from: date)
-    }
+    private static let longDateFormatter = Fmt.dateFormatter("d 'de' MMMM 'de' yyyy")
+    private static let shortDateFormatter = Fmt.dateFormatter("d MMM yy")
 
-    static func shortDate(_ date: Date) -> String {
-        let f = DateFormatter()
-        f.locale = Fmt.locale
-        f.dateFormat = "d MMM yy"
-        return f.string(from: date)
-    }
+    static func longDate(_ date: Date) -> String { longDateFormatter.string(from: date) }
+    static func shortDate(_ date: Date) -> String { shortDateFormatter.string(from: date) }
 }
 
 struct LabIndexRow: View {

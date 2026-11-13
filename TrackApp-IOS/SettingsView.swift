@@ -26,6 +26,7 @@ struct SettingsView: View {
     @State private var goalFatPct: Int = 17
     @State private var goalDate: Date = SettingsView.defaultGoalDate
     @State private var useOptimalDate = false
+    @State private var anthropicKey = ""
     @State private var geminiKey = ""
     @State private var usdaKey = ""
     @State private var heightText = ""
@@ -145,13 +146,14 @@ struct SettingsView: View {
                 VStack(spacing: 10) {
                     groupRow("target", "Objetivo y nutrición", goalRowSubtitle) { activeGroup = .goal }
                     navRow("testtube.2", "Analíticas", labsRowSubtitle) { LabsView() }
+                    navRow("pills.fill", "Suplementos", "Tu pauta diaria y las tomas") { SupplementsView() }
                     navRow("text.book.closed", "Contexto del Coach", "Tu perfil, hábitos y base científica") { ContextView() }
                     navRow("dumbbell.fill", "Ajustes del entrenamiento", "Rutina, series, músculos, lesiones y herramientas") { TrainingSettingsView() }
                     navRow("leaf.fill", "Mi alimentación base", "Ingredientes, comidas y suplementos que quieres en tu dieta") { PantryView() }
                     groupRow("bell.badge.fill", "Recordatorios", reminderRowSubtitle) { activeGroup = .reminders }
                     groupRow("slider.horizontal.3", "Preferencias de la app", "Apariencia, acciones rápidas y sincronización") { activeGroup = .app }
                     navRow("icloud.and.arrow.up.fill", "Copia de datos", dataExportRowSubtitle) { DataExportView() }
-                    groupRow("key.fill", "API keys", "Gemini y USDA (análisis de comida y macros)") { activeGroup = .keys }
+                    groupRow("key.fill", "API keys", "Claude, Gemini y USDA (análisis de comida y macros)") { activeGroup = .keys }
                 }
             }
             .frame(maxWidth: Metrics.contentMaxWidth)
@@ -234,7 +236,7 @@ struct SettingsView: View {
                             waist: WaistTrendMath.compute(samples: health.waistSamples),
                             onAdjust: { showGoalSheet = true },
                             onLogWaist: { showWaistLog = true })
-                        CompositionHistoryCard(periods: CompositionHistoryMath.compute(weighIns: health.weighInHistory))
+                        CompositionHistoryCard(periods: health.compositionHistory)
                         goalDerivedGrid
                         goalSection
                         measurementsSection
@@ -644,11 +646,17 @@ struct SettingsView: View {
                     }
                 }
                 if let a = m.adaptive {
-                    Text("Mantenimiento adaptativo ≈ \(Fmt.int(a.maintenanceKcal)) kcal, con \(a.loggedDays) días completos de ingesta en \(a.windowDays / 7) semanas (media \(Fmt.int(a.avgIntakeKcal)) kcal) y tendencia de peso \(Fmt.signed(a.weeklyWeightChangeKg)) kg/sem." + (a.windowDays > AdaptiveMaintenance.windowDays ? " Usa 12 semanas porque en las últimas 4 faltan días o pesajes: reacciona más despacio." : ""))
+                    Text("Mantenimiento adaptativo ≈ \(Fmt.int(a.maintenanceKcal)) kcal, con \(a.loggedDays - a.partialDaysIgnored) días completos de ingesta en \(a.windowDays / 7) semanas (media \(Fmt.int(a.avgIntakeKcal)) kcal) y tendencia de peso \(Fmt.signed(a.weeklyWeightChangeKg)) kg/sem." + (a.windowDays > AdaptiveMaintenance.windowDays ? " Usa 12 semanas porque en las últimas 4 faltan días o pesajes: reacciona más despacio." : ""))
                         .font(.body(12))
                         .foregroundStyle(Color.brandText)
                     if a.nonFatGainIgnored {
                         Text("Tu peso sube pero la cintura baja: esa subida es agua y masa magra, no grasa, así que no se ha restado del mantenimiento. Si lo hiciera, te daría de comer por debajo de lo que gastas.")
+                            .font(.body(12))
+                            .foregroundStyle(Color.mutedForeground)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if a.partialDaysIgnored > 0 {
+                        Text("\(a.partialDaysIgnored) \(a.partialDaysIgnored == 1 ? "día" : "días") con menos del \(Int(AdaptiveMaintenance.partialDayFraction * 100)) % de tu ingesta habitual no \(a.partialDaysIgnored == 1 ? "entra" : "entran") en la media: parecen registrados a medias. Si de verdad comiste tan poco, la media queda algo alta.")
                             .font(.body(12))
                             .foregroundStyle(Color.mutedForeground)
                             .fixedSize(horizontal: false, vertical: true)
@@ -782,7 +790,8 @@ struct SettingsView: View {
     private var apiKeysSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader("API Keys")
-            keyField("Gemini API key", text: $geminiKey, key: .gemini, help: "Google AI Studio → aistudio.google.com")
+            keyField("Anthropic API key", text: $anthropicKey, key: .anthropic, help: "IA principal (Claude Haiku 5.5) · platform.claude.com")
+            keyField("Gemini API key", text: $geminiKey, key: .gemini, help: "Respaldo si Claude falla · aistudio.google.com")
             keyField("USDA API key", text: $usdaKey, key: .usda, help: "api.data.gov")
         }
     }
@@ -990,6 +999,7 @@ struct SettingsView: View {
             neckText = p.neckCm.map { String(format: "%g", $0) } ?? ""
             hipText = p.hipCm.map { String(format: "%g", $0) } ?? ""
         }
+        anthropicKey = KeychainStore.get(.anthropic) ?? ""
         geminiKey = KeychainStore.get(.gemini) ?? ""
         usdaKey = KeychainStore.get(.usda) ?? ""
     }
