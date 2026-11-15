@@ -2,8 +2,8 @@
 //  NotificationManager.swift
 //  TrackApp-IOS
 //
-//  Recordatorios locales (sin servidor): registrar comidas al final del día,
-//  pesarse cada mañana y medir la cintura el día de recálculo. Reprograma según
+//  Recordatorios locales (sin servidor): pesarse cada mañana y medir la cintura
+//  el día de recálculo. Reprograma según
 //  las preferencias.
 //
 //  El pesaje diario se programa como avisos sueltos para los próximos 7 días
@@ -15,7 +15,9 @@ import Foundation
 import UserNotifications
 
 enum NotificationManager {
-    private static let mealID = "reminder.meal"
+    /// Aviso nocturno de "¿Registraste tu día?", ya retirado. Se sigue borrando
+    /// al reprogramar para quitarlo de los iPhone que lo tenían programado.
+    private static let legacyMealID = "reminder.meal"
     private static let mondayID = "reminder.monday"
     private static let weighPrefix = "reminder.weigh."
     private static let weighDaysAhead = 7
@@ -41,21 +43,11 @@ enum NotificationManager {
         let center = UNUserNotificationCenter.current()
         let pendingWeigh = await center.pendingNotificationRequests()
             .map(\.identifier).filter { $0.hasPrefix(weighPrefix) }
-        center.removePendingNotificationRequests(withIdentifiers: [mealID, mondayID] + pendingWeigh)
+        center.removePendingNotificationRequests(withIdentifiers: [legacyMealID, mondayID] + pendingWeigh)
 
-        guard settings.mealReminderEnabled || settings.mondayReminderEnabled
-                || settings.weighInReminderEnabled else { return }
+        guard settings.mondayReminderEnabled || settings.weighInReminderEnabled else { return }
         guard await ensureAuthorized() else { return }
 
-        if settings.mealReminderEnabled {
-            let (h, m) = hourMinute(settings.mealReminderTime)
-            var dc = DateComponents(); dc.hour = h; dc.minute = m
-            add(id: mealID,
-                title: "¿Registraste tu día?",
-                body: "Revisa que no falte ninguna comida para cerrar tu objetivo de hoy.",
-                trigger: UNCalendarNotificationTrigger(dateMatching: dc, repeats: true),
-                center: center)
-        }
         if settings.mondayReminderEnabled {
             let (h, m) = hourMinute(settings.mondayReminderTime)
             var dc = DateComponents()

@@ -217,8 +217,7 @@ struct SettingsView: View {
         return Date().timeIntervalSince(last) < 60 ? "Última copia: hace un momento" : "Última copia: \(Fmt.relative(last))"
     }
     private var reminderRowSubtitle: String {
-        let on = (settings.mealReminderEnabled ? 1 : 0) + (settings.mondayReminderEnabled ? 1 : 0)
-            + (settings.weighInReminderEnabled ? 1 : 0)
+        let on = (settings.mondayReminderEnabled ? 1 : 0) + (settings.weighInReminderEnabled ? 1 : 0)
         return on == 0 ? "Desactivados" : "\(on) activo\(on == 1 ? "" : "s")"
     }
 
@@ -868,25 +867,6 @@ struct SettingsView: View {
             SectionHeader("Recordatorios")
             Card {
                 VStack(alignment: .leading, spacing: 14) {
-                    Toggle(isOn: $settings.mealReminderEnabled) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Registrar comidas")
-                                .font(.body(14, weight: .medium))
-                                .foregroundStyle(Color.appForeground)
-                            Text("Aviso diario para que no se te olvide anotar nada.")
-                                .font(.body(11))
-                                .foregroundStyle(Color.mutedForeground)
-                        }
-                    }
-                    .tint(Color.brandText)
-                    if settings.mealReminderEnabled {
-                        DatePicker("Hora", selection: $settings.mealReminderTime, displayedComponents: .hourAndMinute)
-                            .font(.body(14))
-                            .foregroundStyle(Color.appForeground)
-                    }
-
-                    Divider().overlay(Color.hairline)
-
                     Toggle(isOn: $settings.weighInReminderEnabled) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Pesaje diario")
@@ -929,8 +909,6 @@ struct SettingsView: View {
                 }
             }
         }
-        .onChange(of: settings.mealReminderEnabled) { rescheduleReminders() }
-        .onChange(of: settings.mealReminderTime) { rescheduleReminders() }
         .onChange(of: settings.mondayReminderEnabled) { rescheduleReminders() }
         .onChange(of: settings.mondayReminderTime) { rescheduleReminders() }
         .onChange(of: settings.weighInReminderEnabled) { rescheduleReminders() }

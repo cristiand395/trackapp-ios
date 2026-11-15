@@ -77,12 +77,6 @@ final class AppSettings {
         didSet { UserDefaults.standard.set(quickActionMode.rawValue, forKey: "quickActionMode") }
     }
     // Recordatorios locales.
-    var mealReminderEnabled: Bool {
-        didSet { UserDefaults.standard.set(mealReminderEnabled, forKey: "mealReminderEnabled") }
-    }
-    var mealReminderTime: Date {
-        didSet { UserDefaults.standard.set(mealReminderTime, forKey: "mealReminderTime") }
-    }
     var mondayReminderEnabled: Bool {
         didSet { UserDefaults.standard.set(mondayReminderEnabled, forKey: "mondayReminderEnabled") }
     }
@@ -142,8 +136,6 @@ final class AppSettings {
         syncInterval = SyncInterval(rawValue: syncRaw) ?? .manual
         let qaRaw = UserDefaults.standard.string(forKey: "quickActionMode") ?? QuickActionMode.mostUsed.rawValue
         quickActionMode = QuickActionMode(rawValue: qaRaw) ?? .mostUsed
-        mealReminderEnabled = UserDefaults.standard.bool(forKey: "mealReminderEnabled")
-        mealReminderTime = (UserDefaults.standard.object(forKey: "mealReminderTime") as? Date) ?? AppSettings.defaultTime(hour: 21)
         mondayReminderEnabled = UserDefaults.standard.bool(forKey: "mondayReminderEnabled")
         mondayReminderTime = (UserDefaults.standard.object(forKey: "mondayReminderTime") as? Date) ?? AppSettings.defaultTime(hour: 8)
         weighInReminderEnabled = (UserDefaults.standard.object(forKey: "weighInReminderEnabled") as? Bool) ?? true
