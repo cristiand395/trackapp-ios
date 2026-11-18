@@ -18,11 +18,13 @@ struct SkinView: View {
 
     @State private var today: SkinDayLog?
 
+    // El protector tiene su tarjeta propia; el exfoliante semanal se marca por la noche.
     private var amSteps: [SkinRoutineStep] {
-        steps.filter { $0.zone == .face && $0.time == .am && $0.enabled }
+        steps.filter { $0.zone == .face && $0.time == .am && $0.enabled && !$0.stepName.hasPrefix("Protector") }
     }
     private var pmSteps: [SkinRoutineStep] {
-        steps.filter { $0.zone == .face && $0.time == .pm && $0.enabled }
+        steps.filter { $0.zone == .face && $0.time != .am && $0.enabled }
+            .sorted { ($0.time == .weekly ? 1 : 0, $0.order) < ($1.time == .weekly ? 1 : 0, $1.order) }
     }
 
     var body: some View {
@@ -165,27 +167,56 @@ struct SkinView: View {
     private func routineCard(_ log: SkinDayLog) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                routineToggle(time: .am, steps: amSteps, done: binding(\.amDone, false))
+                routineChecklist(time: .am, steps: amSteps, log: log)
                 Divider().overlay(Color.hairline)
-                routineToggle(time: .pm, steps: pmSteps, done: binding(\.pmDone, false))
+                routineChecklist(time: .pm, steps: pmSteps, log: log)
             }
         }
     }
 
-    private func routineToggle(time: RoutineTime, steps: [SkinRoutineStep], done: Binding<Bool>) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Toggle(isOn: done) {
-                HStack(spacing: 6) {
-                    Image(systemName: time.icon).foregroundStyle(Color.brand)
-                    Text("Rutina \(time.label.lowercased())").font(.body(14, weight: .medium)).foregroundStyle(Color.appForeground)
-                }
+    /// Un toque por producto: guarda qué marca exacta se puso y si fue mañana o noche.
+    private func routineChecklist(time: RoutineTime, steps: [SkinRoutineStep], log: SkinDayLog) -> some View {
+        let applied = log.applied
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: time.icon).foregroundStyle(Color.brand)
+                Text("Rutina \(time.label.lowercased())").font(.body(14, weight: .medium)).foregroundStyle(Color.appForeground)
             }
-            .tint(Color.brand)
-            if !steps.isEmpty {
-                Text(steps.map(\.stepName).joined(separator: " → "))
-                    .font(.body(11)).foregroundStyle(Color.mutedForeground)
+            ForEach(steps) { step in
+                let entry = SkinApplication(time: time.rawValue, step: step.stepName, product: step.product)
+                let done = applied.contains(entry)
+                Button { toggle(entry) } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                            .font(.body(18)).foregroundStyle(done ? Color.protein : Color.mutedForeground)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(step.stepName).font(.body(13, weight: .medium)).foregroundStyle(Color.appForeground)
+                            Text(step.product).font(.body(11)).foregroundStyle(Color.mutedForeground)
+                        }
+                        Spacer(minLength: 6)
+                        if step.cadence != .daily {
+                            Text(step.cadence.label).font(.body(10))
+                                .padding(.horizontal, 5).padding(.vertical, 1)
+                                .background(Color.muted, in: .capsule)
+                                .foregroundStyle(Color.mutedForeground)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(done ? .isSelected : [])
             }
         }
+    }
+
+    private func toggle(_ entry: SkinApplication) {
+        guard let log = today else { return }
+        var list = log.applied
+        if let i = list.firstIndex(of: entry) { list.remove(at: i) } else { list.append(entry) }
+        log.applied = list
+        log.amDone = list.contains { $0.time == RoutineTime.am.rawValue }
+        log.pmDone = list.contains { $0.time == RoutineTime.pm.rawValue }
+        persist()
     }
 
     // MARK: - Protector solar
@@ -350,7 +381,11 @@ struct SkinView: View {
             try? context.save()
         }
         if steps.allSatisfy({ $0.stepName.isEmpty }) {
-            for s in SkinRoutineStep.seed() { context.insert(s) }
+            let seeded = SkinRoutineStep.seed()
+            KnownIngredients.backfill(seeded)
+            for s in seeded { context.insert(s) }
+            try? context.save()
+        } else if KnownIngredients.backfill(steps) {
             try? context.save()
         }
         if tips.isEmpty {

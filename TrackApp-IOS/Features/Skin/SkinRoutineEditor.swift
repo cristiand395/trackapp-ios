@@ -229,6 +229,13 @@ struct SkinStepDetail: View {
                             .foregroundStyle(discarded ? Color.destructive : Color.mutedForeground)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    if let inci = option.ingredients {
+                        Text("INGREDIENTES").font(.body(9, weight: .semibold)).tracking(0.6)
+                            .foregroundStyle(Color.mutedForeground).padding(.top, 2)
+                        Text(inci).font(.body(10)).foregroundStyle(Color.mutedForeground)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .textSelection(.enabled)
+                    }
                 }
             }
             .contentShape(Rectangle())

@@ -33,6 +33,7 @@ struct ExportSnapshot: Codable {
     var supplementIntakes: [Intake]
     var labPanels: [Lab]
     var skinDays: [SkinDay]
+    var skinRoutine: [SkinStep]
     /// Días marcados como "faltan comidas": no cuentan para estimar el gasto.
     var incompleteDays: [String]
 
@@ -371,12 +372,31 @@ struct ExportSnapshot: Codable {
         var sunscreenApplied: Bool
         var sunscreenReapplied: Int
         var notes: String?
+        var applied: [SkinApplication]
 
         init(_ s: SkinDayLog) {
             day = s.day; tone = s.tone; oiliness = s.oiliness; irritation = s.irritation
             activeLesions = s.activeLesions; amDone = s.amDone; pmDone = s.pmDone
             sunscreenApplied = s.sunscreenApplied; sunscreenReapplied = s.sunscreenReapplied
-            notes = s.notes
+            notes = s.notes; applied = s.applied
+        }
+    }
+
+    struct SkinStep: Codable {
+        var zone: String
+        var time: String
+        var order: Int
+        var stepName: String
+        var product: String
+        var cadence: String
+        var spotOnly: Bool
+        var enabled: Bool
+        var options: [ProductOption]
+
+        init(_ s: SkinRoutineStep) {
+            zone = s.zoneRaw; time = s.timeRaw; order = s.order; stepName = s.stepName
+            product = s.product; cadence = s.cadenceRaw; spotOnly = s.spotOnly
+            enabled = s.enabled; options = s.options
         }
     }
 }
