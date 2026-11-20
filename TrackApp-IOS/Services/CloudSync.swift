@@ -99,7 +99,7 @@ final class CloudSync {
         if full { sent = [:] }
         var problems: [String] = []
         do {
-            try await pushSwiftData(context)
+            problems += try await pushSwiftData(context)
         } catch {
             problems.append("TrackApp: \(error.localizedDescription)")
         }
@@ -134,18 +134,25 @@ final class CloudSync {
 
     // MARK: - SwiftData
 
-    private func pushSwiftData(_ context: ModelContext) async throws {
+    /// Cada tabla va por separado: si una falla (columna que falta en Supabase), las demás suben.
+    /// Devuelve los errores para mostrarlos en Ajustes.
+    private func pushSwiftData(_ context: ModelContext) async throws -> [String] {
         func all<T: PersistentModel>(_ type: T.Type) throws -> [T] { try context.fetch(FetchDescriptor<T>()) }
+        var problems: [String] = []
+        func send(_ table: String, _ rows: [Row], mirrorDeletes: Bool = true) async {
+            do { try await push(table, rows, mirrorDeletes: mirrorDeletes) }
+            catch { problems.append("\(table): \(error.localizedDescription)") }
+        }
 
         let foods = try all(FoodLog.self)
-        try await push("food_logs", foods.map { f in [
+        await send("food_logs", foods.map { f in [
             "id": j(f.id), "logged_at": j(f.loggedAt), "description": j(f.foodDescription),
             "kcal": j(f.kcal), "protein_g": j(f.proteinG), "carbs_g": j(f.carbsG), "fat_g": j(f.fatG),
             "fiber_g": j(f.fiberG), "source": j(f.sourceRaw), "breakdown": j(f.breakdown),
         ] })
 
         let skinDays = try all(SkinDayLog.self)
-        try await push("skin_day_logs", skinDays.map { d in [
+        await send("skin_day_logs", skinDays.map { d in [
             "id": j(d.id), "day": j(d.day), "tone": j(d.tone), "oiliness": j(d.oiliness),
             "irritation": j(d.irritation), "active_lesions": j(d.activeLesions), "am_done": j(d.amDone),
             "pm_done": j(d.pmDone), "sunscreen_applied": j(d.sunscreenApplied),
@@ -153,7 +160,7 @@ final class CloudSync {
         ] })
 
         let steps = try all(SkinRoutineStep.self)
-        try await push("skin_routine_steps", steps.map { s in [
+        await send("skin_routine_steps", steps.map { s in [
             "id": j(s.id), "zone": j(s.zoneRaw), "time_of_day": j(s.timeRaw), "sort_order": j(s.order),
             "step_name": j(s.stepName), "product": j(s.product), "active_ingredient": j(s.activeIngredient),
             "cadence": j(s.cadenceRaw), "spot_only": j(s.spotOnly), "enabled": j(s.enabled),
@@ -165,7 +172,7 @@ final class CloudSync {
         let supplementIDs = Set(supplements.map(\.id))
         // Si no se guardó cuándo se empezó, vale el día de la primera toma.
         let firstIntake = Dictionary(intakes.map { ($0.supplementID, $0.dayKey) }, uniquingKeysWith: min)
-        try await push("supplements", supplements.map { s in [
+        await send("supplements", supplements.map { s in [
             "id": j(s.id), "name": j(s.name), "dose": j(s.dose), "time_of_day": j(s.timeRaw),
             "cadence": j(s.cadenceRaw), "purpose": j(s.purpose), "note": j(s.note), "active": j(s.active),
             "started_on": j(s.startedAt.map { DayKey.string($0) } ?? firstIntake[s.id]),
@@ -173,27 +180,27 @@ final class CloudSync {
         ] })
         // Las tomas de un suplemento borrado se quedan aquí (sin relación), pero allí
         // la clave foránea las rechazaría y tumbaría el lote entero.
-        try await push("supplement_intakes", intakes.filter { supplementIDs.contains($0.supplementID) }.map { i in [
+        await send("supplement_intakes", intakes.filter { supplementIDs.contains($0.supplementID) }.map { i in [
             "id": j(i.id), "supplement_id": j(i.supplementID), "taken_at": j(i.takenAt), "day": j(i.dayKey),
         ] })
 
         let exercises = try all(GymExercise.self)
         let exerciseIDs = Set(exercises.map(\.id))
-        try await push("exercises", exercises.map { e in [
+        await send("exercises", exercises.map { e in [
             "id": j(e.id), "name": j(e.name), "aliases": j(e.aliases), "kind": j(e.kindRaw),
             "equipment": j(e.equipmentRaw), "muscles": j(e.involvement), "is_compound": j(e.isCompound),
             "notes": j(e.notes),
         ] })
 
         let workouts = try all(Workout.self)
-        try await push("workouts", workouts.map { w in [
+        await send("workouts", workouts.map { w in [
             "id": j(w.id), "started_at": j(w.date), "name": j(w.name), "kind": j(w.kindRaw),
             "duration_min": j(w.durationMin), "intensity": j(w.intensity), "areas": j(w.areas),
             "notes": j(w.notes), "healthkit_id": j(w.healthKitID?.uuidString), "active_kcal": j(w.activeKcal),
             "avg_hr": j(w.avgHeartRate), "max_hr": j(w.maxHeartRate),
         ] })
         let sets = workouts.flatMap { w in w.sets.map { (w.id, $0) } }
-        try await push("workout_sets", sets.map { workoutID, s in [
+        await send("workout_sets", sets.map { workoutID, s in [
             "id": j(s.id), "workout_id": j(workoutID),
             "exercise_id": j(exerciseIDs.contains(s.exerciseID) ? s.exerciseID : nil),
             "exercise_name": j(s.exerciseName), "set_order": j(s.order), "weight_kg": j(s.weightKg),
@@ -202,12 +209,12 @@ final class CloudSync {
         ] })
 
         let panels = try all(LabPanel.self)
-        try await push("lab_panels", panels.map { p in [
+        await send("lab_panels", panels.map { p in [
             "id": j(p.id), "taken_on": j(DayKey.string(p.date)), "source": j(p.source), "fasting": j(p.fasting),
             "weight_kg": j(p.weightKg), "height_cm": j(p.heightCm), "waist_cm": j(p.waistCm),
             "systolic": j(p.systolic), "diastolic": j(p.diastolic), "resting_hr": j(p.restingHR), "note": j(p.note),
         ] })
-        try await push("lab_results", panels.flatMap { p in p.results.map { r in
+        await send("lab_results", panels.flatMap { p in p.results.map { r in
             let marker = LabCatalog.marker(r.markerID)
             return [
                 "id": j(Self.stableID("lab-\(p.id.uuidString)-\(r.markerID)")), "panel_id": j(p.id),
@@ -224,8 +231,9 @@ final class CloudSync {
                 "goal_weight_kg": j(profile.goalWeightKg), "goal_date": j(profile.goalDate.map { DayKey.string($0) }),
                 "updated_at": j(profile.goalsUpdatedAt ?? profile.createdAt),
             ]
-            try await push("profile", [row.filter { $0.value != .null }], mirrorDeletes: false)
+            await send("profile", [row.filter { $0.value != .null }], mirrorDeletes: false)
         }
+        return problems
     }
 
     private static func tempo(_ s: WorkoutSetEntry) -> String? {
