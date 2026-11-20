@@ -39,7 +39,15 @@ struct RootTabView: View {
                 .id(dayID)
             }
 
-            // Tab 4: Ajustes.
+            // Tab 4: Suplementos — los que tomo, los que quiero empezar y los dejados.
+            Tab("Suplementos", systemImage: "pills.fill", value: AppTab.supplements) {
+                NavigationStack {
+                    SupplementsView()
+                }
+                .id(dayID)
+            }
+
+            // Tab 5: Ajustes.
             Tab("Ajustes", systemImage: "gearshape.fill", value: AppTab.settings) {
                 NavigationStack {
                     SettingsView()

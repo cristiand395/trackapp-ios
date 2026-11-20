@@ -165,6 +165,7 @@ struct SettingsView: View {
                         groupRow("bell.badge.fill", "Recordatorios", reminderRowSubtitle) { activeGroup = .reminders }
                         groupRow("slider.horizontal.3", "Preferencias de la app", "Apariencia, acciones rápidas y sincronización") { activeGroup = .app }
                         navRow("icloud.and.arrow.up.fill", "Copia de datos", dataExportRowSubtitle) { DataExportView() }
+                        navRow("cylinder.split.1x2.fill", "Supabase", cloudSyncRowSubtitle) { CloudSyncView() }
                         groupRow("key.fill", "API keys", "Claude, Gemini y USDA (análisis de comida y macros)") { activeGroup = .keys }
                     }
                 }
@@ -229,6 +230,12 @@ struct SettingsView: View {
     private var dataExportRowSubtitle: String {
         guard let last = DataExporter.lastExportAt else { return "Exporta tu histórico para consultarlo y guardarlo" }
         return Date().timeIntervalSince(last) < 60 ? "Última copia: hace un momento" : "Última copia: \(Fmt.relative(last))"
+    }
+    private var cloudSyncRowSubtitle: String {
+        let sync = CloudSync.shared
+        guard sync.isSignedIn else { return "Copia de tus datos para consultarlos desde cualquier chat" }
+        guard let last = sync.lastSyncAt else { return "Sin sincronizar todavía" }
+        return Date().timeIntervalSince(last) < 60 ? "Sincronizado hace un momento" : "Sincronizado \(Fmt.relative(last))"
     }
     private var reminderRowSubtitle: String {
         let on = (settings.mondayReminderEnabled ? 1 : 0) + (settings.weighInReminderEnabled ? 1 : 0)

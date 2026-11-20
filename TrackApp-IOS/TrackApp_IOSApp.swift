@@ -70,6 +70,10 @@ struct TrackApp_IOSApp: App {
                 .preferredColorScheme(settings.appearance.colorScheme)
         }
         .modelContainer(container)
+        // Copia en Supabase cuando iOS lo decida (BGAppRefreshTask).
+        .backgroundTask(.appRefresh(CloudSync.refreshTaskID)) { [container] in
+            await CloudSync.shared.backgroundRefresh(container: container)
+        }
     }
 }
 
@@ -98,6 +102,7 @@ struct AppRoot: View {
                 await NotificationManager.reschedule(settings, lastWeighIn: health.latestWeighIn?.date) // recordatorios locales
                 handlePendingQuickAction() // arranque en frío desde el icono
                 exportData(.launch) // copia legible del histórico (Documents/Export)
+                await CloudSync.shared.sync(context: modelContext) // copia en Supabase
             }
             .onChange(of: qaRouter.pendingMealID) { _, _ in handlePendingQuickAction() }
             // Auto-sync con Salud según el intervalo elegido (§5.2), solo en primer plano.
@@ -119,11 +124,13 @@ struct AppRoot: View {
                         tryWeeklyGoalUpdate() // por si tocaba y no se aplicó en frío
                         // Si el pesaje de hoy ya llegó a Salud, quitar el aviso de hoy.
                         await NotificationManager.reschedule(settings, lastWeighIn: health.latestWeighIn?.date)
+                        await CloudSync.shared.sync(context: modelContext)
                     }
                 } else if newValue == .background {
                     // Al ir a segundo plano, dejar los shortcuts del icono al día.
                     QuickActionsUpdater.refresh(context: modelContext, mode: settings.quickActionMode)
                     exportData(.background)
+                    syncOnBackground()
                 }
             }
             // Cualquier guardado en SwiftData deja pendiente la próxima exportación.
@@ -151,6 +158,21 @@ struct AppRoot: View {
 
     private func exportData(_ trigger: DataExporter.Trigger) {
         DataExporter.exportIfDue(trigger, context: modelContext, health: health, foodTotals: foodTotals)
+    }
+
+    /// Sube a Supabase lo registrado antes de cerrar, con tiempo extra pedido a
+    /// iOS, y deja pedida la próxima sincronización en segundo plano.
+    private func syncOnBackground() {
+        CloudSync.shared.scheduleBackgroundRefresh()
+        var taskID = UIBackgroundTaskIdentifier.invalid
+        taskID = UIApplication.shared.beginBackgroundTask(withName: "CloudSync") {
+            UIApplication.shared.endBackgroundTask(taskID)
+            taskID = .invalid
+        }
+        Task {
+            await CloudSync.shared.sync(context: modelContext)
+            if taskID != .invalid { UIApplication.shared.endBackgroundTask(taskID) }
+        }
     }
 
     /// Registra la comida elegida desde una Quick Action del icono.

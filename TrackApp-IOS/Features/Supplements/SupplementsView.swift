@@ -18,6 +18,7 @@ struct SupplementsView: View {
 
     @State private var editing: Supplement?
     @State private var showInactive = true
+    @State private var showStopped = false
 
     /// Nombre del alta en blanco: si se cierra sin rellenar, el editor la borra.
     static let blankName = "Nuevo suplemento"
@@ -25,13 +26,16 @@ struct SupplementsView: View {
     private var active: [Supplement] { supplements.filter(\.active) }
     /// Los que tocan cada día: solo estos cuentan para "Hoy x/y" y la racha.
     private var daily: [Supplement] { active.filter(\.dueEveryDay) }
-    /// En cola primero (por turno), y detrás los de uso puntual.
+    /// Por empezar: en cola primero (por turno), y detrás los de uso puntual.
     private var inactive: [Supplement] {
-        let all = supplements.filter { !$0.active }
+        let all = supplements.filter { $0.status == .planned }
         return all.filter { $0.introOrder > 0 }.sorted { $0.introOrder < $1.introOrder }
              + all.filter { $0.introOrder == 0 }
     }
     /// El siguiente que toca probar: el turno más bajo que quede sin activar.
+    private var stopped: [Supplement] {
+        supplements.filter { $0.status == .stopped }.sorted { ($0.stoppedAt ?? .distantPast) > ($1.stoppedAt ?? .distantPast) }
+    }
     private var nextInQueue: Supplement? {
         inactive.filter { $0.introOrder > 0 }.min { $0.introOrder < $1.introOrder }
     }
@@ -41,7 +45,7 @@ struct SupplementsView: View {
         let taken = Set(intakes.filter { $0.dayKey == today }.map(\.supplementID))
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                if active.isEmpty && inactive.isEmpty {
+                if supplements.isEmpty {
                     Text("Sin suplementos todavía.")
                         .font(.body(13)).foregroundStyle(Color.mutedForeground)
                 } else {
@@ -52,6 +56,7 @@ struct SupplementsView: View {
                         if !group.isEmpty { timeSection(time, group, taken) }
                     }
                     if !inactive.isEmpty { inactiveSection(taken) }
+                    if !stopped.isEmpty { stoppedSection }
                 }
             }
             .frame(maxWidth: Metrics.contentMaxWidth)
@@ -204,7 +209,7 @@ struct SupplementsView: View {
         VStack(alignment: .leading, spacing: 8) {
             Button { withAnimation { showInactive.toggle() } } label: {
                 HStack(spacing: 6) {
-                    Text("TENGO PERO NO TOMO (\(inactive.count))")
+                    Text("POR EMPEZAR (\(inactive.count))")
                         .font(.body(11, weight: .semibold)).tracking(0.8)
                     Image(systemName: showInactive ? "chevron.up" : "chevron.down")
                         .font(.body(10, weight: .semibold))
@@ -221,6 +226,31 @@ struct SupplementsView: View {
                         ForEach(Array(inactive.enumerated()), id: \.element.id) { index, supp in
                             if index > 0 { Divider().overlay(Color.hairline).padding(.leading, 16) }
                             supplementRow(supp, taken: taken.contains(supp.id))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var stoppedSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button { withAnimation { showStopped.toggle() } } label: {
+                HStack(spacing: 6) {
+                    Text("DEJADOS (\(stopped.count))")
+                        .font(.body(11, weight: .semibold)).tracking(0.8)
+                    Image(systemName: showStopped ? "chevron.up" : "chevron.down")
+                        .font(.body(10, weight: .semibold))
+                }
+                .foregroundStyle(Color.mutedForeground)
+            }
+            .buttonStyle(.plain)
+            if showStopped {
+                Card(padding: 0) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(stopped.enumerated()), id: \.element.id) { index, supp in
+                            if index > 0 { Divider().overlay(Color.hairline).padding(.leading, 16) }
+                            supplementRow(supp, taken: false)
                         }
                     }
                 }
@@ -250,7 +280,7 @@ struct SupplementsView: View {
                         Text(supp.name).font(.body(14, weight: .medium))
                             .foregroundStyle(taken ? Color.mutedForeground : Color.appForeground)
                             .strikethrough(taken, color: Color.mutedForeground)
-                        if !supp.active, supp.introOrder > 0 {
+                        if supp.status == .planned, supp.introOrder > 0 {
                             let isNext = nextInQueue?.id == supp.id
                             Text(isNext ? "EMPIEZA POR ESTE" : "\(supp.introOrder)º EN PROBAR")
                                 .font(.body(9, weight: .bold)).tracking(0.5)
@@ -269,6 +299,10 @@ struct SupplementsView: View {
                     }
                     Text(supp.dose).font(.body(12)).monospacedDigit()
                         .foregroundStyle(Color.brandText)
+                    if supp.status == .stopped, let stoppedAt = supp.stoppedAt {
+                        Text("Dejado \(Fmt.relative(stoppedAt))").font(.body(11))
+                            .foregroundStyle(Color.mutedForeground)
+                    }
                     if !supp.purpose.isEmpty {
                         Text(supp.purpose).font(.body(11))
                             .foregroundStyle(Color.mutedForeground)
@@ -296,8 +330,14 @@ struct SupplementsView: View {
                     .buttonStyle(.plain)
                     if !supp.active {
                         Button { start(supp) } label: {
-                            Text("Empezar").font(.body(11, weight: .semibold))
+                            Text(supp.status == .stopped ? "Volver" : "Empezar").font(.body(11, weight: .semibold))
                                 .foregroundStyle(Color.brandText)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Button { stop(supp) } label: {
+                            Text("Dejar").font(.body(11, weight: .semibold))
+                                .foregroundStyle(Color.mutedForeground)
                         }
                         .buttonStyle(.plain)
                     }
@@ -323,7 +363,12 @@ struct SupplementsView: View {
     /// Pasa uno del cajón a la pauta activa. Sin entrar al editor: si acabas de
     /// decidir empezarlo, no deberían hacer falta cuatro toques.
     private func start(_ supp: Supplement) {
-        supp.active = true
+        supp.status = .taking
+        try? context.save()
+    }
+
+    private func stop(_ supp: Supplement) {
+        supp.status = .stopped
         try? context.save()
     }
 

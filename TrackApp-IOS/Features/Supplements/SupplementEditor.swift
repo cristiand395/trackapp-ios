@@ -50,9 +50,11 @@ struct SupplementEditor: View {
 
                     Card {
                         VStack(alignment: .leading, spacing: 6) {
-                            Toggle("Lo estoy tomando", isOn: $supplement.active)
-                                .tint(Color.brand).font(.body(14))
-                            Text("Apagado = lo tienes pero no lo tomas. Sigue en la lista, en «el cajón», y conserva su historial.")
+                            Picker("Estado", selection: $supplement.status) {
+                                ForEach(SupplementStatus.allCases) { s in Text(s.label).tag(s) }
+                            }
+                            .pickerStyle(.segmented)
+                            Text("Por empezar = lo tienes o lo quieres probar. Dejado = lo tomabas y paraste. Ninguno pierde su historial.")
                                 .font(.body(11)).foregroundStyle(Color.mutedForeground)
                                 .fixedSize(horizontal: false, vertical: true)
                         }

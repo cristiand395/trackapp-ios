@@ -483,4 +483,46 @@ final class HealthKitService {
             print("Background delivery not enabled for \(type): \(error)")
         }
     }
+
+    // MARK: - Copia en Supabase (CloudSync)
+
+    /// Una muestra de Salud con su UUID, para subirla sin duplicados.
+    struct RawSample: Sendable { let id: UUID; let start: Date; let end: Date; let value: Double }
+
+    /// Todas las muestras guardadas de un tipo, sin límite de fechas.
+    func fetchAllSamples(_ id: HKQuantityTypeIdentifier, unit: HKUnit) async throws -> [RawSample] {
+        let query = HKSampleQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(id))], sortDescriptors: [])
+        return try await query.result(for: healthStore).map {
+            RawSample(id: $0.uuid, start: $0.startDate, end: $0.endDate, value: $0.quantity.doubleValue(for: unit))
+        }
+    }
+
+    /// Medicamento de la app Salud. `key` es el nombre del catálogo de Apple:
+    /// HealthKit no expone un identificador en texto, y es estable mientras no se
+    /// borre y se vuelva a añadir el medicamento.
+    struct Medication: Sendable { let key: String; let name: String }
+    struct MedicationDose: Sendable { let id: UUID; let key: String; let date: Date; let amount: Double?; let unit: String; let taken: Bool }
+
+    /// iOS muestra la lista de medicamentos para elegir cuáles puede leer TrackApp.
+    /// Pregunta CADA VEZ que se llama: solo al conectar Supabase o desde Ajustes.
+    func requestMedicationAuthorization() async throws {
+        try await healthStore.requestPerObjectReadAuthorization(for: .userAnnotatedMedicationType(), predicate: nil)
+    }
+
+    /// Medicamentos autorizados y sus dosis marcadas como tomadas u omitidas
+    /// (las notificaciones sin respuesta no son una dosis).
+    func fetchMedications() async throws -> (meds: [Medication], doses: [MedicationDose]) {
+        let annotated = try await HKUserAnnotatedMedicationQueryDescriptor().result(for: healthStore)
+        guard !annotated.isEmpty else { return ([], []) }
+        let events = try await HKSampleQueryDescriptor(predicates: [.sample(type: .medicationDoseEventType())],
+                                                       sortDescriptors: []).result(for: healthStore)
+        let doses = events.compactMap { $0 as? HKMedicationDoseEvent }.compactMap { e -> MedicationDose? in
+            guard e.logStatus == .taken || e.logStatus == .skipped,
+                  let med = annotated.first(where: { $0.medication.identifier == e.medicationConceptIdentifier })
+            else { return nil }
+            return MedicationDose(id: e.uuid, key: med.medication.displayText, date: e.startDate,
+                                  amount: e.doseQuantity, unit: e.unit.unitString, taken: e.logStatus == .taken)
+        }
+        return (annotated.map { Medication(key: $0.medication.displayText, name: $0.nickname ?? $0.medication.displayText) }, doses)
+    }
 }

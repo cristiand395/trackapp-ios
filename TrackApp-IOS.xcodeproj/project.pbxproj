@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		A3B9D4022FF988130093CB66 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = A3B9D4012FF988130093CB66 /* Supabase */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		A3B9D30E2FF988130093CB66 /* TrackApp-IOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "TrackApp-IOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -23,6 +27,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A3B9D4022FF988130093CB66 /* Supabase in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -65,6 +70,7 @@
 			);
 			name = "TrackApp-IOS";
 			packageProductDependencies = (
+				A3B9D4012FF988130093CB66 /* Supabase */,
 			);
 			productName = "TrackApp-IOS";
 			productReference = A3B9D30E2FF988130093CB66 /* TrackApp-IOS.app */;
@@ -94,6 +100,9 @@
 			);
 			mainGroup = A3B9D3052FF988130093CB66;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A3B9D4002FF988130093CB66 /* XCRemoteSwiftPackageReference "supabase-swift" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A3B9D30F2FF988130093CB66 /* Products */;
 			projectDirPath = "";
@@ -252,9 +261,10 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "TrackApp-IOS-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = TrackApp;
 				INFOPLIST_KEY_NSCameraUsageDescription = "TrackApp usa la cámara para escanear códigos de barras de alimentos y registrar su información nutricional.";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "TrackApp usa tus datos de salud (energía activa y en reposo, pasos, sueño, peso y % de grasa corporal) para calcular tu balance energético, tus recomendaciones y tu tendencia de composición.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "TrackApp usa tus datos de salud (energía activa y en reposo, pasos, sueño, peso, % de grasa corporal y medicación) para calcular tu balance energético, tus recomendaciones y tu tendencia de composición.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "TrackApp guarda tus registros (nutrición, cintura, tensión) en Salud para mantener tu historial actualizado.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -300,9 +310,10 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "TrackApp-IOS-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = TrackApp;
 				INFOPLIST_KEY_NSCameraUsageDescription = "TrackApp usa la cámara para escanear códigos de barras de alimentos y registrar su información nutricional.";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "TrackApp usa tus datos de salud (energía activa y en reposo, pasos, sueño, peso y % de grasa corporal) para calcular tu balance energético, tus recomendaciones y tu tendencia de composición.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "TrackApp usa tus datos de salud (energía activa y en reposo, pasos, sueño, peso, % de grasa corporal y medicación) para calcular tu balance energético, tus recomendaciones y tu tendencia de composición.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "TrackApp guarda tus registros (nutrición, cintura, tensión) en Salud para mantener tu historial actualizado.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -357,6 +368,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		A3B9D4002FF988130093CB66 /* XCRemoteSwiftPackageReference "supabase-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/supabase/supabase-swift";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A3B9D4012FF988130093CB66 /* Supabase */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A3B9D4002FF988130093CB66 /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Supabase;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A3B9D3062FF988130093CB66 /* Project object */;
 }
