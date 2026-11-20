@@ -14,6 +14,10 @@ import SwiftUI
 import SwiftData
 
 struct SettingsView: View {
+    /// Ajustes generales (pestaña Ajustes) o los de comida (engranaje de Alimentación).
+    enum Scope { case general, food }
+    var scope: Scope = .general
+
     @Environment(\.modelContext) private var context
     @Environment(AppSettings.self) private var settings
     @Environment(HealthMetricsStore.self) private var health
@@ -142,24 +146,34 @@ struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
                 header
-                compositionSummary
-                VStack(spacing: 10) {
-                    groupRow("target", "Objetivo y nutrición", goalRowSubtitle) { activeGroup = .goal }
-                    navRow("testtube.2", "Analíticas", labsRowSubtitle) { LabsView() }
-                    navRow("pills.fill", "Suplementos", "Tu pauta diaria y las tomas") { SupplementsView() }
-                    navRow("text.book.closed", "Contexto del Coach", "Tu perfil, hábitos y base científica") { ContextView() }
-                    navRow("dumbbell.fill", "Ajustes del entrenamiento", "Rutina, series, músculos, lesiones y herramientas") { TrainingSettingsView() }
-                    navRow("leaf.fill", "Mi alimentación base", "Ingredientes, comidas y suplementos que quieres en tu dieta") { PantryView() }
-                    groupRow("bell.badge.fill", "Recordatorios", reminderRowSubtitle) { activeGroup = .reminders }
-                    groupRow("slider.horizontal.3", "Preferencias de la app", "Apariencia, acciones rápidas y sincronización") { activeGroup = .app }
-                    navRow("icloud.and.arrow.up.fill", "Copia de datos", dataExportRowSubtitle) { DataExportView() }
-                    groupRow("key.fill", "API keys", "Claude, Gemini y USDA (análisis de comida y macros)") { activeGroup = .keys }
+                switch scope {
+                case .food:
+                    compositionSummary
+                    VStack(spacing: 10) {
+                        groupRow("target", "Objetivo y nutrición", goalRowSubtitle) { activeGroup = .goal }
+                        navRow("leaf.fill", "Mi alimentación base", "Ingredientes, comidas y suplementos que quieres en tu dieta") { PantryView() }
+                        navRow("pills.fill", "Suplementos", "Tu pauta diaria y las tomas") { SupplementsView() }
+                        navRow("bookmark.fill", "Comidas guardadas", "Edita, ordena y borra tus comidas guardadas") { SavedMealsManagerView() }
+                        navRow("calendar.badge.clock", "Plan semanal", "Qué comer cada día de la semana") { WeekPlanView() }
+                        navRow("cart.fill", "Plan de compra", "La lista de la compra para tus objetivos") { ShoppingPlanView() }
+                    }
+                case .general:
+                    VStack(spacing: 10) {
+                        navRow("testtube.2", "Analíticas", labsRowSubtitle) { LabsView() }
+                        navRow("text.book.closed", "Contexto del Coach", "Tu perfil, hábitos y base científica") { ContextView() }
+                        navRow("dumbbell.fill", "Ajustes del entrenamiento", "Rutina, series, músculos, lesiones y herramientas") { TrainingSettingsView() }
+                        groupRow("bell.badge.fill", "Recordatorios", reminderRowSubtitle) { activeGroup = .reminders }
+                        groupRow("slider.horizontal.3", "Preferencias de la app", "Apariencia, acciones rápidas y sincronización") { activeGroup = .app }
+                        navRow("icloud.and.arrow.up.fill", "Copia de datos", dataExportRowSubtitle) { DataExportView() }
+                        groupRow("key.fill", "API keys", "Claude, Gemini y USDA (análisis de comida y macros)") { activeGroup = .keys }
+                    }
                 }
             }
             .frame(maxWidth: Metrics.contentMaxWidth)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, Metrics.hPadding)
-            .padding(.vertical, 20)
+            .padding(.top, 20)
+            .padding(.bottom, 84)   // la última fila queda por encima del botón del coach
         }
         .screenBackground()
         // Al cerrar (también deslizando) se recarga: lo no guardado no se queda en pantalla.
@@ -313,8 +327,10 @@ struct SettingsView: View {
 
     private var header: some View {
         HStack {
-            Text("Ajustes")
+            Text(scope == .food ? "Ajustes de comida" : "Ajustes")
                 .font(.display(34))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .foregroundStyle(Color.appForeground)
             Spacer()
             AppearanceButton()

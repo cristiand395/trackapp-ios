@@ -81,7 +81,7 @@ enum QuickMealLogger {
             await foodTotals.refreshToday()
             await foodTotals.refreshRecent(daysBack: 90)
         }
-        tabRouter.go(to: .today)
+        tabRouter.go(to: .food)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
 }

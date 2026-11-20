@@ -9,12 +9,12 @@
 import SwiftUI
 
 enum AppTab: Hashable {
-    case today, food, training, skin, settings
+    case food, training, skin, settings
 }
 
 @Observable
 final class AppRouter {
-    var selectedTab: AppTab = .today
+    var selectedTab: AppTab = .food
     /// Día que "Añadir" en Hoy pide precargar en Registrar comida; FoodView lo
     /// consume (lo pone a nil) al aplicarlo.
     var pendingFoodDay: Date?

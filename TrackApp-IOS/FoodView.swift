@@ -25,6 +25,7 @@ enum FoodMode: String, CaseIterable, Identifiable {
 
 struct FoodView: View {
     @Environment(AppRouter.self) private var router
+    @Environment(\.dismiss) private var dismiss
     /// Guardadas: el análisis de texto las reconoce y usa SUS valores.
     @Query private var savedMeals: [SavedMeal]
 
@@ -119,7 +120,7 @@ struct FoodView: View {
                             self.draft = nil
                             resetInputs()
                             date = Date()
-                            router.go(to: .today)
+                            dismiss()   // vuelve al resumen de Alimentación
                         }
                     )
                 }

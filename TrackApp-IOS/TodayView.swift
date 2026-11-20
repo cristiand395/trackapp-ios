@@ -2,8 +2,10 @@
 //  TodayView.swift
 //  TrackApp-IOS
 //
-//  Pantalla "Hoy" (§9): columna única scrolleable con header, energía (ring +
-//  balance 7 días), macros, actividad y comidas del día.
+//  Pestaña "Alimentación": resumen del día (energía + macros) y comidas. La
+//  tarjeta de energía abre el detalle (actividad, sueño, pesaje, objetivo y
+//  balance); el engranaje abre los ajustes de comida; "Añadir" abre Registrar
+//  comida dentro de la misma pestaña.
 //
 //  Todos los valores proceden de SwiftData, HealthKit y del motor de objetivos;
 //  cuando falta un dato se muestra su estado vacío en vez de inventar una muestra.
@@ -23,6 +25,8 @@ struct TodayView: View {
 
     @State private var showGoalSheet = false
     @State private var showSleepDetail = false
+    @State private var showLogFood = false
+    @State private var showFoodSettings = false
     init() {
         let (start, end) = FoodTotalsStore.bounds(for: .now)
         _todaysMeals = Query(
@@ -157,20 +161,11 @@ struct TodayView: View {
                     adjustedGoalKcal: adjustedGoal,
                     macros: macros,
                     onTapGoal: { showGoalSheet = true },
-                    onConfigureGoal: { router.go(to: .settings) }
+                    onConfigureGoal: { showFoodSettings = true }
                 )
                 // COMIDAS: el día elegido vive en TodayMeals, así que cambiarlo
                 // no vuelve a evaluar toda la pantalla.
                 TodayMeals(goalKcal: baseGoalKcal, goals: macros)
-
-                // Resumen de actividad y peso, compacto al final.
-                ActivitySection(
-                    steps: steps,
-                    activeKcal: activeKcal,
-                    sleepMinutes: sleepMinutes,
-                    sleepSegments: sleepSegments,
-                    weighIn: WeighInWeekMath.compute(weighIns: health.weighIns),
-                    onTapSleep: { showSleepDetail = true })
             }
             .frame(maxWidth: Metrics.contentMaxWidth)
             .frame(maxWidth: .infinity, alignment: .center)
@@ -190,11 +185,25 @@ struct TodayView: View {
                 macros: macros,
                 balance: weeklyBalance,
                 hint: energyHint
-            )
+            ) {
+                // Actividad, sueño y peso viven dentro del detalle de energía.
+                ActivitySection(
+                    steps: steps,
+                    activeKcal: activeKcal,
+                    sleepMinutes: sleepMinutes,
+                    sleepSegments: sleepSegments,
+                    weighIn: WeighInWeekMath.compute(weighIns: health.weighIns),
+                    onTapSleep: { showSleepDetail = true })
+                .sheet(isPresented: $showSleepDetail) {
+                    SleepDetailSheet(insight: health.sleepInsight())
+                }
+            }
         }
-        .sheet(isPresented: $showSleepDetail) {
-            SleepDetailSheet(insight: health.sleepInsight())
-        }
+        .navigationDestination(isPresented: $showLogFood) { FoodView() }
+        .navigationDestination(isPresented: $showFoodSettings) { SettingsView(scope: .food) }
+        // "Añadir" (aquí o desde una acción rápida) deja el día en el router.
+        .onAppear { if router.pendingFoodDay != nil { showLogFood = true } }
+        .onChange(of: router.pendingFoodDay) { _, day in if day != nil { showLogFood = true } }
     }
 
     /// Fuerza sincronización con Salud + recálculo de comidas (pull-to-refresh).
@@ -240,6 +249,16 @@ struct TodayView: View {
             }
             Spacer()
             HStack(spacing: 10) {
+                Button { showFoodSettings = true } label: {
+                    Image(systemName: "gearshape.fill")
+                        .font(.body(17, weight: .semibold))
+                        .foregroundStyle(Color.appForeground)
+                        .frame(width: 40, height: 40)
+                        .background(Color.card, in: .circle)
+                        .overlay(Circle().strokeBorder(Color.hairline))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Ajustes de alimentación")
                 AppearanceButton()
                 AvatarButton()
             }

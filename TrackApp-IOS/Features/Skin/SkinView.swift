@@ -2,9 +2,11 @@
 //  SkinView.swift
 //  TrackApp-IOS
 //
-//  Pestaña "Piel" (fase 1): registro diario del estado + adherencia a la rutina +
-//  protector solar, y la rutina del dermatólogo como checklist AM/PM. Acompaña el
-//  tratamiento médico; no lo sustituye.
+//  Pestaña "Piel": resumen del día de la rutina facial, como el de Alimentación.
+//  Tira de los últimos 7 días (para marcar lo que se olvidó) y dos bloques,
+//  mañana y noche, con un botón grande por producto. Lo que toca cada día sale
+//  de lo ya marcado (SkinSchedule). Acompaña el tratamiento médico; no lo
+//  sustituye.
 //
 
 import SwiftUI
@@ -16,361 +18,258 @@ struct SkinView: View {
     @Query(sort: \SkinRoutineStep.order) private var steps: [SkinRoutineStep]
     @Query(sort: \SkinTip.order) private var tips: [SkinTip]
 
-    @State private var today: SkinDayLog?
+    /// Inicio (00:00) del día que se está marcando.
+    @State private var day = Calendar.current.startOfDay(for: .now)
+    @State private var showEditor = false
+    @State private var showExtras = false
 
-    // El protector tiene su tarjeta propia; el exfoliante semanal se marca por la noche.
+    private let cal = Calendar.current
+    /// Días hacia atrás que miran el calendario de cada producto y la tira.
+    private static let historyDays = 30
+
     private var amSteps: [SkinRoutineStep] {
-        steps.filter { $0.zone == .face && $0.time == .am && $0.enabled && !$0.stepName.hasPrefix("Protector") }
+        steps.filter { $0.zone == .face && $0.time == .am && $0.enabled }
     }
+    /// El exfoliante semanal se marca por la noche, al final.
     private var pmSteps: [SkinRoutineStep] {
         steps.filter { $0.zone == .face && $0.time != .am && $0.enabled }
             .sorted { ($0.time == .weekly ? 1 : 0, $0.order) < ($1.time == .weekly ? 1 : 0, $1.order) }
     }
 
     var body: some View {
+        // Una pasada por render: registros por día y plan del día elegido.
+        let byDay = Dictionary(logs.map { ($0.day, $0.applied) }, uniquingKeysWith: { a, _ in a })
+        let am = amSteps, pm = pmSteps
+        let plan = plan(for: day, am: am, pm: pm, byDay: byDay)
         ScrollView {
-            VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
+            VStack(alignment: .leading, spacing: 16) {
                 header
-                expectationBanner
-
-                SectionHeader("Estado (1-2×/semana)") {
-                    if hasStateToday {
-                        Button { clearState() } label: {
-                            Label("Reiniciar", systemImage: "arrow.uturn.backward")
-                                .font(.body(13, weight: .medium)).foregroundStyle(Color.brandText)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                if let log = today {
-                    dailyCard(log)
-                }
-
-                SectionHeader("Rutina de hoy")
-                if let log = today {
-                    routineCard(log)
-                    sunscreenCard(log)
-                }
-
-                improvementsSection
-
-                if logs.count > 1 {
-                    SectionHeader("Historial")
-                    historyCard
-                }
-
-                NavigationLink { SkinRoutineEditor() } label: {
-                    Card {
-                        HStack(spacing: 12) {
-                            Image(systemName: "list.bullet.rectangle")
-                                .font(.body(18)).foregroundStyle(Color.brand)
-                                .frame(width: 40, height: 40)
-                                .background(Color.brand.opacity(0.12), in: .rect(cornerRadius: 12))
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Mi rutina").font(.body(15, weight: .semibold)).foregroundStyle(Color.appForeground)
-                                Text("Editar pasos AM/PM y productos").font(.body(12)).foregroundStyle(Color.mutedForeground)
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right").foregroundStyle(Color.mutedForeground)
-                        }
-                    }
-                }
-                .buttonStyle(.plain)
+                dayStrip(byDay: byDay)
+                block(.am, steps: am, plan: plan)
+                block(.pm, steps: pm, plan: plan)
             }
             .frame(maxWidth: Metrics.contentMaxWidth)
             .frame(maxWidth: .infinity, alignment: .center)
             .padding(.horizontal, Metrics.hPadding)
-            .padding(.vertical, 20)
+            .padding(.top, 20)
+            .padding(.bottom, 84)   // el último producto queda por encima del botón del coach
         }
         .screenBackground()
-        .scrollDismissesKeyboard(.interactively)
+        .navigationDestination(isPresented: $showEditor) { SkinRoutineEditor() }
+        .navigationDestination(isPresented: $showExtras) { SkinExtrasView() }
         .onAppear(perform: setup)
     }
 
-    // MARK: - Header + banner
+    // MARK: - Cabecera
+
+    private var dayTitle: String {
+        if cal.isDateInToday(day) { return "Hoy" }
+        if cal.isDateInYesterday(day) { return "Ayer" }
+        return Fmt.longDate(day).capitalized
+    }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("PIEL").font(.body(12, weight: .medium)).tracking(1.2).foregroundStyle(Color.mutedForeground)
-            Text("Recuperar tu tono").font(.display(30)).foregroundStyle(Color.appForeground)
-        }
-    }
-
-    private var expectationBanner: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "clock.badge.checkmark").foregroundStyle(Color.brandText)
-            Text("Esto se mide en meses, no en semanas. Constancia + protección solar = progreso real.")
-                .font(.body(12)).foregroundStyle(Color.mutedForeground)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.brand.opacity(0.08), in: .rect(cornerRadius: 14))
-    }
-
-    // MARK: - Registro diario
-
-    private func dailyCard(_ log: SkinDayLog) -> some View {
-        Card {
-            VStack(alignment: .leading, spacing: 14) {
-                ratingRow("Tono", value: intBinding(\.tone), lowLabel: "claro", highLabel: "oscuro")
-                Divider().overlay(Color.hairline)
-                ratingRow("Sebo / brillo", value: intBinding(\.oiliness), lowLabel: "equilibrada", highLabel: "muy grasa")
-                Divider().overlay(Color.hairline)
-                ratingRow("Irritación", value: intBinding(\.irritation), lowLabel: "nada", highLabel: "alta", warnHigh: true)
-                Divider().overlay(Color.hairline)
-                HStack {
-                    Text("Acné activo hoy").font(.body(14)).foregroundStyle(Color.appForeground)
-                    Spacer()
-                    Stepper(value: intStepperBinding(\.activeLesions), in: 0...50) {
-                        Text("\(log.activeLesions ?? 0)").font(.body(15, weight: .medium)).monospacedDigit()
-                            .foregroundStyle(Color.appForeground)
-                    }
-                    .labelsHidden()
-                    .fixedSize()
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("PIEL · RUTINA").font(.body(12, weight: .medium)).tracking(1.2)
+                    .foregroundStyle(Color.mutedForeground)
+                Text(dayTitle).font(.display(30)).foregroundStyle(Color.appForeground)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+            }
+            Spacer(minLength: 8)
+            Menu {
+                Button { showEditor = true } label: {
+                    Label("Editar rutina", systemImage: "list.bullet.rectangle")
                 }
-                if (log.irritation ?? 0) >= 4 {
-                    Text("⚠️ Irritación alta: la irritación genera más manchas. Baja el exfoliante y no encadenes activos.")
-                        .font(.body(11)).foregroundStyle(Color.destructive)
+                Button { showExtras = true } label: {
+                    Label("Historial y mejoras", systemImage: "clock.arrow.circlepath")
                 }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.body(17, weight: .semibold))
+                    .foregroundStyle(Color.appForeground)
+                    .frame(width: 44, height: 44)
+                    .background(Color.card, in: .circle)
+                    .overlay(Circle().strokeBorder(Color.hairline))
             }
+            .accessibilityLabel("Más opciones")
         }
     }
 
-    private func ratingRow(_ label: String, value: Binding<Int>, lowLabel: String, highLabel: String, warnHigh: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.body(14)).foregroundStyle(Color.appForeground)
-            HStack(spacing: 8) {
-                Text(lowLabel).font(.body(10)).foregroundStyle(Color.mutedForeground)
-                ForEach(1...5, id: \.self) { i in
-                    // Tocar el punto ya seleccionado lo deselecciona (0 = sin marcar).
-                    Button { value.wrappedValue = (value.wrappedValue == i) ? 0 : i } label: {
-                        Circle()
-                            .fill(dotColor(i, selected: value.wrappedValue, warnHigh: warnHigh))
-                            .frame(width: 22, height: 22)
-                            .overlay(Circle().strokeBorder(Color.hairline))
+    // MARK: - Tira de días
+
+    /// Últimos 7 días, hoy a la derecha: basta para marcar lo que se olvidó.
+    private func dayStrip(byDay: [String: [SkinApplication]]) -> some View {
+        let today = cal.startOfDay(for: .now)
+        let days = (0..<7).reversed().compactMap { cal.date(byAdding: .day, value: -$0, to: today) }
+        return HStack(spacing: 4) {
+            ForEach(days, id: \.self) { d in
+                let selected = cal.isDate(d, inSameDayAs: day)
+                let count = byDay[FoodTotalsStore.dayKey(d)]?.count ?? 0
+                Button { withAnimation(.snappy(duration: 0.2)) { day = d } } label: {
+                    VStack(spacing: 3) {
+                        Text(d.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "es_ES")))
+                            .prefix(2).capitalized)
+                            .font(.body(11, weight: .medium))
+                        Text("\(cal.component(.day, from: d))")
+                            .font(.body(16, weight: .semibold)).monospacedDigit()
+                        Image(systemName: count > 0 ? "checkmark" : "circle.fill")
+                            .font(.body(count > 0 ? 9 : 4, weight: .bold))
+                            .frame(height: 10)
+                            .opacity(count > 0 ? 0.9 : 0.4)
                     }
-                    .buttonStyle(.plain)
-                }
-                Text(highLabel).font(.body(10)).foregroundStyle(Color.mutedForeground)
-            }
-        }
-    }
-
-    private func dotColor(_ i: Int, selected: Int, warnHigh: Bool) -> Color {
-        guard i <= selected, selected > 0 else { return Color.muted }
-        if warnHigh { return selected >= 4 ? Color.destructive : Color.carbs }
-        return Color.brand
-    }
-
-    // MARK: - Rutina (checklist)
-
-    private func routineCard(_ log: SkinDayLog) -> some View {
-        Card {
-            VStack(alignment: .leading, spacing: 12) {
-                routineChecklist(time: .am, steps: amSteps, log: log)
-                Divider().overlay(Color.hairline)
-                routineChecklist(time: .pm, steps: pmSteps, log: log)
-            }
-        }
-    }
-
-    /// Un toque por producto: guarda qué marca exacta se puso y si fue mañana o noche.
-    private func routineChecklist(time: RoutineTime, steps: [SkinRoutineStep], log: SkinDayLog) -> some View {
-        let applied = log.applied
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
-                Image(systemName: time.icon).foregroundStyle(Color.brand)
-                Text("Rutina \(time.label.lowercased())").font(.body(14, weight: .medium)).foregroundStyle(Color.appForeground)
-            }
-            ForEach(steps) { step in
-                let entry = SkinApplication(time: time.rawValue, step: step.stepName, product: step.product)
-                let done = applied.contains(entry)
-                Button { toggle(entry) } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                            .font(.body(18)).foregroundStyle(done ? Color.protein : Color.mutedForeground)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(step.stepName).font(.body(13, weight: .medium)).foregroundStyle(Color.appForeground)
-                            Text(step.product).font(.body(11)).foregroundStyle(Color.mutedForeground)
-                        }
-                        Spacer(minLength: 6)
-                        if step.cadence != .daily {
-                            Text(step.cadence.label).font(.body(10))
-                                .padding(.horizontal, 5).padding(.vertical, 1)
-                                .background(Color.muted, in: .capsule)
-                                .foregroundStyle(Color.mutedForeground)
-                        }
-                    }
-                    .contentShape(Rectangle())
+                    .foregroundStyle(selected ? Color.primaryForeground
+                                     : cal.isDateInToday(d) ? Color.brandText : Color.appForeground)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(selected ? Color.brand : Color.card, in: .rect(cornerRadius: Radius.base))
                 }
                 .buttonStyle(.plain)
-                .accessibilityAddTraits(done ? .isSelected : [])
+                .accessibilityLabel(Fmt.longDate(d) + (count > 0 ? ", \(count) productos" : ", sin marcar"))
             }
         }
     }
 
+    // MARK: - Plan del día
+
+    /// Clave por momento + paso: el exfoliante semanal se guarda como "pm".
+    private func key(_ time: RoutineTime, _ step: SkinRoutineStep) -> String { "\(time.rawValue)|\(step.stepName)" }
+
+    private func plan(for day: Date, am: [SkinRoutineStep], pm: [SkinRoutineStep],
+                      byDay: [String: [SkinApplication]]) -> [String: SkinSchedule.Status] {
+        var daysAgo: [String: [Int]] = [:]
+        for n in 0...Self.historyDays {
+            guard let d = cal.date(byAdding: .day, value: -n, to: day) else { continue }
+            for entry in byDay[FoodTotalsStore.dayKey(d)] ?? [] {
+                daysAgo["\(entry.time)|\(entry.step)", default: []].append(n)
+            }
+        }
+        let items = am.map { SkinSchedule.Item(key: key(.am, $0), cadence: $0.cadence.schedule, isMorning: true) }
+            + pm.map { SkinSchedule.Item(key: key(.pm, $0), cadence: $0.cadence.schedule, isMorning: false) }
+        return SkinSchedule.plan(items: items, daysAgo: daysAgo)
+    }
+
+    // MARK: - Bloques mañana / noche
+
+    private func block(_ time: RoutineTime, steps: [SkinRoutineStep],
+                       plan: [String: SkinSchedule.Status]) -> some View {
+        let statuses = steps.map { plan[key(time, $0)] ?? .due }
+        let done = statuses.filter { $0 == .done }.count
+        // Lo que descansa o es opcional no cuenta: "Noche 2 de 4" es lo que toca hoy.
+        let total = statuses.filter { $0 == .done || $0 == .due }.count
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: time.icon).foregroundStyle(Color.brand)
+                Text(time.label).font(.body(17, weight: .semibold)).foregroundStyle(Color.appForeground)
+                Spacer()
+                Text("\(done) de \(total)")
+                    .font(.body(15, weight: .semibold)).monospacedDigit()
+                    .foregroundStyle(total > 0 && done >= total ? Color.protein : Color.mutedForeground)
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.muted)
+                    Capsule().fill(done >= total ? Color.protein : Color.brand)
+                        .frame(width: total == 0 ? 0 : geo.size.width * min(1, CGFloat(done) / CGFloat(total)))
+                }
+            }
+            .frame(height: 6)
+            .animation(.snappy(duration: 0.25), value: done)
+
+            if steps.isEmpty {
+                Text("Sin productos. Añádelos en Editar rutina.")
+                    .font(.body(13)).foregroundStyle(Color.mutedForeground)
+            }
+            ForEach(Array(zip(steps, statuses)), id: \.0.id) { step, status in
+                productButton(step, time: time, status: status)
+            }
+        }
+    }
+
+    private func productButton(_ step: SkinRoutineStep, time: RoutineTime, status: SkinSchedule.Status) -> some View {
+        let done = status == .done
+        let resting = status != .done && status != .due
+        return Button {
+            toggle(SkinApplication(time: time.rawValue, step: step.stepName, product: step.product))
+        } label: {
+            HStack(spacing: 12) {
+                // Hueco para la foto del producto (de momento, un icono por tipo).
+                Image(systemName: Self.icon(for: step))
+                    .font(.body(20))
+                    .foregroundStyle(done ? Color.protein : Color.brand)
+                    .frame(width: 44, height: 44)
+                    .background((done ? Color.protein : Color.brand).opacity(0.12), in: .rect(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(step.product)
+                        .font(.body(16, weight: .semibold))
+                        .foregroundStyle(Color.appForeground)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                    Text("\(step.stepName) · \(statusText(step, status: status))")
+                        .font(.body(12))
+                        .foregroundStyle(resting ? Color.mutedForeground : (done ? Color.protein : Color.brandText))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 6)
+                Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                    .font(.body(28))
+                    .foregroundStyle(done ? Color.protein : Color.mutedForeground.opacity(0.6))
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+            .background(done ? Color.protein.opacity(0.10) : Color.card, in: .rect(cornerRadius: Radius.card))
+            .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(done ? Color.protein.opacity(0.4) : Color.hairline))
+            .opacity(resting ? 0.55 : 1)
+            .contentShape(.rect(cornerRadius: Radius.card))
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: done)
+        .accessibilityAddTraits(done ? .isSelected : [])
+    }
+
+    private func statusText(_ step: SkinRoutineStep, status: SkinSchedule.Status) -> String {
+        switch status {
+        case .done: return "Hecho"
+        case .optional: return "\(step.cadence.label) · opcional"
+        case .due: return "Toca hoy"
+        case .rest: return "Descansa hoy"
+        }
+    }
+
+    private static func icon(for step: SkinRoutineStep) -> String {
+        let name = step.stepName.lowercased()
+        if name.contains("limpi") { return "bubbles.and.sparkles.fill" }
+        if name.contains("protector") { return "sun.max.fill" }
+        if name.contains("tratamiento") || step.spotOnly { return "cross.case.fill" }
+        if name.contains("exfolia") || name.contains("tónico") { return "sparkles" }
+        if name.contains("sérum") { return "eyedropper.halffull" }
+        return "drop.fill"
+    }
+
+    // MARK: - Marcar
+
     private func toggle(_ entry: SkinApplication) {
-        guard let log = today else { return }
+        let key = FoodTotalsStore.dayKey(day)
+        let log: SkinDayLog
+        if let existing = logs.first(where: { $0.day == key }) {
+            log = existing
+        } else {
+            // Solo se crea al marcar: mirar un día no deja registros vacíos.
+            log = SkinDayLog(day: key, date: day)
+            context.insert(log)
+        }
         var list = log.applied
         if let i = list.firstIndex(of: entry) { list.remove(at: i) } else { list.append(entry) }
         log.applied = list
         log.amDone = list.contains { $0.time == RoutineTime.am.rawValue }
         log.pmDone = list.contains { $0.time == RoutineTime.pm.rawValue }
-        persist()
-    }
-
-    // MARK: - Protector solar
-
-    private func sunscreenCard(_ log: SkinDayLog) -> some View {
-        Card {
-            VStack(alignment: .leading, spacing: 10) {
-                Toggle(isOn: binding(\.sunscreenApplied, false)) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "sun.max.trianglebadge.exclamationmark.fill").foregroundStyle(Color.carbs)
-                        Text("Protector solar puesto").font(.body(14, weight: .medium)).foregroundStyle(Color.appForeground)
-                    }
-                }
-                .tint(Color.brand)
-                if log.sunscreenApplied {
-                    HStack {
-                        Text("Reaplicaciones").font(.body(13)).foregroundStyle(Color.mutedForeground)
-                        Spacer()
-                        Stepper(value: binding(\.sunscreenReapplied, 0), in: 0...10) {
-                            Text("\(log.sunscreenReapplied)").font(.body(15, weight: .medium)).monospacedDigit()
-                                .foregroundStyle(Color.appForeground)
-                        }
-                        .labelsHidden().fixedSize()
-                    }
-                }
-                Text("Tu palanca nº1. Con tus retinoides es obligatorio, incluso nublado. Mejor tintado (óxido de hierro).")
-                    .font(.body(11)).foregroundStyle(Color.mutedForeground)
-            }
+        if entry.step.hasPrefix("Protector") {
+            log.sunscreenApplied = list.contains { $0.step.hasPrefix("Protector") }
         }
+        try? context.save()
     }
 
-    // MARK: - Mejoras sugeridas (de la investigación)
-
-    private var visibleTips: [SkinTip] {
-        tips.filter { $0.status != .dismissed }
-            .sorted { a, b in
-                // Pendientes/en curso arriba; aplicadas al final.
-                let ra = a.status == .done ? 1 : 0
-                let rb = b.status == .done ? 1 : 0
-                return ra == rb ? a.order < b.order : ra < rb
-            }
-    }
-
-    @ViewBuilder
-    private var improvementsSection: some View {
-        if !visibleTips.isEmpty {
-            SectionHeader("Mejoras sugeridas")
-            Text("Añadidos con evidencia para recuperar tu tono base. SUMAN a la rutina de tu dermatólogo, no la sustituyen. Los marcados ⚕️ conviene confirmarlos con él antes.")
-                .font(.body(12)).foregroundStyle(Color.mutedForeground)
-            ForEach(visibleTips) { tip in
-                tipCard(tip)
-            }
-        }
-    }
-
-    private func tipCard(_ tip: SkinTip) -> some View {
-        let done = tip.status == .done
-        return Card {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    Image(systemName: tip.icon)
-                        .font(.body(16)).foregroundStyle(done ? Color.protein : Color.brand)
-                    Text(tip.title)
-                        .font(.body(14, weight: .semibold))
-                        .foregroundStyle(done ? Color.mutedForeground : Color.appForeground)
-                        .strikethrough(done)
-                    Spacer(minLength: 6)
-                    Text(tip.impact.uppercased())
-                        .font(.body(9, weight: .bold)).tracking(0.4)
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Color.brand.opacity(0.15), in: .capsule)
-                        .foregroundStyle(Color.brandText)
-                }
-                if tip.needsDerma {
-                    Label("Confírmalo con tu dermatólogo", systemImage: "cross.case.fill")
-                        .font(.body(11, weight: .medium)).foregroundStyle(Color.carbs)
-                }
-                Text(tip.why).font(.body(12)).foregroundStyle(Color.mutedForeground)
-                    .fixedSize(horizontal: false, vertical: true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("CÓMO APLICARLO").font(.body(10, weight: .semibold)).tracking(0.6).foregroundStyle(Color.mutedForeground)
-                    Text(tip.howTo).font(.body(12)).foregroundStyle(Color.appForeground)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.muted.opacity(0.4), in: .rect(cornerRadius: 10))
-
-                Menu {
-                    ForEach(SkinTipStatus.allCases) { s in
-                        Button(s.label) { tip.status = s; persist() }
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: statusIcon(tip.status))
-                        Text("Estado: \(tip.status.label)")
-                        Image(systemName: "chevron.down").font(.body(10))
-                    }
-                    .font(.body(12, weight: .medium))
-                    .foregroundStyle(statusColor(tip.status))
-                }
-            }
-        }
-    }
-
-    private func statusIcon(_ s: SkinTipStatus) -> String {
-        switch s {
-        case .pending: "circle"
-        case .doing: "arrow.triangle.2.circlepath"
-        case .askDerma: "cross.case"
-        case .done: "checkmark.circle.fill"
-        case .dismissed: "xmark.circle"
-        }
-    }
-    private func statusColor(_ s: SkinTipStatus) -> Color {
-        switch s {
-        case .done: .protein
-        case .doing, .askDerma: .brandText
-        default: .mutedForeground
-        }
-    }
-
-    // MARK: - Historial
-
-    private var historyCard: some View {
-        Card(padding: 0) {
-            VStack(spacing: 0) {
-                ForEach(Array(logs.prefix(14).enumerated()), id: \.element.id) { index, log in
-                    if index > 0 { Divider().overlay(Color.hairline).padding(.leading, 16) }
-                    HStack(spacing: 10) {
-                        Text(Fmt.shortDate(log.date)).font(.body(13)).foregroundStyle(Color.appForeground)
-                            .frame(width: 76, alignment: .leading)
-                        HStack(spacing: 6) {
-                            if log.amDone { badge("AM") }
-                            if log.pmDone { badge("PM") }
-                            if log.sunscreenApplied { Image(systemName: "sun.max.fill").font(.body(11)).foregroundStyle(Color.carbs) }
-                        }
-                        Spacer()
-                        if let t = log.tone { Text("tono \(t)/5").font(.body(12)).foregroundStyle(Color.mutedForeground) }
-                    }
-                    .padding(14)
-                }
-            }
-        }
-    }
-
-    private func badge(_ text: String) -> some View {
-        Text(text).font(.body(9, weight: .bold))
-            .padding(.horizontal, 5).padding(.vertical, 2)
-            .background(Color.protein.opacity(0.2), in: .capsule)
-            .foregroundStyle(Color.protein)
-    }
-
-    // MARK: - Estado + bindings
+    // MARK: - Semilla
 
     private func setup() {
         // Los pasos sin `stepName` son del esquema antiguo (rutina genérica):
@@ -392,41 +291,17 @@ struct SkinView: View {
             for t in SkinTip.seed() { context.insert(t) }
             try? context.save()
         }
-        let key = FoodTotalsStore.dayKey(Date())
-        if let existing = logs.first(where: { $0.day == key }) {
-            today = existing
-        } else {
-            let log = SkinDayLog(day: key)
-            context.insert(log)
-            try? context.save()
-            today = log
+    }
+}
+
+private extension RoutineCadence {
+    var schedule: SkinSchedule.Cadence {
+        switch self {
+        case .daily: .daily
+        case .alternate: .alternate
+        case .twiceWeek: .twiceWeek
+        case .weekly: .weekly
+        case .pulse: .pulse
         }
-    }
-
-    private func persist() { try? context.save() }
-
-    /// 0 = sin marcar → se guarda como nil (así "reiniciar" y deseleccionar funcionan).
-    private func intBinding(_ kp: ReferenceWritableKeyPath<SkinDayLog, Int?>) -> Binding<Int> {
-        Binding(get: { today?[keyPath: kp] ?? 0 },
-                set: { today?[keyPath: kp] = ($0 == 0 ? nil : $0); persist() })
-    }
-
-    private var hasStateToday: Bool {
-        guard let log = today else { return false }
-        return log.tone != nil || log.oiliness != nil || log.irritation != nil || log.activeLesions != nil
-    }
-
-    private func clearState() {
-        guard let log = today else { return }
-        log.tone = nil; log.oiliness = nil; log.irritation = nil; log.activeLesions = nil
-        persist()
-    }
-    private func intStepperBinding(_ kp: ReferenceWritableKeyPath<SkinDayLog, Int?>) -> Binding<Int> {
-        Binding(get: { today?[keyPath: kp] ?? 0 },
-                set: { today?[keyPath: kp] = $0; persist() })
-    }
-    private func binding<T>(_ kp: ReferenceWritableKeyPath<SkinDayLog, T>, _ fallback: T) -> Binding<T> {
-        Binding(get: { today?[keyPath: kp] ?? fallback },
-                set: { today?[keyPath: kp] = $0; persist() })
     }
 }

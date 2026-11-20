@@ -8,7 +8,7 @@
 
 import SwiftUI
 
-struct TodayGoalSheet: View {
+struct TodayGoalSheet<Activity: View>: View {
     let baseGoalKcal: Int
     let activityBonus: Int
     let activeKcalToday: Int?
@@ -17,6 +17,8 @@ struct TodayGoalSheet: View {
     let macros: TodayMacros
     let balance: WeekBalance
     let hint: EnergyHint?
+    /// Pasos, kcal activas, sueño y pesaje: arriba del detalle.
+    @ViewBuilder var activity: Activity
 
     @Environment(\.dismiss) private var dismiss
 
@@ -27,6 +29,9 @@ struct TodayGoalSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
+                    SectionHeader("Actividad y peso")
+                    activity
+
                     SectionHeader("Energía de hoy")
                     Text("Tu objetivo base ya incluye tu actividad media. Solo se suma lo que hoy te has movido por encima de esa media; el gasto activo nunca se resta.")
                         .font(.body(13))
@@ -72,7 +77,7 @@ struct TodayGoalSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .background(Color.appBackground)
-            .navigationTitle("Detalle de energía")
+            .navigationTitle("Detalle del día")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -130,6 +135,8 @@ struct TodayGoalSheet: View {
                            value.status = .onTrack
                            return value
                        }(),
-                       hint: EnergyHint(icon: "figure.walk", text: "Un paseo suave puede equilibrar el exceso."))
+                       hint: EnergyHint(icon: "figure.walk", text: "Un paseo suave puede equilibrar el exceso.")) {
+            Text("Actividad")
+        }
     }
 }
