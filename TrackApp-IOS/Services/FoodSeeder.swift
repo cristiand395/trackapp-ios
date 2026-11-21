@@ -50,8 +50,8 @@ enum FoodSeeder {
                               packageG: 500, source: "Etiqueta Consum 7427933")
     static let granola = Product(name: "Granola con Avena Kellogs", kcal: 451, proteinG: 10, carbsG: 73, fatG: 11, fiberG: 10,
                                  packageG: 320, source: "Etiqueta Special K Granola Classic, Consum 7474963")
-    static let bread = Product(name: "Pan molde 100% integral Consum", kcal: 249, proteinG: 10, carbsG: 40, fatG: 4.1, fiberG: 6,
-                               packageG: 460, source: "Etiqueta Consum 7069800 (rebanada de 29 g)")
+    static let bread = Product(name: "Pan molde 100% integral Consum", kcal: 232, proteinG: 9.4, carbsG: 38, fatG: 3.6, fiberG: 6,
+                               packageG: 450, source: "Open Food Facts, EAN 8414807519986 (Consum 7149086, sin corteza, 16 rebanadas); fibra de la etiqueta del integral 7069800, OFF no la trae")
     static let tuna = Product(name: "Atún claro al natural Consum", kcal: 103, proteinG: 24, carbsG: 0.9, fatG: 0.4, fiberG: 0,
                               packageG: 336, source: "Etiqueta Consum 7358620, por 100 g escurrido (lata de 56 g escurrido)")
     static let egg = Product(name: "Huevo", kcal: 143, proteinG: 12.6, carbsG: 0.7, fatG: 9.5, fiberG: 0,
@@ -85,6 +85,69 @@ enum FoodSeeder {
                """)
     ]
 
+    /// Datos de tienda para guardados que ya existen (se buscan por nombre).
+    /// Fotos, enlaces y formatos sacados de la API de tienda.consum.es; los
+    /// ingredientes, de Open Food Facts por EAN. Solo `macros` sobrescribe valores.
+    struct StoreLink {
+        let name: String
+        let brand: String
+        var store = "Consum"
+        let packageG: Int
+        let productURL: String
+        let imageURL: String
+        let ingredients: String
+        let portions: [FoodPortion]
+        var macros: Product? = nil
+    }
+
+    static let storeLinks: [StoreLink] = [
+        StoreLink(name: "Pan molde 100% integral Consum", brand: "Consum", packageG: 450,
+                  productURL: "https://tienda.consum.es/es/p/pan-molde-100-integral-sin-corteza/7149086",
+                  imageURL: "https://cdn-consum.aktiosdigitalservices.com/tol/consum/media/product/img/300x300/7149086_001.jpg?t=20240224040001",
+                  ingredients: "Harina de trigo, harina integral de trigo (28%), agua, aceites vegetales (girasol, soja) en proporción variable, levadura, azúcar, sal, suero de leche en polvo, fibra de avena, emulgentes: E-481 y E-471, gluten de trigo, conservadores: E-282 y E-200, estabilizante: goma guar, agente de tratamiento de la harina: ácido ascórbico y aroma. Contiene gluten.",
+                  portions: [FoodPortion(name: "rebanada", grams: 28)], macros: bread),
+        StoreLink(name: "Copos de avena Consum", brand: "Consum", packageG: 500,
+                  productURL: "https://tienda.consum.es/es/p/copos-de-avena/7427933",
+                  imageURL: "https://cdn-consum.aktiosdigitalservices.com/tol/consum/media/product/img/300x300/7427933_001.jpg?t=20240312091501",
+                  ingredients: "Copos de avena integral (gluten).",
+                  portions: []),
+        StoreLink(name: "Atún claro al natural Consum", brand: "Consum", packageG: 336,
+                  productURL: "https://tienda.consum.es/es/p/atun-claro-natural-pack-de-6/7358620",
+                  imageURL: "https://cdn-consum.aktiosdigitalservices.com/tol/consum/media/product/img/300x300/7358620_001.jpg?t=20240327091500",
+                  ingredients: "Atún claro (pescado), agua, sal.",
+                  portions: [FoodPortion(name: "lata", grams: 56)]),
+        StoreLink(name: "Skyr natural Danone", brand: "Danone", packageG: 400,
+                  productURL: "https://tienda.consum.es/es/p/skyr-natural-pack-4-unidades/7460723",
+                  imageURL: "https://cdn-consum.aktiosdigitalservices.com/tol/consum/media/product/img/300x300/7460723_001.jpg?t=20260423041501",
+                  ingredients: "Leche desnatada pasteurizada,  fermentos lácticos.",
+                  portions: [FoodPortion(name: "tarrina", grams: 100)]),
+        StoreLink(name: "Granola con Avena Kellogs", brand: "Special K", packageG: 320,
+                  productURL: "https://tienda.consum.es/es/p/granola-con-avena-classis/7474963",
+                  imageURL: "https://cdn-consum.aktiosdigitalservices.com/tol/consum/media/product/img/300x300/7474963_001.jpg?t=20260424130006",
+                  ingredients: "Avena integral (73%), azúcar, aceite de girasol, harina de trigo (6%), jarabe de glucosa, fibra de maíz, cebada inflada (2%), emulgente (lecitina de soja), aromas naturales, extracto de malta de cebada.",
+                  portions: []),
+        StoreLink(name: "Cheetos sticks", brand: "Cheetos", packageG: 96,
+                  productURL: "https://tienda.consum.es/es/p/cheetos-sticks-palitos-bolsa/7411275",
+                  imageURL: "https://cdn-consum.aktiosdigitalservices.com/tol/consum/media/product/img/300x300/7411275_001.jpg?t=20260327041501",
+                  ingredients: "Sémola de maíz (33%), aceite de maíz, copos de patata, harina de trigo (17%), aroma a queso y ketchup (lactosa, sustancias aromatizantes, azúcar, potenciadores del sabor (glutamato monosódico, inosinato y guanilato disódicos), suero de leche en polvo, queso en polvo (de leche), edulcorante (aspartamo), especias), harina de arroz (1,7%), maltodextrina, sal, colorante (extracto de pimentón).",
+                  portions: [FoodPortion(name: "bolsa", grams: 96)]),
+        StoreLink(name: "Cheetos Gustosines", brand: "Cheetos", packageG: 75,
+                  productURL: "https://tienda.consum.es/es/p/cheetos-gustosines-bolsa/7453041",
+                  imageURL: "https://cdn-consum.aktiosdigitalservices.com/tol/consum/media/product/img/300x300/7453041_001.jpg?t=20250225170001",
+                  ingredients: "Sémola de maíz (86%), aceite de colza, sal, aromas (contiene trigo), potenciador del sabor (glutamato monosódico). Puede contener soja.",
+                  portions: [FoodPortion(name: "bolsa", grams: 75)]),
+        StoreLink(name: "Puleva Calcio Desnatada", brand: "Puleva", packageG: 1000,
+                  productURL: "https://tienda.consum.es/es/p/leche-calcio-desnatada-brik/289512",
+                  imageURL: "https://cdn-consum.aktiosdigitalservices.com/tol/consum/media/product/img/300x300/289512_001.jpg?t=20240823091501",
+                  ingredients: "Leche desnatada, proteínas lácteas (leche), sales de de calcio de leche, estabilizante (fosfato disódico) y vitaminas A, D y K.",
+                  portions: [FoodPortion(name: "vaso", grams: 250)]),
+        StoreLink(name: "Leche Puleva Omega 3 Desnatada", brand: "Puleva", packageG: 1000,
+                  productURL: "https://tienda.consum.es/es/p/bebida-lactea-desnatada-omega-3-brik/1509256",
+                  imageURL: "https://cdn-consum.aktiosdigitalservices.com/tol/consum/media/product/img/300x300/1509256_001.jpg?t=20231025040003",
+                  ingredients: "Leche desnatada (80%), permeado de leche reconstituido, aceite de girasol alto oleico, emulgentes (lecitinas de soja y ésteres cítricos de monoglicéridos y diglicéridos), aceite de pescado azul, estabilizantes (citrato tripotásico, trifosfato pentasódico), aceite de oliva virgen extra, vitaminas (A, B6, ácido fólico, C, D, E y B12), antioxidantes (extracto rico en tocoferoles y palmitato de ascorbilo), extracto de té verde (0,005%) y extracto de uva (0,001%).",
+                  portions: [FoodPortion(name: "vaso", grams: 250)]),
+    ]
+
     // MARK: - Carga
 
     @MainActor
@@ -108,6 +171,15 @@ enum FoodSeeder {
             for r in recipes {
                 add("recipe:\(r.name)") { makeRecipe(r) }
             }
+            // Vincular a la tienda los guardados que ya existían (una vez cada uno).
+            let all = try context.fetch(FetchDescriptor<SavedMeal>())
+            for link in storeLinks where !done.contains("link:\(link.name)") {
+                if let meal = all.first(where: { $0.name == link.name }), meal.productURL.isEmpty {
+                    apply(link, to: meal)
+                    inserted += 1
+                }
+                done.insert("link:\(link.name)")
+            }
             if inserted > 0 {
                 try context.save()
                 log.info("alimentos precargados: \(inserted)")
@@ -125,6 +197,26 @@ enum FoodSeeder {
         meal.packageG = p.packageG
         meal.isStaple = true
         return meal
+    }
+
+    static func apply(_ link: StoreLink, to meal: SavedMeal) {
+        meal.brand = link.brand
+        meal.store = link.store
+        meal.productURL = link.productURL
+        meal.imageURL = link.imageURL
+        meal.ingredients = link.ingredients
+        meal.packageG = link.packageG
+        if meal.portions == nil, !link.portions.isEmpty { meal.portions = link.portions }
+        if let m = link.macros {
+            var item = m.portion(100)
+            item.name = meal.name
+            meal.kcal = item.kcal
+            meal.proteinG = item.proteinG
+            meal.carbsG = item.carbsG
+            meal.fatG = item.fatG
+            meal.fiberG = item.fiberG
+            meal.breakdown = [item]
+        }
     }
 
     static func makeRecipe(_ r: Recipe) -> SavedMeal {

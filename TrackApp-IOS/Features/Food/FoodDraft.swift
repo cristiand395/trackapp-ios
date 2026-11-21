@@ -36,6 +36,8 @@ final class FoodDraft: Identifiable {
     var analysisNote: String?
     /// Preparación, si el guardado de origen es una receta.
     var steps = ""
+    /// Unidades del guardado de origen (rebanada, almendra…) para elegir cantidad.
+    var portions: [FoodPortion] = []
 
     init(name: String = "", items: [FoodBreakdownItem] = [], source: FoodSource = .manual,
          savedBase: [FoodBreakdownItem]? = nil, savedKind: SavedMealKind? = nil,
@@ -170,6 +172,7 @@ final class FoodDraft: Identifiable {
                               savedBase: base, savedKind: .meal, originSavedMealID: meal.id)
         draft.grams = draft.baseTotalWeightG ?? 100   // ×1 = el peso total de la base
         draft.steps = meal.steps
+        draft.startWithPortion(meal.portions)
         return draft
     }
 
@@ -225,7 +228,15 @@ final class FoodDraft: Identifiable {
         let d = FoodDraft(name: meal.name, items: base, source: .saved,
                           savedBase: base, savedKind: .supplement, originSavedMealID: meal.id)
         d.grams = 100
+        d.startWithPortion(meal.portions)
         return d
+    }
+
+    /// Con unidades definidas, se empieza por 1 unidad en vez de la ración base.
+    private func startWithPortion(_ list: [FoodPortion]?) {
+        portions = (list ?? []).filter { $0.grams > 0 }
+        guard let first = portions.first, savedKind == .supplement || baseTotalWeightG != nil else { return }
+        applyGrams(Int(first.grams.rounded()))
     }
 }
 

@@ -59,6 +59,14 @@ struct FoodBreakdownItem: Codable, Hashable, Identifiable {
     }
 }
 
+/// Forma de comerse un producto ("rebanada", "almendra"): cuántos gramos pesa
+/// una unidad. Se guarda como JSON en el SavedMeal.
+struct FoodPortion: Codable, Hashable, Identifiable {
+    var id = UUID()
+    var name: String
+    var grams: Double
+}
+
 // MARK: - UserProfile (singleton, §4.1)
 
 @Model
@@ -228,6 +236,23 @@ final class SavedMeal {
     var maxPerDayG: Int = 0
     /// Preparación (receta). No vacío = se lista en "Recetas"; el desglose son sus ingredientes.
     var steps: String = ""
+    /// Producto de tienda (opcional). Defaults literales: migración en sitio.
+    var brand: String = ""
+    var store: String = ""
+    var productURL: String = ""
+    var imageURL: String = ""
+    var ingredients: String = ""
+    /// Unidades de consumo (rebanada, almendra…). nil/vacío = solo gramos.
+    var portions: [FoodPortion]?
+
+    /// Con foto o enlace se abre la ficha de producto en vez del editor.
+    var isStoreProduct: Bool { !imageURL.isEmpty || !productURL.isEmpty }
+
+    /// "Hacendado · Mercadona"; solo una vez si marca y tienda coinciden.
+    var originLabel: String {
+        if brand.isEmpty || brand.localizedCaseInsensitiveCompare(store) == .orderedSame { return store.isEmpty ? brand : store }
+        return store.isEmpty ? brand : "\(brand) · \(store)"
+    }
 
     /// Gramos de una ración: el peso del desglose, o 30 g de referencia en
     /// suplementos (que se guardan siempre por 100 g).

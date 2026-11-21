@@ -109,3 +109,20 @@ struct LabeledDecimalField: View {
         v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v)
     }
 }
+
+/// Foto del producto de tienda; hueco neutro si no hay URL o no carga.
+struct ProductThumb: View {
+    var url: String
+    var size: CGFloat = 40
+
+    var body: some View {
+        AsyncImage(url: URL(string: url)) { image in
+            image.resizable().scaledToFit()
+        } placeholder: {
+            Image(systemName: "basket").foregroundStyle(Color.mutedForeground)
+        }
+        .frame(width: size, height: size)
+        .background(Color.white, in: .rect(cornerRadius: 8))
+        .clipShape(.rect(cornerRadius: 8))
+    }
+}

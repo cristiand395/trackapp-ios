@@ -47,6 +47,9 @@ struct FoodPreviewView: View {
 
             // 2. Selector de ración / gramos (solo si sigue anclado a un guardado)
             if draft.isFromSaved {
+                if !draft.portions.isEmpty, draft.savedKind == .supplement || draft.baseTotalWeightG != nil {
+                    portionSteppers
+                }
                 if draft.savedKind == .supplement {
                     gramsSelector
                 } else if draft.baseTotalWeightG != nil {
@@ -162,6 +165,43 @@ struct FoodPreviewView: View {
     }
 
     // MARK: - Selectores
+
+    /// Una fila por unidad ("Rebanada · 29 g"): − / + fija los gramos a N unidades.
+    private var portionSteppers: some View {
+        VStack(spacing: 8) {
+            ForEach(draft.portions) { portion in
+                let count = draft.grams > 0 ? Double(draft.grams) / portion.grams : 0
+                let whole = abs(count - count.rounded()) < 0.05 ? Int(count.rounded()) : nil
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(portion.name.capitalizedFirst).font(.body(14, weight: .medium))
+                        Text("\(Fmt.grams(portion.grams)) g / unidad")
+                            .font(.body(11)).foregroundStyle(Color.mutedForeground)
+                    }
+                    Spacer()
+                    Button { setUnits((whole ?? Int(count.rounded(.up))) - 1, portion) } label: {
+                        Image(systemName: "minus.circle.fill").font(.title2)
+                    }
+                    .disabled((whole ?? 1) <= 1)
+                    Text(whole.map(String.init) ?? "–")
+                        .font(.body(16, weight: .semibold)).monospacedDigit()
+                        .frame(minWidth: 28)
+                    Button { setUnits((whole ?? Int(count.rounded(.down))) + 1, portion) } label: {
+                        Image(systemName: "plus.circle.fill").font(.title2)
+                    }
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.brandText)
+                .padding(12)
+                .background(Color.card, in: .rect(cornerRadius: Radius.base))
+                .overlay(RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.hairline))
+            }
+        }
+    }
+
+    private func setUnits(_ n: Int, _ portion: FoodPortion) {
+        draft.applyGrams(Int((Double(max(1, n)) * portion.grams).rounded()))
+    }
 
     private var rationSelector: some View {
         Picker("Ración", selection: Binding(get: { draft.ration }, set: { draft.applyRation($0) })) {

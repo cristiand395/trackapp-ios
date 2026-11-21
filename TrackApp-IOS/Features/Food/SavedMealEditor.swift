@@ -26,6 +26,14 @@ struct SavedMealEditor: View {
     @State private var fiberG: Double = 0
     @State private var packageG = 0
     @State private var steps = ""
+    @State private var brand = ""
+    @State private var store = ""
+    @State private var productURL = ""
+    @State private var imageURL = ""
+    @State private var ingredients = ""
+    @State private var portions: [FoodPortion] = []
+    @State private var importing = false
+    @State private var importNote: String?
     @State private var errorMessage: String?
     @State private var loaded = false
 
@@ -42,9 +50,15 @@ struct SavedMealEditor: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    productHeader
+
                     field("Nombre") {
                         TextField("Nombre", text: $name).font(.body(15, weight: .medium))
                     }
+
+                    field("Producto de tienda — opcional") { productFields }
+
+                    field("Cómo lo comes — opcional") { portionFields }
 
                     field(isSupplement ? "Valores por 100 g" : "Peso de la ración (g)") {
                         if isSupplement {
@@ -112,6 +126,11 @@ struct SavedMealEditor: View {
                         }
                     }
 
+                    field("Ingredientes del envase — opcional") {
+                        TextField("Lista de ingredientes", text: $ingredients, axis: .vertical)
+                            .font(.body(12)).lineLimit(2...10)
+                    }
+
                     if !isSupplement {
                         field("Preparación (receta) — opcional") {
                             TextField("Pasos. Si lo rellenas, aparece en Recetas.", text: $steps, axis: .vertical)
@@ -144,6 +163,107 @@ struct SavedMealEditor: View {
             .onAppear(perform: load)
         }
         .presentationDetents([.large])
+    }
+
+    // MARK: - Producto
+
+    @ViewBuilder
+    private var productHeader: some View {
+        if !imageURL.isEmpty {
+            VStack(spacing: 8) {
+                ProductThumb(url: imageURL, size: 160)
+                if let url = URL(string: productURL), !productURL.isEmpty {
+                    Link(destination: url) {
+                        Label("Ver en \(store.isEmpty ? "la tienda" : store)", systemImage: "safari")
+                            .font(.body(13, weight: .medium))
+                    }
+                    .foregroundStyle(Color.brandText)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private var productFields: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            TextField("Enlace del producto (tienda.consum.es/…)", text: $productURL)
+                .font(.body(13)).keyboardType(.URL)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+            Button(action: importFromStore) {
+                if importing { ProgressView().controlSize(.small) }
+                else { Label("Traer datos de la tienda", systemImage: "arrow.down.circle") }
+            }
+            .font(.body(13, weight: .medium))
+            .foregroundStyle(Color.brandText)
+            .disabled(importing || productURL.trimmingCharacters(in: .whitespaces).isEmpty)
+            if let importNote {
+                Text(importNote).font(.body(11)).foregroundStyle(Color.mutedForeground)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider().overlay(Color.hairline)
+            HStack(spacing: 8) {
+                TextField("Marca", text: $brand).font(.body(13))
+                TextField("Tienda", text: $store).font(.body(13))
+            }
+            TextField("URL de la foto", text: $imageURL)
+                .font(.body(12)).foregroundStyle(Color.mutedForeground)
+                .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+        }
+    }
+
+    private var portionFields: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach($portions) { $portion in
+                HStack(spacing: 8) {
+                    TextField("Unidad (rebanada)", text: $portion.name).font(.body(13))
+                    LabeledDecimalField(value: $portion.grams).frame(width: 70)
+                    Text("g").font(.body(12)).foregroundStyle(Color.mutedForeground)
+                    Button { portions.removeAll { $0.id == portion.id } } label: {
+                        Image(systemName: "trash").foregroundStyle(Color.destructive)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            Button { portions.append(FoodPortion(name: "", grams: 0)) } label: {
+                Label("Añadir unidad", systemImage: "plus")
+            }
+            .font(.body(13, weight: .medium)).foregroundStyle(Color.brandText)
+            Text("Ej.: rebanada 29 g, almendra 1,2 g. Al registrar eliges cuántas en vez de pesar.")
+                .font(.body(11)).foregroundStyle(Color.mutedForeground)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// Rellena el formulario (no guarda: Cancelar lo deshace todo).
+    private func importFromStore() {
+        importing = true
+        importNote = nil
+        Task {
+            defer { importing = false }
+            do {
+                let p = try await StoreProductClient.fetch(productURL)
+                store = p.store
+                brand = p.brand
+                productURL = p.productURL
+                imageURL = p.imageURL
+                if p.packageG > 0 { packageG = p.packageG }
+                if name.trimmingCharacters(in: .whitespaces).isEmpty { name = p.name }
+                if let n = p.nutrition {
+                    if let ing = n.ingredients { ingredients = ing }
+                    if !isSupplement { weightG = 100 }
+                    kcal = Int(n.kcal100.rounded())
+                    proteinG = FoodMath.round1(n.protein100)
+                    carbsG = FoodMath.round1(n.carbs100)
+                    fatG = FoodMath.round1(n.fat100)
+                    fiberG = FoodMath.round1(n.fiber100)
+                    importNote = "«\(p.name)»: valores por 100 g de Open Food Facts. Compáralos con la etiqueta antes de guardar."
+                } else {
+                    importNote = "«\(p.name)»: foto y formato importados. Open Food Facts no tiene sus macros: cópialos de la etiqueta."
+                }
+            } catch {
+                importNote = error.localizedDescription
+            }
+        }
     }
 
     private var atwaterNote: String? {
@@ -180,6 +300,12 @@ struct SavedMealEditor: View {
         fiberG = meal.fiberG
         packageG = meal.packageG
         steps = meal.steps
+        brand = meal.brand
+        store = meal.store
+        productURL = meal.productURL
+        imageURL = meal.imageURL
+        ingredients = meal.ingredients
+        portions = meal.portions ?? []
     }
 
     private func save() {
@@ -209,6 +335,15 @@ struct SavedMealEditor: View {
         meal.fiberG = totals.fiberG
         meal.packageG = max(0, packageG)
         meal.steps = steps.trimmingCharacters(in: .whitespacesAndNewlines)
+        meal.brand = brand.trimmingCharacters(in: .whitespaces)
+        meal.store = store.trimmingCharacters(in: .whitespaces)
+        meal.productURL = productURL.trimmingCharacters(in: .whitespaces)
+        meal.imageURL = imageURL.trimmingCharacters(in: .whitespaces)
+        meal.ingredients = ingredients.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanPortions = portions
+            .map { FoodPortion(id: $0.id, name: $0.name.trimmingCharacters(in: .whitespaces), grams: $0.grams) }
+            .filter { !$0.name.isEmpty && $0.grams > 0 }
+        meal.portions = cleanPortions.isEmpty ? nil : cleanPortions
 
         // Mantener el desglose coherente con los nuevos totales y peso.
         var items = meal.breakdown ?? []

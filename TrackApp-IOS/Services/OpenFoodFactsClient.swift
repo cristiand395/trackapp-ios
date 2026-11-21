@@ -17,6 +17,7 @@ struct FoodProduct: Sendable {
     var fat100: Double
     var fiber100: Double
     var servingGrams: Double?
+    var ingredients: String? = nil
 }
 
 enum OpenFoodFactsClient {
@@ -26,7 +27,7 @@ enum OpenFoodFactsClient {
         guard !code.isEmpty else { return nil }
         var comps = URLComponents(string: "https://world.openfoodfacts.org/api/v2/product/\(code).json")!
         comps.queryItems = [
-            .init(name: "fields", value: "product_name,product_name_es,brands,nutriments,serving_size")
+            .init(name: "fields", value: "product_name,product_name_es,brands,nutriments,serving_size,ingredients_text_es,ingredients_text")
         ]
         guard let url = comps.url else { return nil }
         var req = URLRequest(url: url)
@@ -60,7 +61,10 @@ enum OpenFoodFactsClient {
                 carbs100: carbs,
                 fat100: fat,
                 fiber100: fiber,
-                servingGrams: parseGrams(p.serving_size)
+                servingGrams: parseGrams(p.serving_size),
+                ingredients: [p.ingredients_text_es, p.ingredients_text]
+                    .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .first { !$0.isEmpty }
             )
         } catch {
             return nil
@@ -71,7 +75,7 @@ enum OpenFoodFactsClient {
     /// Exige que el número vaya seguido de una unidad ("1 tostada (25 g)" NO debe
     /// devolver el 1 inicial). Para líquidos se asume densidad ~1 (ml ≈ g), que es
     /// lo correcto para bebidas. nil si no hay número con unidad.
-    private static func parseGrams(_ s: String?) -> Double? {
+    static func parseGrams(_ s: String?) -> Double? {
         guard let s else { return nil }
 
         func firstNumber(_ text: String, unit: String) -> Double? {
@@ -99,6 +103,8 @@ enum OpenFoodFactsClient {
         let product_name_es: String?
         let brands: String?
         let serving_size: String?
+        let ingredients_text_es: String?
+        let ingredients_text: String?
         let nutriments: Nutriments?
     }
 

@@ -41,11 +41,15 @@ struct SavedMealsManagerView: View {
     @State private var fatG: Double = 0
     @State private var fiberG: Double = 0
     @State private var successMessage: String?
+    @State private var storeLink = ""
+    @State private var importingStore = false
+    @State private var storeError: String?
 
     // Edición / borrado / recálculo
     @State private var pendingDelete: SavedMeal?
     @State private var recalcingID: UUID?
     @State private var editingMeal: SavedMeal?
+    @State private var detailMeal: SavedMeal?
     @State private var pendingRecalc: SavedMeal?
     @AppStorage("savedMealSort") private var sortRaw = SavedMealSort.mostUsed.rawValue
 
@@ -70,6 +74,7 @@ struct SavedMealsManagerView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                storeImportCard
                 creationForm
 
                 if !allMeals.isEmpty {
@@ -109,6 +114,7 @@ struct SavedMealsManagerView: View {
         .sheet(item: $editingMeal) { meal in
             SavedMealEditor(meal: meal, onDone: { editingMeal = nil })
         }
+        .sheet(item: $detailMeal) { meal in ProductDetailView(meal: meal) }
         .confirmationDialog(
             pendingRecalc.map { "¿Recalcular «\($0.name)» con USDA?" } ?? "",
             isPresented: Binding(get: { pendingRecalc != nil }, set: { if !$0 { pendingRecalc = nil } }),
@@ -129,6 +135,75 @@ struct SavedMealsManagerView: View {
         ) {
             Button("Borrar", role: .destructive) { if let m = pendingDelete { context.delete(m); try? context.save() }; pendingDelete = nil }
             Button("Cancelar", role: .cancel) { pendingDelete = nil }
+        }
+    }
+
+    // MARK: - Importar de tienda
+
+    private var storeImportCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Añadir producto de tienda")
+                    .font(.body(12, weight: .medium)).foregroundStyle(Color.mutedForeground)
+                HStack(spacing: 8) {
+                    TextField("Pega el enlace de tienda.consum.es", text: $storeLink)
+                        .textFieldStyle(.plain).keyboardType(.URL)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .padding(10)
+                        .background(Color.muted, in: .rect(cornerRadius: 10))
+                    Button(action: importStoreProduct) {
+                        if importingStore { ProgressView().controlSize(.small) }
+                        else { Image(systemName: "arrow.down.circle.fill").font(.title2) }
+                    }
+                    .foregroundStyle(Color.brandText)
+                    .disabled(importingStore || storeLink.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                if let storeError {
+                    Text(storeError).font(.body(12)).foregroundStyle(Color.destructive)
+                }
+            }
+        }
+    }
+
+    /// Crea el guardado (por 100 g) y abre el editor para revisar macros y unidades.
+    private func importStoreProduct() {
+        importingStore = true
+        storeError = nil
+        Task {
+            defer { importingStore = false }
+            do {
+                let p = try await StoreProductClient.fetch(storeLink)
+                if let existing = allMeals.first(where: { $0.productURL == p.productURL }) {
+                    editingMeal = existing
+                    storeLink = ""
+                    return
+                }
+                var name = String(p.name.prefix(120))
+                if allMeals.contains(where: { $0.name == name }) { name += " (\(p.store))" }
+                let n = p.nutrition
+                let totals = FoodTotals(kcal: Int((n?.kcal100 ?? 0).rounded()),
+                                        proteinG: FoodMath.round1(n?.protein100 ?? 0),
+                                        carbsG: FoodMath.round1(n?.carbs100 ?? 0),
+                                        fatG: FoodMath.round1(n?.fat100 ?? 0),
+                                        fiberG: FoodMath.round1(n?.fiber100 ?? 0))
+                let meal = SavedMeal(name: name, kcal: totals.kcal, proteinG: totals.proteinG,
+                                     carbsG: totals.carbsG, fatG: totals.fatG, fiberG: totals.fiberG,
+                                     breakdown: [FoodBreakdownItem(name: name, weightG: 100, kcal: totals.kcal,
+                                                                   proteinG: totals.proteinG, carbsG: totals.carbsG,
+                                                                   fatG: totals.fatG, fiberG: totals.fiberG)])
+                meal.brand = p.brand
+                meal.store = p.store
+                meal.productURL = p.productURL
+                meal.imageURL = p.imageURL
+                meal.packageG = p.packageG
+                meal.ingredients = n?.ingredients ?? ""
+                context.insert(meal)
+                try context.save()
+                storeLink = ""
+                editingMeal = meal
+            } catch {
+                storeError = error.localizedDescription
+            }
         }
     }
 
@@ -241,9 +316,10 @@ struct SavedMealsManagerView: View {
 
     private func row(_ meal: SavedMeal, perHundred: Bool) -> some View {
         HStack(spacing: 10) {
+            if !meal.imageURL.isEmpty { ProductThumb(url: meal.imageURL) }
             VStack(alignment: .leading, spacing: 3) {
                 // Tocar nombre/macros abre el editor de valores.
-                Button { editingMeal = meal } label: {
+                Button { if meal.isStoreProduct { detailMeal = meal } else { editingMeal = meal } } label: {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 5) {
                             Text(meal.name.capitalizedFirst)

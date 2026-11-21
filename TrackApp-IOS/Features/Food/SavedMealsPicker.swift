@@ -20,6 +20,7 @@ struct SavedMealsPicker: View {
     ]) private var allMeals: [SavedMeal]
 
     @State private var search = ""
+    @State private var detailMeal: SavedMeal?
 
     private var showSearch: Bool { allMeals.count > 6 }
     /// Sin buscador visible no se filtra: si se borran guardados con una búsqueda
@@ -68,6 +69,7 @@ struct SavedMealsPicker: View {
             }
             .buttonStyle(.plain)
         }
+        .sheet(item: $detailMeal) { meal in ProductDetailView(meal: meal, onLog: onSelect) }
     }
 
     private func sectionTitle(_ title: String) -> some View {
@@ -82,7 +84,7 @@ struct SavedMealsPicker: View {
             VStack(spacing: 0) {
                 ForEach(Array(meals.enumerated()), id: \.element.id) { index, meal in
                     if index > 0 { Divider().overlay(Color.hairline).padding(.leading, 16) }
-                    Button { onSelect(meal) } label: { row(meal) }
+                    Button { if meal.isStoreProduct { detailMeal = meal } else { onSelect(meal) } } label: { row(meal) }
                         .buttonStyle(.plain)
                 }
             }
@@ -90,12 +92,17 @@ struct SavedMealsPicker: View {
     }
 
     private func row(_ meal: SavedMeal) -> some View {
-        HStack {
+        HStack(spacing: 12) {
+            if !meal.imageURL.isEmpty { ProductThumb(url: meal.imageURL) }
             VStack(alignment: .leading, spacing: 3) {
                 Text(meal.name.capitalizedFirst)
                     .font(.body(14, weight: .medium))
                     .foregroundStyle(Color.appForeground)
                     .lineLimit(1)
+                if !meal.originLabel.isEmpty {
+                    Text(meal.originLabel)
+                        .font(.body(11)).foregroundStyle(Color.mutedForeground).lineLimit(1)
+                }
                 Text("\(meal.kcal) kcal · P \(Fmt.decimal(meal.proteinG))g · C \(Fmt.decimal(meal.carbsG))g · G \(Fmt.decimal(meal.fatG))g")
                     .font(.body(12))
                     .monospacedDigit()

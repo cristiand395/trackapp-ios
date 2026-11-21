@@ -29,6 +29,11 @@ enum Fmt {
         )
     }
 
+    /// Gramos sin ",0" si son enteros ("28", "1,2").
+    static func grams(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(0...1)).locale(locale))
+    }
+
     /// Delta con signo salvo cero ("+250", "−0,3").
     static func signed(_ value: Double?, places: Int = 1) -> String {
         guard let value else { return dash }

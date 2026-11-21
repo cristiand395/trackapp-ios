@@ -228,6 +228,12 @@ struct ExportSnapshot: Codable {
         var packageG: Int
         var maxPerDayG: Int
         var steps: String
+        var brand: String?
+        var store: String?
+        var productURL: String?
+        var imageURL: String?
+        var ingredients: String?
+        var portions: [FoodPortion]?
 
         init(_ m: SavedMeal) {
             name = m.name; kind = m.kindRaw; kcal = m.kcal
@@ -235,6 +241,8 @@ struct ExportSnapshot: Codable {
             breakdown = m.breakdown; timesUsed = m.timesUsed; lastUsedAt = m.lastUsedAt
             isStaple = m.isStaple; isQuickAction = m.isQuickAction
             packageG = m.packageG; maxPerDayG = m.maxPerDayG; steps = m.steps
+            brand = m.brand; store = m.store; productURL = m.productURL
+            imageURL = m.imageURL; ingredients = m.ingredients; portions = m.portions
         }
     }
 
