@@ -116,6 +116,15 @@ enum FoodSeeder {
     static let retiredNames = ["Impact Whey Isolate 30gr", "Impact Whey isolate 2cups"]
 
     static let storeLinks: [StoreLink] = [
+        // Tabla de optimilk.es por 100 ml (densidad ~1). El guardado tenía valores de
+        // otro producto (146 kcal, P 3,2). Sin dato de fibra.
+        StoreLink(name: "Optimik Café con leche", brand: "Optimilk", store: "Optimilk", packageG: 330,
+                  productURL: "https://optimilk.es/batido-proteina-cafe/",
+                  imageURL: "https://optimilk.es/wp-content/uploads/pro-cafe-con-leche.webp",
+                  ingredients: "Leche desnatada ultrafiltrada (98%), café liofilizado (0,8%), edulcorante (sucralosa), estabilizantes (celulosa, polifosfato de sodio y goma de celulosa), aroma y lactasa.",
+                  portions: [FoodPortion(name: "botella", grams: 330)],
+                  macros: Product(name: "Optimik Café con leche", kcal: 56, proteinG: 8.3, carbsG: 5.5, fatG: 0.1, fiberG: 0,
+                                  packageG: 330, source: "optimilk.es, optimilk PRO café con leche")),
         // Ya tiene los valores de la etiqueta (87 kcal, P 6,6, C 13, G 0, Fib 4,6 por 100 g).
         StoreLink(name: "Lentejas", brand: "Consum", packageG: 400,
                   productURL: "https://tienda.consum.es/es/p/lenteja-pardina-cocida-frasco/7043982",
