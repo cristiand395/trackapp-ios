@@ -116,6 +116,16 @@ enum FoodSeeder {
     static let retiredNames = ["Impact Whey Isolate 30gr", "Impact Whey isolate 2cups"]
 
     static let storeLinks: [StoreLink] = [
+        // Etiqueta Consum en crudo (342 kcal, P 7,4, C 76, G 0,7, Fib 1 por 100 g) dividida
+        // entre 2,8: rendimiento del arroz largo hervido en agua sin aceite (USDA: 365 kcal
+        // crudo frente a 130 cocido). El paquete de 1 kg crudo da unos 2,8 kg cocido.
+        StoreLink(name: "Arroz blanco cocido", brand: "Consum", packageG: 2800,
+                  productURL: "https://tienda.consum.es/es/p/arroz-largo/7022754",
+                  imageURL: "https://cdn-consum.aktiosdigitalservices.com/tol/consum/media/product/img/300x300/7022754_001.jpg?t=20230128040002",
+                  ingredients: "Arroz largo.",
+                  portions: [],
+                  macros: Product(name: "Arroz blanco cocido", kcal: 122, proteinG: 2.6, carbsG: 27.1, fatG: 0.3, fiberG: 0.4,
+                                  packageG: 2800, source: "Etiqueta Consum 7022754 en crudo ÷ 2,8")),
         // Etiqueta Consum 2025 (foto en Open Food Facts, EAN 8414807514844): valores por
         // 100 g de peso neto escurrido. Lata de 70 g neto, 52 g escurrido.
         StoreLink(name: "Atún en aceite de oliva", rename: "Atún en aceite de oliva (escurrido)", brand: "Consum", packageG: 312,
