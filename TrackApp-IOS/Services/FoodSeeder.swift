@@ -116,6 +116,14 @@ enum FoodSeeder {
     static let retiredNames = ["Impact Whey Isolate 30gr", "Impact Whey isolate 2cups"]
 
     static let storeLinks: [StoreLink] = [
+        // Etiqueta Nestlé 2025 por 100 g (foto en Open Food Facts, EAN 8435257070636).
+        StoreLink(name: "Yogurt kefir natural 0%", brand: "Nestlé", packageG: 500,
+                  productURL: "https://tienda.consum.es/es/p/kefir-0-natural/7459845",
+                  imageURL: "https://cdn-consum.aktiosdigitalservices.com/tol/consum/media/product/img/300x300/7459845_001.jpg?t=20260113170002",
+                  ingredients: "Leche pasteurizada desnatada, proteínas lácteas, sales minerales lácteas, fermentos lácteos, gránulos de kéfir, levaduras, vitamina D. Puede contener gluten.",
+                  portions: [FoodPortion(name: "botella", grams: 500)],
+                  macros: Product(name: "Yogurt kefir natural 0%", kcal: 34, proteinG: 3.5, carbsG: 4.3, fatG: 0.1, fiberG: 0,
+                                  packageG: 500, source: "Etiqueta Nestlé 2025, Consum 7459845")),
         // Etiqueta Consum Eco por 100 g (foto en Open Food Facts, EAN 8414807548931).
         // El guardado tenía valores genéricos de USDA (389 kcal, P 16,9).
         StoreLink(name: "Avena integral", brand: "Consum Eco", packageG: 500,
