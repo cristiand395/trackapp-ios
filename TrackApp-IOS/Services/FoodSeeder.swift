@@ -106,7 +106,20 @@ enum FoodSeeder {
     private static let impactImage = "https://static.thcdn.com/productimg/300/300/17923711-5565349218029815.jpg"
     private static let impactIngredients = "Mezcla de proteínas (77 %) (aislado de proteína de suero de leche (leche), aislado de proteína de leche de pasto) (contiene emulsionantes (lecitina de soja, lecitina de girasol)), cacao en polvo desgrasado, leche desnatada en polvo (leche), aroma natural, espesante (goma guar), sal, edulcorante (sucralosa)."
 
+    /// Guardados que sobran y se borran una vez (a petición del usuario, 2026-11-21):
+    /// el cazo de 30 g del Impact principal ya cubre 1 o 2 cazos.
+    static let retiredNames = ["Impact Whey Isolate 30gr", "Impact Whey isolate 2cups"]
+
     static let storeLinks: [StoreLink] = [
+        // Etiqueta Consum 2025 (foto en Open Food Facts, EAN 8414807514844): valores por
+        // 100 g de peso neto escurrido. Lata de 70 g neto, 52 g escurrido.
+        StoreLink(name: "Atún en aceite de oliva", brand: "Consum", packageG: 312,
+                  productURL: "https://tienda.consum.es/es/p/atun-claro-aceite-oliva-pack-de-6/7083231",
+                  imageURL: "https://cdn-consum.aktiosdigitalservices.com/tol/consum/media/product/img/300x300/7083231_001.jpg?t=20240509040001",
+                  ingredients: "Atún claro (pescado), aceite de oliva y sal.",
+                  portions: [FoodPortion(name: "lata", grams: 52)],
+                  macros: Product(name: "Atún en aceite de oliva", kcal: 219, proteinG: 20, carbsG: 0.9, fatG: 15, fiberG: 0,
+                                  packageG: 312, source: "Etiqueta Consum 7083231, escurrido")),
         StoreLink(name: "Impact Whey Isolate", brand: "Myprotein", store: "Myprotein", packageG: 2790,
                   productURL: impactURL, imageURL: impactImage, ingredients: impactIngredients,
                   portions: [FoodPortion(name: "cazo", grams: 30)]),
@@ -225,6 +238,13 @@ enum FoodSeeder {
                     inserted += 1
                 }
                 done.insert("link:\(link.name)")
+            }
+            for name in retiredNames where !done.contains("retire:\(name)") {
+                if let meal = all.first(where: { $0.name == name }) {
+                    context.delete(meal)
+                    inserted += 1
+                }
+                done.insert("retire:\(name)")
             }
             if inserted > 0 {
                 try context.save()
