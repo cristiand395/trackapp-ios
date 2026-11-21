@@ -101,6 +101,14 @@ enum FoodSeeder {
     }
 
     static let storeLinks: [StoreLink] = [
+        StoreLink(name: "Yogurt kefir de fresa", brand: "Nestlé", packageG: 500,
+                  productURL: "https://tienda.consum.es/es/p/kefir-sabor-fresa/7445315",
+                  imageURL: "https://cdn-consum.aktiosdigitalservices.com/tol/consum/media/product/img/300x300/7445315_001.jpg?t=20260113170002",
+                  ingredients: "Leche pasteurizada semidesnatada, agua, espesante (goma garrofín), aroma natural de fresa, colorante (antocianinas), corrector de acidez (ácido cítrico), edulcorantes (aspartamo, acesulfamo K), fermentos lácteos, gránulos de kéfir, levaduras. Puede contener gluten. Contiene una fuente de fenilalanina.",
+                  portions: [FoodPortion(name: "botella", grams: 500)],
+                  // Etiqueta de 2025 (foto en Open Food Facts, EAN 8435257045641), por 100 g.
+                  macros: Product(name: "Yogurt kefir de fresa", kcal: 39, proteinG: 3, carbsG: 3.5, fatG: 1.3, fiberG: 0.1,
+                                  packageG: 500, source: "Etiqueta Nestlé 2025, Consum 7445315")),
         StoreLink(name: "Clear Whey", brand: "Myprotein", store: "Myprotein", packageG: 500,
                   productURL: "https://www.myprotein.es/p/nutricion-deportiva/clear-whey-protein-y-colageno/17263290/",
                   imageURL: "https://static.thcdn.com/productimg/300/300/17263295-1395366322728316.jpg",
