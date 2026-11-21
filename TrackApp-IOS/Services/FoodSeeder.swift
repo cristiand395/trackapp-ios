@@ -116,6 +116,15 @@ enum FoodSeeder {
     static let retiredNames = ["Impact Whey Isolate 30gr", "Impact Whey isolate 2cups"]
 
     static let storeLinks: [StoreLink] = [
+        // Etiqueta Consum Eco por 100 g (foto en Open Food Facts, EAN 8414807548931).
+        // El guardado tenía valores genéricos de USDA (389 kcal, P 16,9).
+        StoreLink(name: "Avena integral", brand: "Consum Eco", packageG: 500,
+                  productURL: "https://tienda.consum.es/es/p/copos-avena-integral-ecologicos/7347060",
+                  imageURL: "https://cdn-consum.aktiosdigitalservices.com/tol/consum/media/product/img/300x300/7347060_001.jpg?t=20210220083003",
+                  ingredients: "Copos suaves de avena integral (gluten).",
+                  portions: [],
+                  macros: Product(name: "Avena integral", kcal: 347, proteinG: 10.9, carbsG: 57.6, fatG: 5.7, fiberG: 10.3,
+                                  packageG: 500, source: "Etiqueta Consum Eco 7347060")),
         // Etiqueta Puleva Vita Calcio semidesnatada por 100 ml (foto en Open Food Facts,
         // EAN 8411700004762). El guardado tenía valores de otra leche (40 kcal, P 3).
         StoreLink(name: "Leche Puleva Calcio Semi desnatada", brand: "Puleva", packageG: 1000,
