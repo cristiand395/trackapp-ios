@@ -101,6 +101,14 @@ enum FoodSeeder {
     }
 
     static let storeLinks: [StoreLink] = [
+        StoreLink(name: "Clear Whey", brand: "Myprotein", store: "Myprotein", packageG: 500,
+                  productURL: "https://www.myprotein.es/p/nutricion-deportiva/clear-whey-protein-y-colageno/17263290/",
+                  imageURL: "https://static.thcdn.com/productimg/300/300/17263295-1395366322728316.jpg",
+                  ingredients: "Mezcla de proteínas (92%) (aislado de proteína de lactosuero hidrolizada (leche) (contiene antiespumante (dióxido de silicio), aceite de colza), péptidos de colágeno bovino hidrolizado), aromas naturales, edulcorante (sucralosa), concentrado de remolacha, antiespumantes (dióxido de silicio, dimetilpolisiloxano), vitamina C.",
+                  portions: [FoodPortion(name: "ración", grams: 25)],
+                  // Etiqueta de myprotein.es, sabor frambuesa y limonada, por 100 g.
+                  macros: Product(name: "Clear Whey", kcal: 355, proteinG: 85, carbsG: 3.4, fatG: 0, fiberG: 0,
+                                  packageG: 500, source: "myprotein.es 17263290")),
         StoreLink(name: "Pan molde 100% integral Consum", brand: "Consum", packageG: 450,
                   productURL: "https://tienda.consum.es/es/p/pan-molde-100-integral-sin-corteza/7149086",
                   imageURL: "https://cdn-consum.aktiosdigitalservices.com/tol/consum/media/product/img/300x300/7149086_001.jpg?t=20240224040001",
