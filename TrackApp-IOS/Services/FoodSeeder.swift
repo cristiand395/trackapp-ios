@@ -254,6 +254,15 @@ enum FoodSeeder {
                 }
                 done.insert("link:\(link.name)")
             }
+            // Renombrar aparte: el vínculo pudo aplicarse antes de existir `rename`.
+            for link in storeLinks where link.rename != nil && !done.contains("rename:\(link.name)") {
+                if let meal = all.first(where: { $0.name == link.name }) {
+                    meal.name = link.rename!
+                    if var items = meal.breakdown, items.count == 1 { items[0].name = meal.name; meal.breakdown = items }
+                    inserted += 1
+                }
+                done.insert("rename:\(link.name)")
+            }
             for name in retiredNames where !done.contains("retire:\(name)") {
                 if let meal = all.first(where: { $0.name == name }) {
                     context.delete(meal)
@@ -281,7 +290,6 @@ enum FoodSeeder {
     }
 
     static func apply(_ link: StoreLink, to meal: SavedMeal) {
-        if let rename = link.rename { meal.name = rename }
         meal.brand = link.brand
         meal.store = link.store
         meal.productURL = link.productURL
