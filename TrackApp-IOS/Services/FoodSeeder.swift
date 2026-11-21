@@ -101,6 +101,21 @@ enum FoodSeeder {
     }
 
     static let storeLinks: [StoreLink] = [
+        // Yfood cacao: etiqueta por 100 ml (foto en Open Food Facts, EAN 4260556635361).
+        // Ingredientes sin publicar ni en Consum ni en Open Food Facts.
+        StoreLink(name: "Yfood", brand: "Yfood", packageG: 500,
+                  productURL: "https://tienda.consum.es/es/p/batido-sabor-cacao-comida-completa/7467264",
+                  imageURL: "https://cdn-consum.aktiosdigitalservices.com/tol/consum/media/product/img/300x300/7467264_001.jpg?t=20251014091502",
+                  ingredients: "",
+                  portions: [FoodPortion(name: "botella", grams: 500)],
+                  macros: Product(name: "Yfood", kcal: 100, proteinG: 6, carbsG: 7.3, fatG: 4.8, fiberG: 1.8,
+                                  packageG: 500, source: "Etiqueta Yfood cacao, Consum 7467264")),
+        // Ya guardado por botella entera (500 g) con los valores de la etiqueta.
+        StoreLink(name: "Yfood 500ml", brand: "Yfood", packageG: 500,
+                  productURL: "https://tienda.consum.es/es/p/batido-sabor-cacao-comida-completa/7467264",
+                  imageURL: "https://cdn-consum.aktiosdigitalservices.com/tol/consum/media/product/img/300x300/7467264_001.jpg?t=20251014091502",
+                  ingredients: "",
+                  portions: []),
         StoreLink(name: "Yogurt kefir de fresa", brand: "Nestlé", packageG: 500,
                   productURL: "https://tienda.consum.es/es/p/kefir-sabor-fresa/7445315",
                   imageURL: "https://cdn-consum.aktiosdigitalservices.com/tol/consum/media/product/img/300x300/7445315_001.jpg?t=20260113170002",
