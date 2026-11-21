@@ -63,6 +63,10 @@ enum FoodSeeder {
     static let apple = Product(name: "Manzana verde", kcal: 58, proteinG: 0.4, carbsG: 13.6, fatG: 0.2, fiberG: 2.8,
                                packageG: 0, source: "USDA, Granny Smith")
 
+    /// Misma lata con su aceite: columna "peso neto" de la etiqueta. Lata de 70 g.
+    static let tunaOilRaw = Product(name: "Atún en aceite de oliva (sin escurrir)", kcal: 310, proteinG: 18, carbsG: 0.9, fatG: 26, fiberG: 0,
+                                    packageG: 420, source: "Etiqueta Consum 7083231, peso neto")
+
     static let products = [skyr, oats, granola, bread, tuna, egg, banana, tomato, apple]
 
     static let recipes = [
@@ -90,6 +94,7 @@ enum FoodSeeder {
     /// ingredientes, de Open Food Facts por EAN. Solo `macros` sobrescribe valores.
     struct StoreLink {
         let name: String
+        var rename: String? = nil
         let brand: String
         var store = "Consum"
         let packageG: Int
@@ -113,13 +118,18 @@ enum FoodSeeder {
     static let storeLinks: [StoreLink] = [
         // Etiqueta Consum 2025 (foto en Open Food Facts, EAN 8414807514844): valores por
         // 100 g de peso neto escurrido. Lata de 70 g neto, 52 g escurrido.
-        StoreLink(name: "Atún en aceite de oliva", brand: "Consum", packageG: 312,
+        StoreLink(name: "Atún en aceite de oliva", rename: "Atún en aceite de oliva (escurrido)", brand: "Consum", packageG: 312,
                   productURL: "https://tienda.consum.es/es/p/atun-claro-aceite-oliva-pack-de-6/7083231",
                   imageURL: "https://cdn-consum.aktiosdigitalservices.com/tol/consum/media/product/img/300x300/7083231_001.jpg?t=20240509040001",
                   ingredients: "Atún claro (pescado), aceite de oliva y sal.",
                   portions: [FoodPortion(name: "lata", grams: 52)],
                   macros: Product(name: "Atún en aceite de oliva", kcal: 219, proteinG: 20, carbsG: 0.9, fatG: 15, fiberG: 0,
                                   packageG: 312, source: "Etiqueta Consum 7083231, escurrido")),
+        StoreLink(name: tunaOilRaw.name, brand: "Consum", packageG: 420,
+                  productURL: "https://tienda.consum.es/es/p/atun-claro-aceite-oliva-pack-de-6/7083231",
+                  imageURL: "https://cdn-consum.aktiosdigitalservices.com/tol/consum/media/product/img/300x300/7083231_001.jpg?t=20240509040001",
+                  ingredients: "Atún claro (pescado), aceite de oliva y sal.",
+                  portions: [FoodPortion(name: "lata", grams: 70)]),
         StoreLink(name: "Impact Whey Isolate", brand: "Myprotein", store: "Myprotein", packageG: 2790,
                   productURL: impactURL, imageURL: impactImage, ingredients: impactIngredients,
                   portions: [FoodPortion(name: "cazo", grams: 30)]),
@@ -227,6 +237,11 @@ enum FoodSeeder {
             for p in products {
                 add("product:\(p.name)") { makeProduct(p) }
             }
+            add("product:\(tunaOilRaw.name)") {
+                let meal = makeProduct(tunaOilRaw)
+                meal.isStaple = false
+                return meal
+            }
             for r in recipes {
                 add("recipe:\(r.name)") { makeRecipe(r) }
             }
@@ -266,6 +281,7 @@ enum FoodSeeder {
     }
 
     static func apply(_ link: StoreLink, to meal: SavedMeal) {
+        if let rename = link.rename { meal.name = rename }
         meal.brand = link.brand
         meal.store = link.store
         meal.productURL = link.productURL
