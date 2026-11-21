@@ -116,6 +116,12 @@ enum FoodSeeder {
     static let retiredNames = ["Impact Whey Isolate 30gr", "Impact Whey isolate 2cups"]
 
     static let storeLinks: [StoreLink] = [
+        // Ya tiene los valores de la etiqueta (87 kcal, P 6,6, C 13, G 0, Fib 4,6 por 100 g).
+        StoreLink(name: "Lentejas", brand: "Consum", packageG: 400,
+                  productURL: "https://tienda.consum.es/es/p/lenteja-pardina-cocida-frasco/7043982",
+                  imageURL: "https://cdn-consum.aktiosdigitalservices.com/tol/consum/media/product/img/300x300/7043982_001.jpg?t=20261026130006",
+                  ingredients: "Lentejas, agua, sal, antioxidantes (E385, E300).",
+                  portions: []),
         // Etiqueta Consum en crudo (342 kcal, P 7,4, C 76, G 0,7, Fib 1 por 100 g) dividida
         // entre 2,8: rendimiento del arroz largo hervido en agua sin aceite (USDA: 365 kcal
         // crudo frente a 130 cocido). El paquete de 1 kg crudo da unos 2,8 kg cocido.
