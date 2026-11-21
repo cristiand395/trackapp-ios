@@ -103,6 +103,7 @@ struct AppRoot: View {
                 handlePendingQuickAction() // arranque en frío desde el icono
                 exportData(.launch) // copia legible del histórico (Documents/Export)
                 await CloudSync.shared.sync(context: modelContext) // copia en Supabase
+                await foodTotals.refreshToday() // por si trajo comidas escritas por Claude
             }
             .onChange(of: qaRouter.pendingMealID) { _, _ in handlePendingQuickAction() }
             // Auto-sync con Salud según el intervalo elegido (§5.2), solo en primer plano.
@@ -125,6 +126,7 @@ struct AppRoot: View {
                         // Si el pesaje de hoy ya llegó a Salud, quitar el aviso de hoy.
                         await NotificationManager.reschedule(settings, lastWeighIn: health.latestWeighIn?.date)
                         await CloudSync.shared.sync(context: modelContext)
+                        await foodTotals.refreshToday()
                     }
                 } else if newValue == .background {
                     // Al ir a segundo plano, dejar los shortcuts del icono al día.

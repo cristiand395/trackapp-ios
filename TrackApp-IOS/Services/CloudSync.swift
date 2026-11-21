@@ -99,6 +99,11 @@ final class CloudSync {
         if full { sent = [:] }
         var problems: [String] = []
         do {
+            try await pullFoodLogs(context)
+        } catch {
+            problems.append("Traer comidas: \(error.localizedDescription)")
+        }
+        do {
             problems += try await pushSwiftData(context)
         } catch {
             problems.append("TrackApp: \(error.localizedDescription)")
@@ -130,6 +135,63 @@ final class CloudSync {
     func chooseMedications(context: ModelContext) async {
         try? await HealthKitService.shared.requestMedicationAuthorization()
         await sync(context: context)
+    }
+
+    // MARK: - Traer de Supabase
+
+    /// Comidas que Claude escribió o borró en Supabase. Un trigger marca con
+    /// `origin = 'claude'` lo que se escribe sin sesión de usuario, y apunta en
+    /// `deleted_rows` lo que se borra igual. Se aplica aquí antes de subir; al
+    /// subirse de nuevo desde la app, la fila pasa a `origin = 'app'` y no vuelve a bajar.
+    private func pullFoodLogs(_ context: ModelContext) async throws {
+        guard let client else { return }
+        struct Remote: Decodable {
+            let id: UUID, logged_at: Date, description: String, kcal: Int
+            let protein_g: Double, carbs_g: Double, fat_g: Double, fiber_g: Double
+            let source: String?, breakdown: [FoodBreakdownItem]?, created_at: Date
+        }
+        let remote: [Remote] = try await client.from("food_logs")
+            .select("id,logged_at,description,kcal,protein_g,carbs_g,fat_g,fiber_g,source,breakdown,created_at")
+            .eq("origin", value: "claude").execute().value
+        for r in remote {
+            let id = r.id
+            let log: FoodLog
+            if let existing = try context.fetch(FetchDescriptor<FoodLog>(predicate: #Predicate { $0.id == id })).first {
+                log = existing
+            } else {
+                log = FoodLog(id: id, loggedAt: r.logged_at, foodDescription: r.description, kcal: r.kcal,
+                              proteinG: r.protein_g, carbsG: r.carbs_g, fatG: r.fat_g, source: .manual,
+                              createdAt: r.created_at)
+                context.insert(log)
+            }
+            log.loggedAt = r.logged_at
+            log.foodDescription = r.description
+            log.kcal = r.kcal
+            log.proteinG = r.protein_g
+            log.carbsG = r.carbs_g
+            log.fatG = r.fat_g
+            log.fiberG = r.fiber_g
+            log.sourceRaw = r.source ?? FoodSource.manual.rawValue
+            log.breakdown = r.breakdown
+            // Fuerza la subida aunque coincida con lo último enviado: así pasa a 'app'.
+            if let key = Self.key(j(id)) { sent["food_logs"]?[key] = nil }
+        }
+
+        struct Gone: Decodable { let row_id: UUID }
+        let gone: [Gone] = try await client.from("deleted_rows").select("row_id")
+            .eq("table_name", value: "food_logs").execute().value
+        for g in gone {
+            let id = g.row_id
+            for log in try context.fetch(FetchDescriptor<FoodLog>(predicate: #Predicate { $0.id == id })) {
+                context.delete(log)
+            }
+        }
+        try context.save()
+        if !gone.isEmpty {
+            try await client.from("deleted_rows").delete(returning: .minimal)
+                .eq("table_name", value: "food_logs").in("row_id", values: gone.map(\.row_id.uuidString))
+                .execute()
+        }
     }
 
     // MARK: - SwiftData
