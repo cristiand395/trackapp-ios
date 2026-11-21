@@ -116,6 +116,15 @@ enum FoodSeeder {
     static let retiredNames = ["Impact Whey Isolate 30gr", "Impact Whey isolate 2cups"]
 
     static let storeLinks: [StoreLink] = [
+        // Etiqueta Puleva Vita Calcio semidesnatada por 100 ml (foto en Open Food Facts,
+        // EAN 8411700004762). El guardado tenía valores de otra leche (40 kcal, P 3).
+        StoreLink(name: "Leche Puleva Calcio Semi desnatada", brand: "Puleva", packageG: 1000,
+                  productURL: "https://tienda.consum.es/es/p/leche-calcio-semidesnatada-brik/584482",
+                  imageURL: "https://cdn-consum.aktiosdigitalservices.com/tol/consum/media/product/img/300x300/584482_001.jpg?t=20240823091501",
+                  ingredients: "Leche semidesnatada, proteínas lácteas (leche), sales de calcio de leche, estabilizante (fosfato disódico) y vitaminas A, D y K.",
+                  portions: [FoodPortion(name: "vaso", grams: 250)],
+                  macros: Product(name: "Leche Puleva Calcio Semi desnatada", kcal: 50, proteinG: 3.9, carbsG: 5.1, fatG: 1.6, fiberG: 0,
+                                  packageG: 1000, source: "Etiqueta Puleva, Consum 584482")),
         // Tabla de optimilk.es por 100 ml (densidad ~1). El guardado tenía valores de
         // otro producto (146 kcal, P 3,2). Sin dato de fibra.
         StoreLink(name: "Optimik Café con leche", brand: "Optimilk", store: "Optimilk", packageG: 330,
