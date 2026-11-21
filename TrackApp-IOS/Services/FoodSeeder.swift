@@ -100,7 +100,22 @@ enum FoodSeeder {
         var macros: Product? = nil
     }
 
+    // Impact Whey Isolate chocolate (milkshake), bolsa de 2,79 kg. Los tres guardados
+    // ya tienen los valores de la etiqueta (350 kcal, P 71, C 9,2, G 2,2 por 100 g).
+    private static let impactURL = "https://www.myprotein.es/p/nutricion-deportiva/impact-whey-isolate/10530911/?variation=17923711"
+    private static let impactImage = "https://static.thcdn.com/productimg/300/300/17923711-5565349218029815.jpg"
+    private static let impactIngredients = "Mezcla de proteínas (77 %) (aislado de proteína de suero de leche (leche), aislado de proteína de leche de pasto) (contiene emulsionantes (lecitina de soja, lecitina de girasol)), cacao en polvo desgrasado, leche desnatada en polvo (leche), aroma natural, espesante (goma guar), sal, edulcorante (sucralosa)."
+
     static let storeLinks: [StoreLink] = [
+        StoreLink(name: "Impact Whey Isolate", brand: "Myprotein", store: "Myprotein", packageG: 2790,
+                  productURL: impactURL, imageURL: impactImage, ingredients: impactIngredients,
+                  portions: [FoodPortion(name: "cazo", grams: 30)]),
+        StoreLink(name: "Impact Whey Isolate 30gr", brand: "Myprotein", store: "Myprotein", packageG: 2790,
+                  productURL: impactURL, imageURL: impactImage, ingredients: impactIngredients,
+                  portions: [FoodPortion(name: "cazo", grams: 30)]),
+        StoreLink(name: "Impact Whey isolate 2cups", brand: "Myprotein", store: "Myprotein", packageG: 2790,
+                  productURL: impactURL, imageURL: impactImage, ingredients: impactIngredients,
+                  portions: [FoodPortion(name: "cazo", grams: 30)]),
         // Yfood cacao: etiqueta por 100 ml (foto en Open Food Facts, EAN 4260556635361).
         // Ingredientes sin publicar ni en Consum ni en Open Food Facts.
         StoreLink(name: "Yfood", brand: "Yfood", packageG: 500,
