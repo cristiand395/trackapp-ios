@@ -104,6 +104,11 @@ final class CloudSync {
             problems.append("Traer comidas: \(error.localizedDescription)")
         }
         do {
+            try await pullSavedFoods(context)
+        } catch {
+            problems.append("Traer guardados: \(error.localizedDescription)")
+        }
+        do {
             problems += try await pushSwiftData(context)
         } catch {
             problems.append("TrackApp: \(error.localizedDescription)")
@@ -194,6 +199,74 @@ final class CloudSync {
         }
     }
 
+    /// Alimentos guardados que Claude escribió o borró en `saved_foods` (mismo
+    /// mecanismo que las comidas). Se busca por id y, si no, por nombre (único en
+    /// los dos lados): así un producto que Claude añade con un nombre ya guardado
+    /// actualiza ese guardado en vez de chocar.
+    private func pullSavedFoods(_ context: ModelContext) async throws {
+        guard let client else { return }
+        struct Remote: Decodable {
+            let id: UUID, name: String, kind: String, kcal: Int
+            let protein_g: Double, carbs_g: Double, fat_g: Double, fiber_g: Double
+            let breakdown: [FoodBreakdownItem]?, portions: [FoodPortion]?
+            let brand: String, store: String, product_url: String, image_url: String, ingredients: String
+            let package_g: Int, max_per_day_g: Int, steps: String
+            let is_staple: Bool, is_quick_action: Bool, created_at: Date
+        }
+        let remote: [Remote] = try await client.from("saved_foods").select()
+            .eq("origin", value: "claude").execute().value
+        for r in remote {
+            let id = r.id, name = r.name
+            let meal: SavedMeal
+            if let existing = try context.fetch(FetchDescriptor<SavedMeal>(predicate: #Predicate { $0.id == id })).first
+                ?? context.fetch(FetchDescriptor<SavedMeal>(predicate: #Predicate { $0.name == name })).first {
+                meal = existing
+            } else {
+                meal = SavedMeal(id: id, name: name, kcal: r.kcal, proteinG: r.protein_g, carbsG: r.carbs_g,
+                                 fatG: r.fat_g, createdAt: r.created_at)
+                context.insert(meal)
+            }
+            meal.id = id
+            meal.name = name
+            meal.kindRaw = r.kind
+            meal.kcal = r.kcal
+            meal.proteinG = r.protein_g
+            meal.carbsG = r.carbs_g
+            meal.fatG = r.fat_g
+            meal.fiberG = r.fiber_g
+            meal.breakdown = r.breakdown
+            meal.portions = r.portions
+            meal.brand = r.brand
+            meal.store = r.store
+            meal.productURL = r.product_url
+            meal.imageURL = r.image_url
+            meal.ingredients = r.ingredients
+            meal.packageG = r.package_g
+            meal.maxPerDayG = r.max_per_day_g
+            meal.steps = r.steps
+            meal.isStaple = r.is_staple
+            meal.isQuickAction = r.is_quick_action
+            // Fuerza la subida: así la fila pasa a 'app' y no vuelve a bajar.
+            if let key = Self.key(j(id)) { sent["saved_foods"]?[key] = nil }
+        }
+
+        struct Gone: Decodable { let row_id: UUID }
+        let gone: [Gone] = try await client.from("deleted_rows").select("row_id")
+            .eq("table_name", value: "saved_foods").execute().value
+        for g in gone {
+            let id = g.row_id
+            for meal in try context.fetch(FetchDescriptor<SavedMeal>(predicate: #Predicate { $0.id == id })) {
+                context.delete(meal)
+            }
+        }
+        try context.save()
+        if !gone.isEmpty {
+            try await client.from("deleted_rows").delete(returning: .minimal)
+                .eq("table_name", value: "saved_foods").in("row_id", values: gone.map(\.row_id.uuidString))
+                .execute()
+        }
+    }
+
     // MARK: - SwiftData
 
     /// Cada tabla va por separado: si una falla (columna que falta en Supabase), las demás suben.
@@ -211,6 +284,17 @@ final class CloudSync {
             "id": j(f.id), "logged_at": j(f.loggedAt), "description": j(f.foodDescription),
             "kcal": j(f.kcal), "protein_g": j(f.proteinG), "carbs_g": j(f.carbsG), "fat_g": j(f.fatG),
             "fiber_g": j(f.fiberG), "source": j(f.sourceRaw), "breakdown": j(f.breakdown),
+        ] })
+
+        let saved = try all(SavedMeal.self)
+        await send("saved_foods", saved.map { m in [
+            "id": j(m.id), "name": j(m.name), "kind": j(m.kindRaw), "kcal": j(m.kcal),
+            "protein_g": j(m.proteinG), "carbs_g": j(m.carbsG), "fat_g": j(m.fatG), "fiber_g": j(m.fiberG),
+            "breakdown": j(m.breakdown), "portions": j(m.portions), "brand": j(m.brand), "store": j(m.store),
+            "product_url": j(m.productURL), "image_url": j(m.imageURL), "ingredients": j(m.ingredients),
+            "package_g": j(m.packageG), "max_per_day_g": j(m.maxPerDayG), "steps": j(m.steps),
+            "is_staple": j(m.isStaple), "is_quick_action": j(m.isQuickAction), "times_used": j(m.timesUsed),
+            "last_used_at": j(m.lastUsedAt), "created_at": j(m.createdAt),
         ] })
 
         let skinDays = try all(SkinDayLog.self)
