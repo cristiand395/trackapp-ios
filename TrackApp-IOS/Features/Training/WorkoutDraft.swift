@@ -201,9 +201,10 @@ final class WorkoutDraft: Identifiable {
     /// Crea los ejercicios nuevos, la sesión y sus series. Devuelve el Workout.
     @MainActor
     @discardableResult
-    func save(context: ModelContext) throws -> Workout {
+    func save(context: ModelContext, watchMergeWindow: TimeInterval? = nil) throws -> Workout {
         let workout: Workout
-        if let watch = try Self.watchSessionToFill(near: date, kind: kind, context: context) {
+        if let watch = try Self.watchSessionToFill(near: date, kind: kind, context: context,
+                                                   maxGap: watchMergeWindow) {
             // El Apple Watch ya registró esta sesión: las series van dentro de
             // ella (con su pulso y sus kcal) en vez de duplicarla.
             workout = watch
@@ -271,8 +272,10 @@ final class WorkoutDraft: Identifiable {
 
     /// Sesión del Apple Watch del mismo día, aún sin series, la más cercana en
     /// hora a `date`. Movilidad solo con movilidad: el yoga de la mañana no absorbe el gym.
+    /// `maxGap` limita la distancia en hora (nil = todo el día).
     @MainActor
-    static func watchSessionToFill(near date: Date, kind: WorkoutKind, context: ModelContext) throws -> Workout? {
+    static func watchSessionToFill(near date: Date, kind: WorkoutKind, context: ModelContext,
+                                   maxGap: TimeInterval? = nil) throws -> Workout? {
         let cal = Calendar.current
         let start = cal.startOfDay(for: date)
         guard let end = cal.date(byAdding: .day, value: 1, to: start) else { return nil }
@@ -280,6 +283,7 @@ final class WorkoutDraft: Identifiable {
             predicate: #Predicate { $0.date >= start && $0.date < end }))
         return sameDay
             .filter { $0.isFromWatch && $0.sets.isEmpty && ($0.kind == .movilidad) == (kind == .movilidad) }
+            .filter { w in maxGap.map { abs(w.date.timeIntervalSince(date)) <= $0 } ?? true }
             .min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
     }
 

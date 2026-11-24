@@ -22,6 +22,9 @@ struct TrainingView: View {
     @State private var errorMessage: String?
     @State private var draft: WorkoutDraft?
     @State private var selectedWorkout: Workout?
+    /// Rutinas en curso: viven aquí para no perder las series al salir de la pantalla.
+    @State private var routineSessions = Dictionary(uniqueKeysWithValues:
+        PresetRoutine.all.map { ($0.id, RoutineSession(routine: $0)) })
 
     /// Objetivo de pasos para la recomposición (palanca NEAT).
     private let stepsTarget = 8000
@@ -43,6 +46,16 @@ struct TrainingView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(12)
                         .background(Color.destructive.opacity(0.10), in: .rect(cornerRadius: Radius.base))
+                }
+
+                SectionHeader("Rutinas")
+                ForEach(PresetRoutine.all) { r in
+                    if let session = routineSessions[r.id] {
+                        NavigationLink { PresetRoutineView(session: session) } label: {
+                            PresetRoutineRow(routine: r, inProgress: session.hasLogs || session.timer != nil)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
 
                 if !workouts.isEmpty {

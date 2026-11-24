@@ -1,0 +1,260 @@
+//
+//  StickFigure.swift
+//  TrackApp-IOS
+//
+//  Monigote vectorial que explica un ejercicio: dos posturas (inicio y final)
+//  y una animación que va y vuelve entre ellas. Se dibuja con Canvas, así
+//  sigue el modo claro/oscuro sin assets.
+//
+
+import SwiftUI
+
+/// Una postura en un lienzo de 200 × 120 puntos con el suelo en y = 110.
+/// "near" es el lado que mira a la cámara; "far", el del fondo (más tenue).
+struct Pose {
+    var head: CGPoint
+    var shoulder: CGPoint
+    /// Punto de control de la columna: permite dibujar espalda curvada (cat-camel).
+    var spine: CGPoint? = nil
+    var hip: CGPoint
+    var nearArm: [CGPoint]   // codo, mano
+    var farArm: [CGPoint]
+    var nearLeg: [CGPoint]   // rodilla, pie
+    var farLeg: [CGPoint]
+
+    func lerp(_ to: Pose, _ t: CGFloat) -> Pose {
+        func p(_ a: CGPoint, _ b: CGPoint) -> CGPoint {
+            CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)
+        }
+        func ps(_ a: [CGPoint], _ b: [CGPoint]) -> [CGPoint] { zip(a, b).map(p) }
+        let mid = { (q: Pose) in q.spine ?? CGPoint(x: (q.shoulder.x + q.hip.x) / 2, y: (q.shoulder.y + q.hip.y) / 2) }
+        return Pose(head: p(head, to.head), shoulder: p(shoulder, to.shoulder),
+                    spine: (spine == nil && to.spine == nil) ? nil : p(mid(self), mid(to)),
+                    hip: p(hip, to.hip),
+                    nearArm: ps(nearArm, to.nearArm), farArm: ps(farArm, to.farArm),
+                    nearLeg: ps(nearLeg, to.nearLeg), farLeg: ps(farLeg, to.farLeg))
+    }
+}
+
+/// Lo que sujeta la mano cercana.
+enum FigureProp { case wheel, dumbbell }
+
+/// Ilustración de un ejercicio: inicio, final y material.
+struct ExerciseFigure {
+    var start: Pose
+    var end: Pose
+    var prop: FigureProp? = nil
+    /// Segundos de un ciclo completo (ida y vuelta).
+    var period: Double = 3
+    /// Flecha de color con la dirección del movimiento (inicio, punta).
+    var arrow: (from: CGPoint, to: CGPoint)? = nil
+    /// Se queda más rato en la postura final (aguantes).
+    var holdsAtEnd = false
+    /// La columna es una articulación (tramo recto + tramo recto), no una curva.
+    var spineIsJoint = false
+}
+
+private func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
+
+extension ExerciseFigure {
+    // Cuadrupedia común a cat-camel y bird dog: cabeza a la derecha.
+    private static let quadruped = Pose(
+        head: pt(146, 62), shoulder: pt(130, 70), hip: pt(80, 70),
+        nearArm: [pt(131, 90), pt(132, 110)], farArm: [pt(127, 90), pt(126, 110)],
+        nearLeg: [pt(82, 110), pt(50, 110)], farLeg: [pt(78, 110), pt(46, 110)])
+
+    static let catCamel: ExerciseFigure = {
+        var cat = quadruped
+        cat.spine = pt(105, 48)
+        cat.head = pt(144, 78)
+        var camel = quadruped
+        camel.spine = pt(105, 86)
+        camel.head = pt(148, 56)
+        return ExerciseFigure(start: cat, end: camel, period: 4)
+    }()
+
+    static let birdDog: ExerciseFigure = {
+        var reach = quadruped
+        reach.nearArm = [pt(152, 67), pt(174, 64)]
+        reach.farLeg = [pt(55, 70), pt(28, 68)]
+        return ExerciseFigure(start: quadruped, end: reach, period: 4)
+    }()
+
+    static let abWheel = ExerciseFigure(
+        start: Pose(head: pt(118, 42), shoulder: pt(110, 54), hip: pt(84, 76),
+                    nearArm: [pt(114, 78), pt(118, 103)], farArm: [pt(112, 78), pt(115, 103)],
+                    nearLeg: [pt(74, 110), pt(44, 110)], farLeg: [pt(70, 110), pt(40, 110)]),
+        end: Pose(head: pt(152, 82), shoulder: pt(140, 88), hip: pt(100, 96),
+                  nearArm: [pt(158, 95), pt(176, 103)], farArm: [pt(156, 95), pt(173, 103)],
+                  nearLeg: [pt(74, 110), pt(44, 110)], farLeg: [pt(70, 110), pt(40, 110)]),
+        prop: .wheel, period: 4)
+
+    static let rkcPlank: ExerciseFigure = {
+        let plank = Pose(head: pt(154, 79), shoulder: pt(140, 84), hip: pt(90, 90),
+                         nearArm: [pt(140, 108), pt(164, 108)], farArm: [pt(136, 108), pt(160, 108)],
+                         nearLeg: [pt(62, 99), pt(34, 108)], farLeg: [pt(62, 100), pt(32, 108)])
+        var squeeze = plank
+        squeeze.hip = pt(90, 87)   // pelvis metida: la cadera sube un pelo
+        return ExerciseFigure(start: plank, end: squeeze, period: 2)
+    }()
+
+    // Vista frontal: el brazo de apoyo es el cercano y la mano libre va a la cadera.
+    static let sidePlank = ExerciseFigure(
+        start: Pose(head: pt(150, 66), shoulder: pt(140, 78), hip: pt(90, 100),
+                    nearArm: [pt(140, 108), pt(162, 108)], farArm: [pt(124, 72), pt(100, 92)],
+                    nearLeg: [pt(62, 105), pt(34, 108)], farLeg: [pt(62, 103), pt(34, 104)]),
+        end: Pose(head: pt(150, 64), shoulder: pt(140, 76), hip: pt(90, 88),
+                  nearArm: [pt(140, 108), pt(162, 108)], farArm: [pt(124, 68), pt(100, 82)],
+                  nearLeg: [pt(62, 98), pt(34, 108)], farLeg: [pt(62, 96), pt(34, 104)]),
+        period: 4)
+
+    // Solo suben cabeza y hombros: la zona lumbar (spine) se queda pegada al suelo,
+    // con las manos debajo. Una rodilla doblada y la otra pierna estirada.
+    static let curlUp = ExerciseFigure(
+        start: Pose(head: pt(146, 101), shoulder: pt(130, 104), spine: pt(107, 104), hip: pt(85, 104),
+                    nearArm: [pt(116, 100), pt(100, 107)], farArm: [pt(114, 100), pt(97, 107)],
+                    nearLeg: [pt(66, 78), pt(48, 108)], farLeg: [pt(58, 105), pt(30, 106)]),
+        end: Pose(head: pt(141, 80), shoulder: pt(127, 90), spine: pt(106, 104), hip: pt(85, 104),
+                  nearArm: [pt(115, 97), pt(100, 107)], farArm: [pt(113, 97), pt(97, 107)],
+                  nearLeg: [pt(66, 78), pt(48, 108)], farLeg: [pt(58, 105), pt(30, 106)]),
+        period: 5, arrow: (pt(160, 100), pt(160, 76)), holdsAtEnd: true, spineIsJoint: true)
+
+    static let deadBug = ExerciseFigure(
+        start: Pose(head: pt(146, 101), shoulder: pt(130, 104), hip: pt(85, 104),
+                    nearArm: [pt(131, 84), pt(132, 64)], farArm: [pt(128, 84), pt(128, 64)],
+                    nearLeg: [pt(86, 76), pt(60, 76)], farLeg: [pt(83, 76), pt(57, 76)]),
+        end: Pose(head: pt(146, 101), shoulder: pt(130, 104), hip: pt(85, 104),
+                  nearArm: [pt(150, 96), pt(170, 100)], farArm: [pt(128, 84), pt(128, 64)],
+                  nearLeg: [pt(86, 76), pt(60, 76)], farLeg: [pt(60, 100), pt(32, 104)]),
+        period: 4)
+
+    static let suitcaseCarry: ExerciseFigure = {
+        let stepA = Pose(head: pt(103, 20), shoulder: pt(100, 34), hip: pt(100, 72),
+                         nearArm: [pt(100, 54), pt(100, 74)], farArm: [pt(104, 54), pt(110, 72)],
+                         nearLeg: [pt(108, 90), pt(114, 110)], farLeg: [pt(94, 92), pt(86, 110)])
+        var stepB = stepA
+        stepB.nearLeg = [pt(94, 92), pt(86, 110)]
+        stepB.farLeg = [pt(108, 90), pt(114, 110)]
+        stepB.farArm = [pt(97, 54), pt(92, 72)]
+        return ExerciseFigure(start: stepA, end: stepB, prop: .dumbbell, period: 1.4)
+    }()
+}
+
+/// Dibuja la figura animada entre sus dos posturas.
+struct StickFigureView: View {
+    let figure: ExerciseFigure
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    // Recorta el lienzo a y = 10…115: la cabeza más alta (de pie) está en y = 20.
+    private static let top: CGFloat = 10
+    private static let visibleHeight: CGFloat = 105
+
+    var body: some View {
+        TimelineView(.animation(paused: reduceMotion)) { ctx in
+            let phase = ctx.date.timeIntervalSinceReferenceDate / figure.period
+            // Coseno: arranca y frena suave en cada extremo.
+            let wave = reduceMotion ? 1 : CGFloat((1 - cos(phase * 2 * .pi)) / 2)
+            // Con aguante llega antes al final y se queda ahí casi la mitad del ciclo.
+            let t = figure.holdsAtEnd ? min(1, wave * 1.8) : wave
+            Canvas { gc, size in
+                draw(figure.start.lerp(figure.end, t), in: &gc, size: size)
+            }
+        }
+        .aspectRatio(200 / Self.visibleHeight, contentMode: .fit)
+        .accessibilityHidden(true)
+    }
+
+    private func draw(_ pose: Pose, in gc: inout GraphicsContext, size: CGSize) {
+        let s = min(size.width / 200, size.height / Self.visibleHeight)
+        let dx = (size.width - 200 * s) / 2
+        func m(_ p: CGPoint) -> CGPoint { CGPoint(x: dx + p.x * s, y: (p.y - Self.top) * s) }
+        let body = GraphicsContext.Shading.color(.appForeground)
+        let faded = GraphicsContext.Shading.color(.appForeground.opacity(0.35))
+        let stroke = StrokeStyle(lineWidth: 5 * s, lineCap: .round, lineJoin: .round)
+
+        // Suelo
+        var floor = Path()
+        floor.move(to: m(pt(10, 112)))
+        floor.addLine(to: m(pt(190, 112)))
+        gc.stroke(floor, with: .color(.hairline), style: StrokeStyle(lineWidth: 2 * s, lineCap: .round))
+
+        func limb(_ from: CGPoint, _ joints: [CGPoint], _ shade: GraphicsContext.Shading) {
+            var path = Path()
+            path.move(to: m(from))
+            joints.forEach { path.addLine(to: m($0)) }
+            gc.stroke(path, with: shade, style: stroke)
+        }
+
+        // Lado del fondo primero, para que el cercano quede encima.
+        limb(pose.hip, pose.farLeg, faded)
+        limb(pose.shoulder, pose.farArm, faded)
+
+        var torso = Path()
+        torso.move(to: m(pose.hip))
+        if let spine = pose.spine, figure.spineIsJoint {
+            torso.addLine(to: m(spine))
+            torso.addLine(to: m(pose.shoulder))
+        } else if let spine = pose.spine {
+            // El control se dobla al doble para que la curva pase por `spine`.
+            let mid = CGPoint(x: (pose.hip.x + pose.shoulder.x) / 2, y: (pose.hip.y + pose.shoulder.y) / 2)
+            let control = CGPoint(x: 2 * spine.x - mid.x, y: 2 * spine.y - mid.y)
+            torso.addQuadCurve(to: m(pose.shoulder), control: m(control))
+        } else {
+            torso.addLine(to: m(pose.shoulder))
+        }
+        gc.stroke(torso, with: body, style: StrokeStyle(lineWidth: 6 * s, lineCap: .round, lineJoin: .round))
+
+        // Cuello y cabeza
+        var neck = Path()
+        neck.move(to: m(pose.shoulder))
+        neck.addLine(to: m(pose.head))
+        gc.stroke(neck, with: body, style: stroke)
+        let r = 8 * s
+        let h = m(pose.head)
+        gc.fill(Path(ellipseIn: CGRect(x: h.x - r, y: h.y - r, width: 2 * r, height: 2 * r)), with: body)
+
+        limb(pose.hip, pose.nearLeg, body)
+        limb(pose.shoulder, pose.nearArm, body)
+
+        if let arrow = figure.arrow {
+            let a = m(arrow.from), b = m(arrow.to)
+            let angle = atan2(b.y - a.y, b.x - a.x)
+            let head = 6 * s
+            var shaft = Path()
+            shaft.move(to: a)
+            shaft.addLine(to: b)
+            for side in [-1.0, 1.0] {
+                shaft.move(to: b)
+                shaft.addLine(to: CGPoint(x: b.x - head * cos(angle + side * .pi / 6),
+                                          y: b.y - head * sin(angle + side * .pi / 6)))
+            }
+            gc.stroke(shaft, with: .color(.brand), style: StrokeStyle(lineWidth: 2.5 * s, lineCap: .round, lineJoin: .round))
+        }
+
+        guard let hand = pose.nearArm.last, let prop = figure.prop else { return }
+        let c = m(hand)
+        switch prop {
+        case .wheel:
+            let wr = 7 * s
+            let wheel = Path(ellipseIn: CGRect(x: c.x - wr, y: c.y - wr, width: 2 * wr, height: 2 * wr))
+            gc.stroke(wheel, with: .color(.brand), lineWidth: 3 * s)
+        case .dumbbell:
+            var bar = Path()
+            bar.move(to: CGPoint(x: c.x - 9 * s, y: c.y + 3 * s))
+            bar.addLine(to: CGPoint(x: c.x + 9 * s, y: c.y + 3 * s))
+            gc.stroke(bar, with: .color(.brand), lineWidth: 3 * s)
+            for x in [c.x - 9 * s, c.x + 9 * s] {
+                gc.fill(Path(roundedRect: CGRect(x: x - 3 * s, y: c.y - 3 * s, width: 6 * s, height: 12 * s),
+                             cornerRadius: 2 * s), with: .color(.brand))
+            }
+        }
+    }
+}
+
+#Preview {
+    VStack {
+        StickFigureView(figure: .abWheel)
+        StickFigureView(figure: .catCamel)
+        StickFigureView(figure: .suitcaseCarry)
+    }
+    .padding()
+}
