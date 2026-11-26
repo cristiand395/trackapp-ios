@@ -45,8 +45,13 @@ fi
 echo "$OUT" | grep -E "BUILD SUCCEEDED|BUILD FAILED|error:" | tail -3
 echo "$OUT" | grep -q "BUILD SUCCEEDED" || { echo "✗ La compilación falló (revisa la sesión de Apple ID en Xcode › Settings › Accounts)"; exit 1; }
 
-APP=$(find ~/Library/Developer/Xcode/DerivedData -name "TrackApp-IOS.app" -path "*Release-iphoneos*" 2>/dev/null | grep -v Index.noindex | head -1)
-if [ -z "$APP" ]; then echo "✗ No se encontró la app compilada"; exit 1; fi
+# La .app de ESTE proyecto. Antes se buscaba con find en todo DerivedData y a veces
+# salía la de otra copia del repo (otra carpeta = otro DerivedData), más vieja.
+APP="$(xcodebuild -project TrackApp-IOS.xcodeproj -scheme TrackApp-IOS -configuration Release \
+  -sdk iphoneos -showBuildSettings 2>/dev/null \
+  | awk -F' = ' '$1 ~ /^ *BUILT_PRODUCTS_DIR$/ {print $2; exit}')/TrackApp-IOS.app"
+if [ ! -d "$APP" ]; then echo "✗ No se encontró la app compilada en $APP"; exit 1; fi
+echo "  · $APP"
 
 echo "▸ Instalando en el iPhone…"
 xcrun devicectl device install app --device "$DEVICE" "$APP" 2>&1 | grep -E "App installed|Error" || true
