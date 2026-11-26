@@ -29,6 +29,8 @@ final class RoutineSession {
     var pickedWeight: [String: Double] = [:]
     /// Último peso de trabajo guardado en el historial, por nombre del banco.
     private var lastWeights: [String: Double] = [:]
+    /// Ejercicios corporales en su versión con peso. No se borra al reiniciar.
+    var weightedOn: Set<String> = []
     private(set) var timer: PhaseTimer?
     private(set) var startedAt: Date?
     private(set) var isSaving = false
@@ -86,6 +88,11 @@ final class RoutineSession {
         }
     }
 
+    /// Se apunta peso: ejercicios con mancuerna, o corporales con la opción de peso activada.
+    func usesWeight(_ ex: PresetRoutine.Exercise) -> Bool {
+        ex.usesWeight || (ex.weighted != nil && weightedOn.contains(ex.id))
+    }
+
     /// Peso del selector: lo elegido, si no lo de la última serie, si no lo del último entreno.
     func weight(_ ex: PresetRoutine.Exercise) -> Double {
         pickedWeight[ex.id] ?? done(ex).last?.weightKg ?? lastWeights[ex.bank.name] ?? 5
@@ -93,7 +100,7 @@ final class RoutineSession {
 
     /// Carga el último peso usado en cada ejercicio, para empezar donde lo dejaste.
     func loadLastWeights(context: ModelContext) {
-        let names = routine.exercises.filter(\.usesWeight).map(\.bank.name)
+        let names = routine.exercises.filter { $0.usesWeight || $0.weighted != nil }.map(\.bank.name)
         guard !names.isEmpty, lastWeights.isEmpty else { return }
         var descriptor = FetchDescriptor<WorkoutSetEntry>(
             predicate: #Predicate { names.contains($0.exerciseName) && $0.weightKg != nil && !$0.isWarmup },
@@ -109,7 +116,7 @@ final class RoutineSession {
     /// Serie por repeticiones hecha.
     func logReps(_ ex: PresetRoutine.Exercise, context: ModelContext) {
         startedAt = startedAt ?? .now
-        append(ex, SetLog(reps: value(ex), weightKg: ex.usesWeight ? weight(ex) : nil))
+        append(ex, SetLog(reps: value(ex), weightKg: usesWeight(ex) ? weight(ex) : nil))
         afterSet(ex, context: context)
     }
 
@@ -181,7 +188,7 @@ final class RoutineSession {
                 timer = PhaseTimer(.switchSide(id), seconds: Self.prepareSeconds)
             } else {
                 // Por lado se apunta el peor de los dos: lo que aguantaste en ambos.
-                append(ex, SetLog(seconds: sideSeconds.min() ?? elapsed))
+                append(ex, SetLog(seconds: sideSeconds.min() ?? elapsed, weightKg: usesWeight(ex) ? weight(ex) : nil))
                 sideSeconds = []
                 afterSet(ex, context: context)
             }

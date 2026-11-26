@@ -186,6 +186,7 @@ private struct ExerciseCard: View {
     let exercise: PresetRoutine.Exercise
     let session: RoutineSession
     @Environment(\.modelContext) private var context
+    @State private var showHistory = false
 
     private var logs: [SetLog] { session.done(exercise) }
     private var finished: Bool { session.isFinished(exercise) }
@@ -193,39 +194,66 @@ private struct ExerciseCard: View {
         if case .seconds = exercise.target { return true }
         return false
     }
+    private var withWeight: Bool { session.usesWeight(exercise) }
+    /// La versión con peso activada en un ejercicio corporal.
+    private var weightedVariant: PresetRoutine.Weighted? {
+        guard let w = exercise.weighted, session.weightedOn.contains(exercise.id) else { return nil }
+        return w
+    }
 
     var body: some View {
         Card {
-            VStack(alignment: .leading, spacing: 10) {
-                StickFigureView(figure: exercise.figure)
+            VStack(alignment: .leading, spacing: 12) {
+                StickFigureView(figure: weightedVariant?.figure ?? exercise.figure)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 4)
                     .background(Color.muted.opacity(0.5), in: .rect(cornerRadius: Radius.base))
 
-                Text(exercise.name).font(.body(16, weight: .semibold))
-                    .foregroundStyle(Color.appForeground)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(exercise.name).font(.body(18, weight: .semibold))
+                        .foregroundStyle(Color.appForeground)
+                    Spacer(minLength: 8)
+                    Button { showHistory = true } label: {
+                        Image(systemName: "clock.arrow.circlepath").font(.body(17, weight: .semibold))
+                            .foregroundStyle(Color.brandText)
+                            .frame(width: Metrics.minHitTarget, height: Metrics.minHitTarget)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Histórico de \(exercise.name)")
+                }
                 HStack(spacing: 6) {
-                    Pill(text: exercise.dose)
+                    Pill(text: exercise.dose, font: .body(13, weight: .semibold))
                     if exercise.restSeconds > 0 {
-                        Pill(text: "descanso \(exercise.restSeconds) s", systemImage: "pause", color: .mutedForeground)
+                        Pill(text: "descanso \(exercise.restSeconds) s", systemImage: "pause",
+                             color: .mutedForeground, font: .body(13, weight: .semibold))
                     }
                 }
 
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array(exercise.cues.enumerated()), id: \.offset) { i, cue in
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text("\(i + 1)").font(.body(12, weight: .semibold))
+                            Text("\(i + 1)").font(.body(14, weight: .semibold))
                                 .foregroundStyle(Color.brandText)
-                            Text(cue).font(.body(13)).foregroundStyle(Color.appForeground)
+                            Text(cue).font(.body(15)).foregroundStyle(Color.appForeground)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
 
-                Text(exercise.why).font(.body(12)).foregroundStyle(Color.mutedForeground)
+                Text(exercise.why).font(.body(14)).foregroundStyle(Color.mutedForeground)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let swap = exercise.swap {
                     Label(swap, systemImage: "arrow.triangle.swap")
-                        .font(.body(12)).foregroundStyle(Color.brandText)
+                        .font(.body(14)).foregroundStyle(Color.brandText)
+                }
+
+                if exercise.weighted != nil { weightToggle }
+                if let how = weightedVariant?.how {
+                    Label(how, systemImage: "scalemass")
+                        .font(.body(14)).foregroundStyle(Color.appForeground)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(12)
+                        .background(Color.accentTinted, in: .rect(cornerRadius: Radius.base))
                 }
 
                 Divider().overlay(Color.hairline)
@@ -233,6 +261,22 @@ private struct ExerciseCard: View {
                 if !finished { controls }
             }
         }
+        .sheet(isPresented: $showHistory) {
+            ExerciseHistorySheet(exerciseName: exercise.bank.name, title: exercise.name)
+        }
+    }
+
+    /// Interruptor de la versión con peso. Cambia el dibujo, la explicación y el selector.
+    private var weightToggle: some View {
+        Toggle(isOn: Binding(
+            get: { session.weightedOn.contains(exercise.id) },
+            set: { on in
+                if on { session.weightedOn.insert(exercise.id) } else { session.weightedOn.remove(exercise.id) }
+            })) {
+            Label("Con peso", systemImage: "plus.circle").font(.body(15, weight: .medium))
+                .foregroundStyle(Color.appForeground)
+        }
+        .tint(Color.brand)
     }
 
     /// Un círculo por serie con lo que hiciste debajo. Tocar la última hecha la deshace.
@@ -248,10 +292,10 @@ private struct ExerciseCard: View {
                             .font(.body(24))
                             .foregroundStyle(log == nil ? Color.mutedForeground : Color.protein)
                         Text(log.map(label) ?? "Serie \(i + 1)")
-                            .font(.body(11, weight: log == nil ? .regular : .semibold))
+                            .font(.body(12, weight: log == nil ? .regular : .semibold))
                             .foregroundStyle(log == nil ? Color.mutedForeground : Color.appForeground)
                         if let kg = log?.weightKg {
-                            Text("\(Fmt.grams(kg)) kg").font(.body(11)).foregroundStyle(Color.mutedForeground)
+                            Text("\(Fmt.grams(kg)) kg").font(.body(12)).foregroundStyle(Color.mutedForeground)
                         }
                     }
                     .frame(minWidth: Metrics.minHitTarget, minHeight: Metrics.minHitTarget)
@@ -281,7 +325,7 @@ private struct ExerciseCard: View {
         let amount = stepper("\(value)", unit: unit, canDecrease: value - step >= step,
                              decrease: { session.picked[exercise.id] = value - step },
                              increase: { session.picked[exercise.id] = value + step })
-        if exercise.usesWeight {
+        if withWeight {
             // No caben dos selectores y el botón en una fila: el botón baja.
             let kg = session.weight(exercise)
             VStack(spacing: 10) {
@@ -326,7 +370,7 @@ private struct ExerciseCard: View {
                 .padding(.horizontal, 18)
         }
         .buttonStyle(PrimaryButtonStyle())
-        .fixedSize(horizontal: !exercise.usesWeight, vertical: false)
+        .fixedSize(horizontal: !withWeight, vertical: false)
         .disabled(isTimed && session.isTiming)
     }
 
@@ -338,6 +382,76 @@ private struct ExerciseCard: View {
         .buttonStyle(.plain)
         .foregroundStyle(enabled ? Color.appForeground : Color.mutedForeground.opacity(0.4))
         .disabled(!enabled)
+    }
+}
+
+// MARK: - Histórico de un ejercicio
+
+/// Series guardadas de un ejercicio del banco (de esta rutina o de cualquier sesión),
+/// agrupadas por entreno, de la más reciente a la más antigua.
+private struct ExerciseHistorySheet: View {
+    let title: String
+    @Query private var sets: [WorkoutSetEntry]
+    @Environment(\.dismiss) private var dismiss
+
+    init(exerciseName: String, title: String) {
+        self.title = title
+        _sets = Query(filter: #Predicate<WorkoutSetEntry> { $0.exerciseName == exerciseName },
+                      sort: \.createdAt, order: .reverse)
+    }
+
+    private var sessions: [(date: Date, sets: [WorkoutSetEntry])] {
+        Dictionary(grouping: sets) { $0.workout?.id }.values
+            .map { group in
+                let ordered = group.sorted { $0.order < $1.order }
+                return (ordered[0].workout?.date ?? ordered[0].createdAt, ordered)
+            }
+            .sorted { $0.date > $1.date }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if sets.isEmpty {
+                        Text("Aún no hay series de este ejercicio. Se guardan al terminar la rutina o al registrar una sesión.")
+                            .font(.body(15)).foregroundStyle(Color.mutedForeground)
+                    }
+                    ForEach(sessions, id: \.date) { session in
+                        Card {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(Fmt.longDate(session.date))
+                                    .font(.body(14, weight: .semibold)).foregroundStyle(Color.appForeground)
+                                Text(session.sets.map(Self.text).joined(separator: "   "))
+                                    .font(.body(15)).monospacedDigit().foregroundStyle(Color.appForeground)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, Metrics.hPadding)
+                .padding(.vertical, 16)
+            }
+            .screenBackground()
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Cerrar") { dismiss() } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    /// "12 × 7,5 kg", "12 rep", "30 s", "30 s · 5 kg"; el calentamiento entre paréntesis.
+    static func text(_ set: WorkoutSetEntry) -> String {
+        var t: String
+        switch (set.reps, set.holdSeconds, set.weightKg) {
+        case let (r?, _, w?): t = "\(r) × \(Fmt.grams(w)) kg"
+        case let (r?, _, nil): t = "\(r) rep"
+        case let (nil, h?, w?): t = "\(h) s · \(Fmt.grams(w)) kg"
+        case let (nil, h?, nil): t = "\(h) s"
+        default: t = "hecha"
+        }
+        if set.isWarmup { t = "(\(t))" }
+        return t
     }
 }
 

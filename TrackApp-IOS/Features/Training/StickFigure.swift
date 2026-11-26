@@ -11,6 +11,8 @@ import SwiftUI
 
 /// Una postura en un lienzo de 200 × 120 puntos con el suelo en y = 110.
 /// "near" es el lado que mira a la cámara; "far", el del fondo (más tenue).
+/// Con `farShoulder`/`farHip` es una vista de frente: dos hombros, dos caderas
+/// y los dos lados con el mismo tono.
 struct Pose {
     var head: CGPoint
     var shoulder: CGPoint
@@ -21,6 +23,8 @@ struct Pose {
     var farArm: [CGPoint]
     var nearLeg: [CGPoint]   // rodilla, pie
     var farLeg: [CGPoint]
+    var farShoulder: CGPoint? = nil
+    var farHip: CGPoint? = nil
 
     func lerp(_ to: Pose, _ t: CGFloat) -> Pose {
         func p(_ a: CGPoint, _ b: CGPoint) -> CGPoint {
@@ -32,12 +36,18 @@ struct Pose {
                     spine: (spine == nil && to.spine == nil) ? nil : p(mid(self), mid(to)),
                     hip: p(hip, to.hip),
                     nearArm: ps(nearArm, to.nearArm), farArm: ps(farArm, to.farArm),
-                    nearLeg: ps(nearLeg, to.nearLeg), farLeg: ps(farLeg, to.farLeg))
+                    nearLeg: ps(nearLeg, to.nearLeg), farLeg: ps(farLeg, to.farLeg),
+                    farShoulder: farShoulder.map { p($0, to.farShoulder ?? $0) },
+                    farHip: farHip.map { p($0, to.farHip ?? $0) })
     }
 }
 
-/// Lo que sujeta la mano cercana.
-enum FigureProp { case wheel, dumbbell, dumbbellUpright }
+/// Material de la figura: en la mano cercana, salvo el disco, que va sobre el tronco.
+enum FigureProp {
+    case wheel, dumbbell, dumbbellUpright
+    /// Disco apoyado en el tronco, a esa fracción del camino de la cadera al hombro.
+    case plate(CGFloat)
+}
 
 /// Ilustración de un ejercicio: inicio, final y material.
 struct ExerciseFigure {
@@ -46,6 +56,8 @@ struct ExerciseFigure {
     var mid: Pose? = nil
     var end: Pose
     var prop: FigureProp? = nil
+    /// El material va en las dos manos (elevaciones con dos mancuernas).
+    var propOnBothHands = false
     /// Muebles de fondo (silla, pared) como polilíneas, en gris.
     var scenery: [[CGPoint]] = []
     /// Segundos de un ciclo completo (ida y vuelta).
@@ -179,6 +191,78 @@ extension ExerciseFigure {
     }()
 }
 
+extension ExerciseFigure {
+    /// La misma figura con otro material (variantes con peso).
+    func with(_ prop: FigureProp) -> ExerciseFigure {
+        var copy = self
+        copy.prop = prop
+        return copy
+    }
+
+    // Variantes con peso de los ejercicios corporales del core.
+    static let birdDogWeighted = birdDog.with(.dumbbell)
+    static let deadBugWeighted = deadBug.with(.dumbbell)
+    static let rkcPlankWeighted = rkcPlank.with(.plate(0.7))
+    static let sidePlankWeighted = sidePlank.with(.plate(0.25))
+
+    // Hombro. Vistas de frente: dos hombros y dos caderas.
+    private static func seatedFront(arms: (near: [CGPoint], far: [CGPoint])) -> Pose {
+        Pose(head: pt(100, 24), shoulder: pt(88, 38), hip: pt(93, 78),
+             nearArm: arms.near, farArm: arms.far,
+             nearLeg: [pt(90, 84), pt(90, 110)], farLeg: [pt(110, 84), pt(110, 110)],
+             farShoulder: pt(112, 38), farHip: pt(107, 78))
+    }
+    private static let chairFront: [[CGPoint]] = [[pt(82, 82), pt(118, 82)],
+                                                  [pt(84, 82), pt(84, 112)], [pt(116, 82), pt(116, 112)]]
+
+    static let lateralRaiseSeated = ExerciseFigure(
+        start: seatedFront(arms: ([pt(86, 58), pt(85, 76)], [pt(114, 58), pt(115, 76)])),
+        mid: seatedFront(arms: ([pt(74, 52), pt(61, 65)], [pt(126, 52), pt(139, 65)])),
+        end: seatedFront(arms: ([pt(72, 42), pt(55, 44)], [pt(128, 42), pt(145, 44)])),
+        prop: .dumbbell, propOnBothHands: true, scenery: chairFront, period: 3.5)
+
+    // De pie, inclinado hacia fuera, sujeto al marco de una puerta con la otra mano.
+    static let leanAwayLateral: ExerciseFigure = {
+        func lean(_ near: [CGPoint]) -> Pose {
+            Pose(head: pt(97, 20), shoulder: pt(90, 36), hip: pt(100, 72),
+                 nearArm: near, farArm: [pt(128, 33), pt(146, 32)],
+                 nearLeg: [pt(108, 92), pt(114, 110)], farLeg: [pt(118, 91), pt(122, 110)],
+                 farShoulder: pt(110, 33), farHip: pt(112, 70))
+        }
+        return ExerciseFigure(start: lean([pt(87, 56), pt(86, 76)]),
+                              mid: lean([pt(76, 52), pt(64, 65)]),
+                              end: lean([pt(72, 40), pt(54, 41)]),
+                              prop: .dumbbell, scenery: [[pt(149, 6), pt(149, 112)]], period: 3.5)
+    }()
+
+    // Sentado, pecho sobre los muslos, visto de frente: los brazos se abren como alas.
+    static let rearDeltSeated: ExerciseFigure = {
+        func bent(_ near: [CGPoint], _ far: [CGPoint]) -> Pose {
+            Pose(head: pt(100, 74), shoulder: pt(88, 64), hip: pt(94, 80),
+                 nearArm: near, farArm: far,
+                 nearLeg: [pt(88, 86), pt(88, 110)], farLeg: [pt(112, 86), pt(112, 110)],
+                 farShoulder: pt(112, 64), farHip: pt(106, 80))
+        }
+        return ExerciseFigure(start: bent([pt(86, 82), pt(86, 100)], [pt(114, 82), pt(114, 100)]),
+                              mid: bent([pt(76, 74), pt(64, 84)], [pt(124, 74), pt(136, 84)]),
+                              end: bent([pt(72, 60), pt(55, 58)], [pt(128, 60), pt(145, 58)]),
+                              prop: .dumbbell, propOnBothHands: true,
+                              scenery: [[pt(80, 86), pt(120, 86)], [pt(82, 86), pt(82, 112)], [pt(118, 86), pt(118, 112)]],
+                              period: 3.5)
+    }()
+
+    // Tumbado de lado, codo pegado a la cintura: el antebrazo sube del suelo al techo.
+    static let externalRotationSideLying: ExerciseFigure = {
+        func lying(_ hand: CGPoint) -> Pose {
+            Pose(head: pt(150, 96), shoulder: pt(134, 100), hip: pt(86, 100),
+                 nearArm: [pt(114, 99), hand], farArm: [pt(146, 106), pt(160, 104)],
+                 nearLeg: [pt(62, 96), pt(40, 104)], farLeg: [pt(62, 104), pt(40, 108)])
+        }
+        return ExerciseFigure(start: lying(pt(118, 108)), mid: lying(pt(131, 92)), end: lying(pt(116, 79)),
+                              prop: .dumbbell, period: 3.5)
+    }()
+}
+
 /// Dibuja la figura animada entre sus dos posturas.
 struct StickFigureView: View {
     let figure: ExerciseFigure
@@ -236,27 +320,39 @@ struct StickFigureView: View {
         }
 
         // Lado del fondo primero, para que el cercano quede encima.
-        limb(pose.hip, pose.farLeg, faded)
-        limb(pose.shoulder, pose.farArm, faded)
+        let front = pose.farShoulder != nil
+        let farShoulder = pose.farShoulder ?? pose.shoulder
+        let farHip = pose.farHip ?? pose.hip
+        limb(farHip, pose.farLeg, front ? body : faded)
+        limb(farShoulder, pose.farArm, front ? body : faded)
 
+        func mid(_ a: CGPoint, _ b: CGPoint) -> CGPoint { CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2) }
+        let neckBase = front ? mid(pose.shoulder, farShoulder) : pose.shoulder
         var torso = Path()
-        torso.move(to: m(pose.hip))
-        if let spine = pose.spine, figure.spineIsJoint {
+        if front {
+            // Clavículas, pelvis y columna entre sus puntos medios.
+            torso.move(to: m(pose.shoulder)); torso.addLine(to: m(farShoulder))
+            torso.move(to: m(pose.hip)); torso.addLine(to: m(farHip))
+            torso.move(to: m(mid(pose.hip, farHip))); torso.addLine(to: m(neckBase))
+        } else if let spine = pose.spine, figure.spineIsJoint {
+            torso.move(to: m(pose.hip))
             torso.addLine(to: m(spine))
             torso.addLine(to: m(pose.shoulder))
         } else if let spine = pose.spine {
             // El control se dobla al doble para que la curva pase por `spine`.
-            let mid = CGPoint(x: (pose.hip.x + pose.shoulder.x) / 2, y: (pose.hip.y + pose.shoulder.y) / 2)
-            let control = CGPoint(x: 2 * spine.x - mid.x, y: 2 * spine.y - mid.y)
+            let control = CGPoint(x: 2 * spine.x - mid(pose.hip, pose.shoulder).x,
+                                  y: 2 * spine.y - mid(pose.hip, pose.shoulder).y)
+            torso.move(to: m(pose.hip))
             torso.addQuadCurve(to: m(pose.shoulder), control: m(control))
         } else {
+            torso.move(to: m(pose.hip))
             torso.addLine(to: m(pose.shoulder))
         }
         gc.stroke(torso, with: body, style: StrokeStyle(lineWidth: 6 * s, lineCap: .round, lineJoin: .round))
 
         // Cuello y cabeza
         var neck = Path()
-        neck.move(to: m(pose.shoulder))
+        neck.move(to: m(neckBase))
         neck.addLine(to: m(pose.head))
         gc.stroke(neck, with: body, style: stroke)
         let r = 8 * s
@@ -281,9 +377,25 @@ struct StickFigureView: View {
             gc.stroke(shaft, with: .color(.brand), style: StrokeStyle(lineWidth: 2.5 * s, lineCap: .round, lineJoin: .round))
         }
 
-        guard let hand = pose.nearArm.last, let prop = figure.prop else { return }
-        let c = m(hand)
+        guard let prop = figure.prop else { return }
+        if case .plate(let k) = prop {
+            // Disco plano sobre el tronco, girado con él y apoyado por encima.
+            let a = pose.hip, b = pose.shoulder
+            let at = CGPoint(x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k)
+            var layer = gc
+            layer.translateBy(x: m(at).x, y: m(at).y)
+            layer.rotate(by: .radians(atan2(b.y - a.y, b.x - a.x)))
+            layer.fill(Path(roundedRect: CGRect(x: -11 * s, y: -8 * s, width: 22 * s, height: 5 * s),
+                            cornerRadius: 2 * s), with: .color(.brand))
+            return
+        }
+        let hands = figure.propOnBothHands ? [pose.nearArm.last, pose.farArm.last] : [pose.nearArm.last]
+        for hand in hands.compactMap({ $0 }) { drawHandProp(prop, at: m(hand), s: s, in: &gc) }
+    }
+
+    private func drawHandProp(_ prop: FigureProp, at c: CGPoint, s: CGFloat, in gc: inout GraphicsContext) {
         switch prop {
+        case .plate: break
         case .wheel:
             let wr = 7 * s
             let wheel = Path(ellipseIn: CGRect(x: c.x - wr, y: c.y - wr, width: 2 * wr, height: 2 * wr))
