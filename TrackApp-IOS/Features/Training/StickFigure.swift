@@ -37,13 +37,17 @@ struct Pose {
 }
 
 /// Lo que sujeta la mano cercana.
-enum FigureProp { case wheel, dumbbell }
+enum FigureProp { case wheel, dumbbell, dumbbellUpright }
 
 /// Ilustración de un ejercicio: inicio, final y material.
 struct ExerciseFigure {
     var start: Pose
+    /// Postura intermedia opcional: hace que un giro (curl) describa un arco y no una recta.
+    var mid: Pose? = nil
     var end: Pose
     var prop: FigureProp? = nil
+    /// Muebles de fondo (silla, pared) como polilíneas, en gris.
+    var scenery: [[CGPoint]] = []
     /// Segundos de un ciclo completo (ida y vuelta).
     var period: Double = 3
     /// Flecha de color con la dirección del movimiento (inicio, punta).
@@ -140,6 +144,41 @@ extension ExerciseFigure {
     }()
 }
 
+extension ExerciseFigure {
+    // De pie con la espalda en la pared (x = 93), mirando a la derecha. El codo
+    // no se mueve; el antebrazo sube por delante: abajo, horizontal, arriba.
+    private static func wallCurl(_ prop: FigureProp) -> ExerciseFigure {
+        func stand(near: CGPoint, far: CGPoint) -> Pose {
+            Pose(head: pt(103, 20), shoulder: pt(100, 34), hip: pt(100, 72),
+                 nearArm: [pt(101, 54), near], farArm: [pt(98, 54), far],
+                 nearLeg: [pt(102, 92), pt(104, 110)], farLeg: [pt(99, 92), pt(98, 110)])
+        }
+        return ExerciseFigure(start: stand(near: pt(102, 74), far: pt(99, 74)),
+                              mid: stand(near: pt(121, 56), far: pt(118, 56)),
+                              end: stand(near: pt(109, 36), far: pt(106, 36)),
+                              prop: prop, scenery: [[pt(93, 8), pt(93, 112)]], period: 3.5)
+    }
+
+    static let standingCurl = wallCurl(.dumbbell)
+    static let hammerCurl = wallCurl(.dumbbellUpright)
+
+    // Sentado en una silla, inclinado, con el codo apoyado en el muslo.
+    static let concentrationCurl: ExerciseFigure = {
+        func seated(hand: CGPoint) -> Pose {
+            Pose(head: pt(119, 36), shoulder: pt(108, 46), hip: pt(88, 77),
+                 nearArm: [pt(113, 74), hand], farArm: [pt(114, 62), pt(117, 75)],
+                 nearLeg: [pt(118, 77), pt(120, 110)], farLeg: [pt(115, 74), pt(126, 110)])
+        }
+        return ExerciseFigure(start: seated(hand: pt(114, 95)),
+                              mid: seated(hand: pt(133, 76)),
+                              end: seated(hand: pt(118, 55)),
+                              prop: .dumbbell,
+                              scenery: [[pt(70, 50), pt(72, 81), pt(98, 81)],
+                                        [pt(74, 81), pt(74, 112)], [pt(96, 81), pt(96, 112)]],
+                              period: 3.5)
+    }()
+}
+
 /// Dibuja la figura animada entre sus dos posturas.
 struct StickFigureView: View {
     let figure: ExerciseFigure
@@ -156,11 +195,16 @@ struct StickFigureView: View {
             // Con aguante llega antes al final y se queda ahí casi la mitad del ciclo.
             let t = figure.holdsAtEnd ? min(1, wave * 1.8) : wave
             Canvas { gc, size in
-                draw(figure.start.lerp(figure.end, t), in: &gc, size: size)
+                draw(pose(at: t), in: &gc, size: size)
             }
         }
         .aspectRatio(200 / Self.visibleHeight, contentMode: .fit)
         .accessibilityHidden(true)
+    }
+
+    private func pose(at t: CGFloat) -> Pose {
+        guard let mid = figure.mid else { return figure.start.lerp(figure.end, t) }
+        return t < 0.5 ? figure.start.lerp(mid, t * 2) : mid.lerp(figure.end, (t - 0.5) * 2)
     }
 
     private func draw(_ pose: Pose, in gc: inout GraphicsContext, size: CGSize) {
@@ -176,6 +220,13 @@ struct StickFigureView: View {
         floor.move(to: m(pt(10, 112)))
         floor.addLine(to: m(pt(190, 112)))
         gc.stroke(floor, with: .color(.hairline), style: StrokeStyle(lineWidth: 2 * s, lineCap: .round))
+
+        for line in figure.scenery {
+            var path = Path()
+            path.addLines(line.map(m))
+            gc.stroke(path, with: .color(.mutedForeground.opacity(0.45)),
+                      style: StrokeStyle(lineWidth: 3 * s, lineCap: .round, lineJoin: .round))
+        }
 
         func limb(_ from: CGPoint, _ joints: [CGPoint], _ shade: GraphicsContext.Shading) {
             var path = Path()
@@ -244,6 +295,16 @@ struct StickFigureView: View {
             gc.stroke(bar, with: .color(.brand), lineWidth: 3 * s)
             for x in [c.x - 9 * s, c.x + 9 * s] {
                 gc.fill(Path(roundedRect: CGRect(x: x - 3 * s, y: c.y - 3 * s, width: 6 * s, height: 12 * s),
+                             cornerRadius: 2 * s), with: .color(.brand))
+            }
+        case .dumbbellUpright:
+            // Agarre neutro (martillo): la mancuerna de pie en la mano.
+            var bar = Path()
+            bar.move(to: CGPoint(x: c.x, y: c.y - 9 * s))
+            bar.addLine(to: CGPoint(x: c.x, y: c.y + 9 * s))
+            gc.stroke(bar, with: .color(.brand), lineWidth: 3 * s)
+            for y in [c.y - 9 * s, c.y + 9 * s] {
+                gc.fill(Path(roundedRect: CGRect(x: c.x - 6 * s, y: y - 3 * s, width: 12 * s, height: 6 * s),
                              cornerRadius: 2 * s), with: .color(.brand))
             }
         }

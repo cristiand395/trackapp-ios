@@ -16,6 +16,7 @@ import UIKit
 struct SetLog: Equatable {
     var reps: Int?
     var seconds: Int?
+    var weightKg: Double?
 }
 
 @Observable
@@ -24,6 +25,10 @@ final class RoutineSession {
     private(set) var logs: [String: [SetLog]] = [:]
     /// Valor elegido en el selector de cada ejercicio (reps o segundos).
     var picked: [String: Int] = [:]
+    /// Peso elegido (kg por mancuerna) en los ejercicios con peso.
+    var pickedWeight: [String: Double] = [:]
+    /// Último peso de trabajo guardado en el historial, por nombre del banco.
+    private var lastWeights: [String: Double] = [:]
     private(set) var timer: PhaseTimer?
     private(set) var startedAt: Date?
     private(set) var isSaving = false
@@ -81,12 +86,30 @@ final class RoutineSession {
         }
     }
 
+    /// Peso del selector: lo elegido, si no lo de la última serie, si no lo del último entreno.
+    func weight(_ ex: PresetRoutine.Exercise) -> Double {
+        pickedWeight[ex.id] ?? done(ex).last?.weightKg ?? lastWeights[ex.bank.name] ?? 5
+    }
+
+    /// Carga el último peso usado en cada ejercicio, para empezar donde lo dejaste.
+    func loadLastWeights(context: ModelContext) {
+        let names = routine.exercises.filter(\.usesWeight).map(\.bank.name)
+        guard !names.isEmpty, lastWeights.isEmpty else { return }
+        var descriptor = FetchDescriptor<WorkoutSetEntry>(
+            predicate: #Predicate { names.contains($0.exerciseName) && $0.weightKg != nil && !$0.isWarmup },
+            sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
+        descriptor.fetchLimit = 200
+        for set in (try? context.fetch(descriptor)) ?? [] where lastWeights[set.exerciseName] == nil {
+            lastWeights[set.exerciseName] = set.weightKg
+        }
+    }
+
     // MARK: - Acciones
 
     /// Serie por repeticiones hecha.
     func logReps(_ ex: PresetRoutine.Exercise, context: ModelContext) {
         startedAt = startedAt ?? .now
-        append(ex, SetLog(reps: value(ex)))
+        append(ex, SetLog(reps: value(ex), weightKg: ex.usesWeight ? weight(ex) : nil))
         afterSet(ex, context: context)
     }
 
@@ -118,6 +141,7 @@ final class RoutineSession {
     func reset() {
         logs = [:]
         picked = [:]
+        pickedWeight = [:]
         timer = nil
         startedAt = nil
         sideSeconds = []
@@ -206,7 +230,7 @@ final class RoutineSession {
                 let bank = try bankExercise(ex.bank, context: context)
                 var entry = DraftExercise(bank: bank)
                 let warmup = routine.isWarmup(ex.id)
-                entry.sets = sets.map { DraftSet(reps: $0.reps, holdSeconds: $0.seconds, isWarmup: warmup) }
+                entry.sets = sets.map { DraftSet(reps: $0.reps, weightKg: $0.weightKg, holdSeconds: $0.seconds, isWarmup: warmup) }
                 draft.entries.append(entry)
             }
             let workSets = draft.entries.flatMap(\.sets).filter { !$0.isWarmup }.count
@@ -216,6 +240,10 @@ final class RoutineSession {
             try context.save()
             finishMessage = "Guardado en tu historial: \(workSets) serie\(workSets == 1 ? "" : "s") en \(minutes) min."
                 + (workout.isFromWatch ? " Unido al entreno del Apple Watch." : "")
+            // La próxima vez arranca con el peso de hoy.
+            for ex in routine.exercises where !routine.isWarmup(ex.id) {
+                if let w = logs[ex.id]?.last?.weightKg { lastWeights[ex.bank.name] = w }
+            }
             reset()
         } catch {
             finishMessage = "No se pudo guardar: \(error.localizedDescription)"

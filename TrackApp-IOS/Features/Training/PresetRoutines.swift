@@ -13,6 +13,7 @@ import Foundation
 struct PresetRoutine: Identifiable {
     let id: String
     let name: String
+    let icon: String
     let summary: String
     let minutes: Int
     let frequency: String
@@ -54,6 +55,10 @@ struct PresetRoutine: Identifiable {
         var restSeconds = 0
         /// Se hace a un lado y luego al otro (con 5 s para cambiar si es cronometrado).
         var perSide = false
+        /// Cómo se llama cada lado en la app ("lado", "brazo").
+        var sideName = "lado"
+        /// Se apunta el peso de cada serie (kg por mancuerna).
+        var usesWeight = false
         /// Opción por si molesta la espalda: no se anuncia como "siguiente".
         var isAlternative = false
         let cues: [String]
@@ -63,7 +68,7 @@ struct PresetRoutine: Identifiable {
         let bank: BankRef
     }
 
-    static let all: [PresetRoutine] = [coreHome]
+    static let all: [PresetRoutine] = [coreHome, bicepsHome]
 
     var exercises: [Exercise] { blocks.flatMap(\.exercises) }
 
@@ -89,6 +94,7 @@ extension PresetRoutine {
     static let coreHome = PresetRoutine(
         id: "core-casa-20",
         name: "Core en casa",
+        icon: "figure.core.training",
         summary: "Abdominales, oblicuos y lumbar fuertes sin castigar la espalda.",
         minutes: 20,
         frequency: "2 por semana",
@@ -185,5 +191,67 @@ extension PresetRoutine {
             "Dolor máximo 3/10, y a la mañana siguiente igual o mejor. Si no, quita la rueda dos semanas.",
             "Unas 8-10 series duras por sesión. Con 2 sesiones por semana llegas a una dosis útil.",
             "El six-pack visible depende de la grasa corporal: entrenar el abdomen no quema la grasa de esa zona.",
+        ])
+}
+
+extension PresetRoutine {
+    /// Sin banco: todo de pie contra la pared o sentado, para no cargar la zona lumbar.
+    static let bicepsHome = PresetRoutine(
+        id: "biceps-casa-20",
+        name: "Bíceps en casa",
+        icon: "dumbbell.fill",
+        summary: "Bíceps y braquial con mancuernas, sin banco y sin cargar la espalda.",
+        minutes: 20,
+        frequency: "1-2 por semana",
+        equipment: "Mancuernas con discos de 2,5 kg, una silla y una pared",
+        blocks: [
+            Block(title: "Calentamiento", note: "1-2 minutos.", isWarmup: true, exercises: [
+                Exercise(name: "Curl ligero", dose: "1 × 15, muy ligero", target: .reps(12...15), usesWeight: true,
+                         cues: ["Solo la barra de la mancuerna o un disco por lado.",
+                                "Recorrido completo y sin llegar al fallo."],
+                         why: "Calienta el codo y el bíceps antes de cargarlos.",
+                         figure: .standingCurl,
+                         bank: BankRef(name: "Curl de bíceps alterno con mancuernas")),
+            ]),
+            Block(title: "A · Curl de pie", note: "Unos 6 minutos.", exercises: [
+                Exercise(name: "Curl de pie contra la pared", dose: "3 × 8-12", target: .reps(8...12),
+                         sets: 3, restSeconds: 90, usesWeight: true,
+                         cues: ["Espalda, glúteos y cabeza pegados a la pared: sin balanceo ni carga en la lumbar.",
+                                "Gira la muñeca al subir: el meñique acaba más alto que el pulgar.",
+                                "Baja en 3 segundos hasta estirar el codo del todo.",
+                                "Para a 1-2 repeticiones del fallo."],
+                         why: "El bíceps dobla el codo y gira la muñeca: con el giro trabaja entero. Llegar cerca del fallo importa más que el peso.",
+                         figure: .standingCurl,
+                         bank: BankRef(name: "Curl de bíceps alterno con mancuernas")),
+            ]),
+            Block(title: "B · Curl concentrado", note: "Unos 6 minutos. Mientras un brazo trabaja, el otro descansa.", exercises: [
+                Exercise(name: "Curl concentrado sentado", dose: "3 × 10-15 por brazo", target: .reps(10...15),
+                         sets: 3, restSeconds: 30, perSide: true, sideName: "brazo", usesWeight: true,
+                         cues: ["Sentado en una silla, piernas abiertas y codo apoyado en la cara interna del muslo.",
+                                "Baja hasta estirar el brazo del todo: el tramo estirado es el que más hace crecer.",
+                                "Sube sin mover el codo y aprieta un segundo arriba.",
+                                "En la última serie, al no poder más, sigue con medias repeticiones en la mitad de abajo."],
+                         why: "Con el codo fijo no hay trampa, y trabajar el bíceps estirado da más crecimiento que el tramo corto.",
+                         figure: .concentrationCurl,
+                         bank: BankRef(name: "Curl concentrado")),
+            ]),
+            Block(title: "C · Curl martillo", note: "Unos 5 minutos.", exercises: [
+                Exercise(name: "Curl martillo contra la pared", dose: "3 × 10-15", target: .reps(10...15),
+                         sets: 3, restSeconds: 60, usesWeight: true,
+                         cues: ["Palmas mirándose todo el recorrido, como si sujetaras un martillo.",
+                                "Espalda contra la pared y codos pegados al cuerpo.",
+                                "Baja en 2-3 segundos."],
+                         why: "Carga el braquial y el braquiorradial, que dan grosor al brazo visto de lado.",
+                         figure: .hammerCurl,
+                         bank: BankRef(name: "Curl martillo")),
+            ]),
+        ],
+        rules: [
+            "Elige un peso con el que acabes a 1-2 repeticiones del fallo. Si te sobra, baja más lento o haz más repeticiones (hasta 20-25 también hace crecer).",
+            "Progresión: primero llega al tope de repeticiones en todas las series, luego baja en 3 s con pausa arriba, y solo entonces sube un disco por lado.",
+            "Las dominadas y remos de tus clases ya trabajan bíceps: 1-2 sesiones de esta rutina por semana bastan.",
+            "No la hagas el día antes de una clase con dominadas o remo: llegarías con el bíceps cansado.",
+            "Si necesitas balancearte para subir, el peso es demasiado.",
+            "Dolor en el codo que no sea agujeta: baja el peso y sube repeticiones.",
         ])
 }

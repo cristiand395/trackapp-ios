@@ -17,7 +17,7 @@ struct PresetRoutineRow: View {
     var body: some View {
         Card {
             HStack(spacing: 12) {
-                Image(systemName: "figure.core.training")
+                Image(systemName: routine.icon)
                     .font(.body(18))
                     .foregroundStyle(Color.brand)
                     .frame(width: 40, height: 40)
@@ -106,6 +106,7 @@ struct PresetRoutineView: View {
         }
         .animation(.snappy, value: session.timer)
         .task(id: session.timer?.id) { await session.run(context: context) }
+        .task { session.loadLastWeights(context: context) }
         // Pantalla encendida y audio listo mientras entrenas: si no, los pitidos no llegan.
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
@@ -249,6 +250,9 @@ private struct ExerciseCard: View {
                         Text(log.map(label) ?? "Serie \(i + 1)")
                             .font(.body(11, weight: log == nil ? .regular : .semibold))
                             .foregroundStyle(log == nil ? Color.mutedForeground : Color.appForeground)
+                        if let kg = log?.weightKg {
+                            Text("\(Fmt.grams(kg)) kg").font(.body(11)).foregroundStyle(Color.mutedForeground)
+                        }
                     }
                     .frame(minWidth: Metrics.minHitTarget, minHeight: Metrics.minHitTarget)
                 }
@@ -265,45 +269,65 @@ private struct ExerciseCard: View {
 
     private func label(_ log: SetLog) -> String {
         if let s = log.seconds { return "\(s) s" }
-        if let r = log.reps { return exercise.perSide ? "\(r)/lado" : "\(r) rep" }
+        if let r = log.reps { return exercise.perSide ? "\(r)/\(exercise.sideName)" : "\(r) rep" }
         return "Hecha"
     }
 
-    /// Selector de reps (o segundos de aguante) y el botón de la serie.
-    private var controls: some View {
+    /// Selector de reps (o segundos de aguante), de kg si lleva peso, y el botón de la serie.
+    @ViewBuilder private var controls: some View {
         let value = session.value(exercise)
         let step = isTimed ? 5 : 1
-        let unit = isTimed ? "s" : (exercise.perSide ? "por lado" : "rep")
-        return HStack(spacing: 10) {
-            HStack(spacing: 0) {
-                stepButton("minus", enabled: value - step >= step) { session.picked[exercise.id] = value - step }
-                VStack(spacing: 0) {
-                    Text("\(value)").font(.body(20, weight: .semibold)).monospacedDigit()
-                        .foregroundStyle(Color.appForeground)
-                    Text(unit).font(.body(10)).foregroundStyle(Color.mutedForeground)
+        let unit = isTimed ? "s" : (exercise.perSide ? "por \(exercise.sideName)" : "rep")
+        let amount = stepper("\(value)", unit: unit, canDecrease: value - step >= step,
+                             decrease: { session.picked[exercise.id] = value - step },
+                             increase: { session.picked[exercise.id] = value + step })
+        if exercise.usesWeight {
+            // No caben dos selectores y el botón en una fila: el botón baja.
+            let kg = session.weight(exercise)
+            VStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    amount
+                    stepper(Fmt.grams(kg), unit: "kg", canDecrease: kg >= 2.5,
+                            decrease: { session.pickedWeight[exercise.id] = kg - 2.5 },
+                            increase: { session.pickedWeight[exercise.id] = kg + 2.5 })
                 }
-                .frame(minWidth: 52)
-                stepButton("plus", enabled: true) { session.picked[exercise.id] = value + step }
+                actionButton
             }
-            .background(Color.muted, in: .capsule)
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("\(value) \(unit)")
-            .accessibilityAdjustableAction { dir in
-                session.picked[exercise.id] = dir == .increment ? value + step : max(step, value - step)
-            }
-
-            Spacer(minLength: 0)
-
-            Button {
-                if isTimed { session.startTimed(exercise) } else { session.logReps(exercise, context: context) }
-            } label: {
-                Label(isTimed ? "Empezar" : "Hecho", systemImage: isTimed ? "play.fill" : "checkmark.circle")
-                    .padding(.horizontal, 18)
-            }
-            .buttonStyle(PrimaryButtonStyle())
-            .fixedSize()
-            .disabled(isTimed && session.isTiming)
+        } else {
+            HStack(spacing: 10) { amount; Spacer(minLength: 0); actionButton }
         }
+    }
+
+    private func stepper(_ text: String, unit: String, canDecrease: Bool,
+                         decrease: @escaping () -> Void, increase: @escaping () -> Void) -> some View {
+        HStack(spacing: 0) {
+            stepButton("minus", enabled: canDecrease, action: decrease)
+            VStack(spacing: 0) {
+                Text(text).font(.body(20, weight: .semibold)).monospacedDigit()
+                    .foregroundStyle(Color.appForeground)
+                Text(unit).font(.body(10)).foregroundStyle(Color.mutedForeground)
+            }
+            .frame(minWidth: 52)
+            stepButton("plus", enabled: true, action: increase)
+        }
+        .background(Color.muted, in: .capsule)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(text) \(unit)")
+        .accessibilityAdjustableAction { dir in
+            if dir == .increment { increase() } else if canDecrease { decrease() }
+        }
+    }
+
+    private var actionButton: some View {
+        Button {
+            if isTimed { session.startTimed(exercise) } else { session.logReps(exercise, context: context) }
+        } label: {
+            Label(isTimed ? "Empezar" : "Hecho", systemImage: isTimed ? "play.fill" : "checkmark.circle")
+                .padding(.horizontal, 18)
+        }
+        .buttonStyle(PrimaryButtonStyle())
+        .fixedSize(horizontal: !exercise.usesWeight, vertical: false)
+        .disabled(isTimed && session.isTiming)
     }
 
     private func stepButton(_ icon: String, enabled: Bool, action: @escaping () -> Void) -> some View {
