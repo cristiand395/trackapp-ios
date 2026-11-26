@@ -40,6 +40,23 @@ enum StoreProductClient {
         }
     }
 
+    /// Cualquier tienda: nombre, foto y descripción de las etiquetas Open Graph de la página.
+    static func pageMeta(_ link: String) async throws -> PageMeta {
+        guard let url = URL(string: link.trimmingCharacters(in: .whitespacesAndNewlines)),
+              url.scheme?.hasPrefix("http") == true else { throw ImportError.notFound }
+        var request = URLRequest(url: url)
+        // Algunas tiendas solo sirven la ficha completa a navegadores.
+        request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+                         forHTTPHeaderField: "User-Agent")
+        request.setValue("es-ES,es;q=0.9", forHTTPHeaderField: "Accept-Language")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw ImportError.notFound }
+        let html = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
+        let meta = PageMeta.parse(html, baseURL: response.url ?? url)
+        guard !meta.title.isEmpty || !meta.imageURL.isEmpty else { throw ImportError.notFound }
+        return meta
+    }
+
     // MARK: - Consum
 
     /// La URL pública acaba en el código del producto: /es/p/<slug>/7149086.

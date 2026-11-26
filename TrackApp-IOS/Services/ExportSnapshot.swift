@@ -34,6 +34,8 @@ struct ExportSnapshot: Codable {
     var labPanels: [Lab]
     var skinDays: [SkinDay]
     var skinRoutine: [SkinStep]
+    /// Biblioteca de productos de piel; skinRoutine[].options[].productID apunta aquí.
+    var skinProducts: [SkinProductDTO]?
     /// Días marcados como "faltan comidas": no cuentan para estimar el gasto.
     var incompleteDays: [String]
 
@@ -405,6 +407,25 @@ struct ExportSnapshot: Codable {
             zone = s.zoneRaw; time = s.timeRaw; order = s.order; stepName = s.stepName
             product = s.product; cadence = s.cadenceRaw; spotOnly = s.spotOnly
             enabled = s.enabled; options = s.options
+        }
+    }
+
+    struct SkinProductDTO: Codable {
+        var id: UUID
+        var name: String
+        var brand: String
+        var store: String
+        var productURL: String
+        var imageURL: String
+        var details: String
+        var actives: String
+        var ingredients: String
+        var owned: Bool
+
+        init(_ p: SkinProduct) {
+            id = p.id; name = p.name; brand = p.brand; store = p.store; productURL = p.productURL
+            imageURL = p.imageURL; details = p.details; actives = p.actives
+            ingredients = p.ingredients; owned = p.owned
         }
     }
 }

@@ -17,6 +17,7 @@ struct SkinView: View {
     @Query(sort: \SkinDayLog.date, order: .reverse) private var logs: [SkinDayLog]
     @Query(sort: \SkinRoutineStep.order) private var steps: [SkinRoutineStep]
     @Query(sort: \SkinTip.order) private var tips: [SkinTip]
+    @Query private var products: [SkinProduct]
 
     /// Inicio (00:00) del día que se está marcando.
     @State private var day = Calendar.current.startOfDay(for: .now)
@@ -281,10 +282,10 @@ struct SkinView: View {
         }
         if steps.allSatisfy({ $0.stepName.isEmpty }) {
             let seeded = SkinRoutineStep.seed()
-            KnownIngredients.backfill(seeded)
             for s in seeded { context.insert(s) }
+            KnownIngredients.backfill(seeded, products: products, context: context)
             try? context.save()
-        } else if KnownIngredients.backfill(steps) {
+        } else if KnownIngredients.backfill(steps, products: products, context: context) {
             try? context.save()
         }
         if tips.isEmpty {

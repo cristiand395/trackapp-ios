@@ -21,7 +21,7 @@ struct TrackApp_IOSApp: App {
         let types: [any PersistentModel.Type] = [
             UserProfile.self, FoodLog.self, SavedMeal.self, PantryItem.self,
             GymExercise.self, Workout.self, WorkoutSetEntry.self,
-            SkinRoutineStep.self, SkinDayLog.self, SkinTip.self, WeekPlan.self,
+            SkinRoutineStep.self, SkinDayLog.self, SkinTip.self, SkinProduct.self, WeekPlan.self,
             ShoppingPlan.self, Supplement.self, SupplementIntake.self, LabPanel.self,
             FoodDayFlag.self
         ]

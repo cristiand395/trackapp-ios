@@ -48,6 +48,11 @@ struct SkinRoutineEditor: View {
         .background(Color.appBackground)
         .navigationTitle("Mi rutina")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                NavigationLink { SkinProductsView() } label: { Label("Mis productos", systemImage: "shippingbox") }
+            }
+        }
         .sheet(item: $selected) { step in
             SkinStepDetail(step: step, onDone: { selected = nil })
         }
@@ -128,6 +133,30 @@ struct SkinStepDetail: View {
     @Bindable var step: SkinRoutineStep
     var onDone: () -> Void
     @Environment(\.modelContext) private var context
+    @Query(sort: \SkinProduct.name) private var products: [SkinProduct]
+    @State private var shownProduct: SkinProduct?
+    @State private var creating = false
+
+    private func product(_ option: ProductOption) -> SkinProduct? {
+        products.first { $0.id == option.productID }
+    }
+
+    /// Productos de la biblioteca que aún no son opción de este paso.
+    private var addable: [SkinProduct] {
+        products.filter { p in !step.options.contains { $0.productID == p.id } }
+    }
+
+    private func add(_ p: SkinProduct) {
+        var options = step.options
+        options.append(ProductOption(name: p.name, priority: (options.map(\.priority).max() ?? 0) + 1, productID: p.id))
+        step.options = options
+        try? context.save()
+    }
+
+    private func remove(_ option: ProductOption) {
+        step.options = step.options.filter { $0.id != option.id }
+        try? context.save()
+    }
 
     var body: some View {
         NavigationStack {
@@ -163,6 +192,18 @@ struct SkinStepDetail: View {
 
                     ForEach(step.options) { option in
                         optionCard(option)
+                            .contextMenu {
+                                Button("Quitar de este paso", systemImage: "minus.circle", role: .destructive) { remove(option) }
+                            }
+                    }
+
+                    Menu {
+                        ForEach(addable) { p in Button(p.name) { add(p) } }
+                        Divider()
+                        Button("Nuevo producto…", systemImage: "plus") { creating = true }
+                    } label: {
+                        Label("Añadir producto a este paso", systemImage: "plus.circle")
+                            .font(.body(13, weight: .medium)).foregroundStyle(Color.brandText)
                     }
 
                     Toggle("Paso activo en mi rutina", isOn: Binding(
@@ -184,15 +225,21 @@ struct SkinStepDetail: View {
             }
         }
         .presentationDetents([.large])
+        .sheet(item: $shownProduct) { SkinProductDetail(product: $0) }
+        .sheet(isPresented: $creating) { SkinProductEditor(product: nil, onSaved: add) }
     }
 
     private func optionCard(_ option: ProductOption) -> some View {
-        let isChosen = step.product == option.name || option.name.contains(step.product) || step.product.contains(option.name)
+        let p = product(option)
+        let name = p?.name ?? option.name
+        let actives = (p?.actives).flatMap { $0.isEmpty ? nil : $0 } ?? option.actives
+        let owned = p?.owned ?? option.owned
+        let isChosen = step.product == name || name.contains(step.product) || step.product.contains(name)
         let discarded = (option.note?.contains("❌") ?? false) || (option.note?.contains("⛔") ?? false)
         return Button {
             guard !discarded else { return }
-            step.product = option.name
-            if let a = option.actives { step.activeIngredient = a }
+            step.product = name
+            if let actives { step.activeIngredient = actives }
             try? context.save()
         } label: {
             Card(padding: 12) {
@@ -204,7 +251,7 @@ struct SkinStepDetail: View {
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .background(priorityColor(option.priority).opacity(0.18), in: .capsule)
                             .foregroundStyle(priorityColor(option.priority))
-                        if !option.owned {
+                        if !owned {
                             Text("COMPRAR").font(.body(9, weight: .bold))
                                 .padding(.horizontal, 6).padding(.vertical, 2)
                                 .background(Color.carbs.opacity(0.18), in: .capsule)
@@ -215,26 +262,29 @@ struct SkinStepDetail: View {
                             Label("En uso", systemImage: "checkmark.circle.fill")
                                 .font(.body(11, weight: .semibold)).foregroundStyle(Color.protein)
                         }
+                        if let p {
+                            Button { shownProduct = p } label: {
+                                Image(systemName: "info.circle").font(.body(16)).foregroundStyle(Color.brandText)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Ficha de \(name)")
+                        }
                     }
-                    Text(option.name)
+                    HStack(alignment: .top, spacing: 10) {
+                    if let p, !p.imageURL.isEmpty { ProductThumb(url: p.imageURL, size: 44) }
+                    Text(name)
                         .font(.body(14, weight: .semibold))
                         .foregroundStyle(discarded ? Color.mutedForeground : Color.appForeground)
                         .strikethrough(discarded)
                         .fixedSize(horizontal: false, vertical: true)
-                    if let actives = option.actives {
+                    }
+                    if let actives {
                         Text(actives).font(.body(11)).foregroundStyle(Color.mutedForeground)
                     }
                     if let note = option.note {
                         Text(note).font(.body(11))
                             .foregroundStyle(discarded ? Color.destructive : Color.mutedForeground)
                             .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if let inci = option.ingredients {
-                        Text("INGREDIENTES").font(.body(9, weight: .semibold)).tracking(0.6)
-                            .foregroundStyle(Color.mutedForeground).padding(.top, 2)
-                        Text(inci).font(.body(10)).foregroundStyle(Color.mutedForeground)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .textSelection(.enabled)
                     }
                 }
             }

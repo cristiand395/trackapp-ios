@@ -138,6 +138,7 @@ enum DataExporter {
         let labs = try context.fetch(FetchDescriptor<LabPanel>(sortBy: [SortDescriptor(\.date)]))
         let skin = try context.fetch(FetchDescriptor<SkinDayLog>(sortBy: [SortDescriptor(\.day)]))
         let skinSteps = try context.fetch(FetchDescriptor<SkinRoutineStep>(sortBy: [SortDescriptor(\.order)]))
+        let skinProducts = try context.fetch(FetchDescriptor<SkinProduct>(sortBy: [SortDescriptor(\.name)]))
         let saved = try context.fetch(FetchDescriptor<SavedMeal>(sortBy: [SortDescriptor(\.name)]))
         let pantry = try context.fetch(FetchDescriptor<PantryItem>(sortBy: [SortDescriptor(\.name)]))
         let incomplete = try context.fetch(FetchDescriptor<FoodDayFlag>(sortBy: [SortDescriptor(\.day)]))
@@ -155,7 +156,7 @@ enum DataExporter {
                 "engine se calcula al exportar con los mismos datos que usa la app (pesajes 120 días, cintura 180 días, comidas 90 días).",
                 "health.daily: los ceros de Salud se exportan como null (sin dato, no cero real).",
                 "No incluye el plan semanal, la lista de la compra ni el banco de ejercicios precargado.",
-                "skinRoutine trae los pasos con sus productos e ingredientes (INCI); skinDays.applied, cada producto puesto ese día y si fue mañana (am) o noche (pm).",
+                "skinRoutine trae los pasos y sus opciones; cada opción enlaza por productID con skinProducts, que tiene la ficha del producto (enlace, foto, descripción, activos e INCI). skinDays.applied, cada producto puesto ese día y si fue mañana (am) o noche (pm).",
                 "workouts con healthKitID vienen del Apple Watch (o se fusionaron con él); health.workouts trae todos los entrenos de Salud.",
             ],
             profile: try context.fetch(FetchDescriptor<UserProfile>()).first.map(ExportSnapshot.Profile.init),
@@ -173,6 +174,7 @@ enum DataExporter {
             labPanels: labs.map(ExportSnapshot.Lab.init),
             skinDays: skin.map(ExportSnapshot.SkinDay.init),
             skinRoutine: skinSteps.map(ExportSnapshot.SkinStep.init),
+            skinProducts: skinProducts.map(ExportSnapshot.SkinProductDTO.init),
             incompleteDays: incomplete)
     }
 
