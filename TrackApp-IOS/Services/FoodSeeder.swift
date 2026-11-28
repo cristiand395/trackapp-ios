@@ -116,6 +116,17 @@ enum FoodSeeder {
     static let retiredNames = ["Impact Whey Isolate 30gr", "Impact Whey isolate 2cups"]
 
     static let storeLinks: [StoreLink] = [
+        // Fruta suelta: se apunta por piezas. Peso medio de la parte comestible
+        // (banana mediana ≈ 180 g con piel; Granny Smith mediana ≈ 180 g).
+        // Banana, no plátano canario.
+        StoreLink(name: "Plátano", brand: "Banana", packageG: 0,
+                  productURL: "https://tienda.consum.es/es/p/banana/7243525",
+                  imageURL: "https://cdn-consum.aktiosdigitalservices.com/tol/consum/media/product/img/300x300/7243525_001.jpg",
+                  ingredients: "", portions: [FoodPortion(name: "plátano", grams: 120)]),
+        StoreLink(name: "Manzana verde", brand: "Granny Smith", packageG: 0,
+                  productURL: "https://tienda.consum.es/es/p/manzana-granny-smith/2600781",
+                  imageURL: "https://cdn-consum.aktiosdigitalservices.com/tol/consum/media/product/img/300x300/2600781_001.jpg",
+                  ingredients: "", portions: [FoodPortion(name: "manzana", grams: 180)]),
         // Etiqueta Nestlé 2025 por 100 g (foto en Open Food Facts, EAN 8435257070636).
         StoreLink(name: "Yogurt kefir natural 0%", brand: "Nestlé", packageG: 500,
                   productURL: "https://tienda.consum.es/es/p/kefir-0-natural/7459845",

@@ -29,7 +29,7 @@ struct SavedMealsPicker: View {
 
     private var items: [SavedMeal] {
         guard isSearching else { return allMeals.filter { $0.steps.isEmpty } }
-        return allMeals.filter { $0.name.localizedStandardContains(search) }
+        return allMeals.filter { $0.name.localizedStandardContains(search) || $0.brand.localizedStandardContains(search) }
     }
     /// Recetas arriba (sin búsqueda): por usos quedarían al final de la lista.
     private var recipes: [SavedMeal] { isSearching ? [] : allMeals.filter { !$0.steps.isEmpty } }

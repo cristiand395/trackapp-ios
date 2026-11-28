@@ -166,28 +166,44 @@ struct FoodPreviewView: View {
 
     // MARK: - Selectores
 
-    /// Una fila por unidad ("Rebanada · 29 g"): − / + fija los gramos a N unidades.
+    /// Una fila por unidad ("Rebanada · 29 g"): − / + suma o quita una unidad y los
+    /// atajos ½ · 1 · 1½ · 2 · 3 cubren las mitades (fruta que no se pesa).
     private var portionSteppers: some View {
         VStack(spacing: 8) {
             ForEach(draft.portions) { portion in
                 let count = draft.grams > 0 ? Double(draft.grams) / portion.grams : 0
-                let whole = abs(count - count.rounded()) < 0.05 ? Int(count.rounded()) : nil
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(portion.name.capitalizedFirst).font(.body(14, weight: .medium))
-                        Text("\(Fmt.grams(portion.grams)) g / unidad")
-                            .font(.body(11)).foregroundStyle(Color.mutedForeground)
+                // Al medio más cercano: la rueda de gramos puede dejar valores sueltos.
+                // Piezas pequeñas (almendra de 1,2 g): los gramos son enteros, así que
+                // se acepta el número de piezas que da exactamente esos gramos al redondear.
+                let gramsOf = { (n: Double) in Int((n * portion.grams).rounded()) }
+                let whole = count.rounded()
+                let half = gramsOf(whole) == draft.grams ? whole : (count * 2).rounded() / 2
+                let exact = abs(count - half) < 0.05 || gramsOf(half) == draft.grams
+                VStack(spacing: 10) {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(portion.name.capitalizedFirst).font(.body(14, weight: .medium))
+                            Text("\(Fmt.grams(portion.grams)) g / unidad")
+                                .font(.body(11)).foregroundStyle(Color.mutedForeground)
+                        }
+                        Spacer()
+                        Button { setUnits(max(0.5, (exact ? half : half.rounded(.up)) - 1), portion) } label: {
+                            Image(systemName: "minus.circle.fill").font(.title2)
+                        }
+                        .disabled(exact && half <= 0.5)
+                        Text(exact ? Self.unitsLabel(half) : "–")
+                            .font(.body(16, weight: .semibold)).monospacedDigit()
+                            .frame(minWidth: 32)
+                        Button { setUnits((exact ? half : half.rounded(.down)) + 1, portion) } label: {
+                            Image(systemName: "plus.circle.fill").font(.title2)
+                        }
                     }
-                    Spacer()
-                    Button { setUnits((whole ?? Int(count.rounded(.up))) - 1, portion) } label: {
-                        Image(systemName: "minus.circle.fill").font(.title2)
-                    }
-                    .disabled((whole ?? 1) <= 1)
-                    Text(whole.map(String.init) ?? "–")
-                        .font(.body(16, weight: .semibold)).monospacedDigit()
-                        .frame(minWidth: 28)
-                    Button { setUnits((whole ?? Int(count.rounded(.down))) + 1, portion) } label: {
-                        Image(systemName: "plus.circle.fill").font(.title2)
+                    HStack(spacing: 6) {
+                        ForEach([0.5, 1, 1.5, 2, 3], id: \.self) { n in
+                            Button(Self.unitsLabel(n)) { setUnits(n, portion) }
+                                .buttonStyle(ChipButtonStyle(selected: exact && half == n))
+                        }
+                        Spacer(minLength: 0)
                     }
                 }
                 .buttonStyle(.plain)
@@ -199,8 +215,16 @@ struct FoodPreviewView: View {
         }
     }
 
-    private func setUnits(_ n: Int, _ portion: FoodPortion) {
-        draft.applyGrams(Int((Double(max(1, n)) * portion.grams).rounded()))
+    /// 0.5 → "½", 1.5 → "1½", 2 → "2".
+    static func unitsLabel(_ n: Double) -> String {
+        let whole = Int(n)
+        let hasHalf = n - Double(whole) >= 0.25
+        if !hasHalf { return "\(whole)" }
+        return whole == 0 ? "½" : "\(whole)½"
+    }
+
+    private func setUnits(_ n: Double, _ portion: FoodPortion) {
+        draft.applyGrams(max(1, Int((max(0.5, n) * portion.grams).rounded())))
     }
 
     private var rationSelector: some View {
@@ -257,9 +281,12 @@ struct FoodPreviewView: View {
         ]
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                ForEach(presets, id: \.1) { p in
-                    Button(p.0) { draft.applyGrams(p.1) }
-                        .buttonStyle(ChipButtonStyle(selected: draft.grams == p.1))
+                // Con unidades (plátano, rebanada) los atajos de arriba ya cubren las mitades.
+                if draft.portions.isEmpty {
+                    ForEach(presets, id: \.1) { p in
+                        Button(p.0) { draft.applyGrams(p.1) }
+                            .buttonStyle(ChipButtonStyle(selected: draft.grams == p.1))
+                    }
                 }
                 Spacer()
                 Text("\(draft.grams) g")
@@ -279,7 +306,8 @@ struct FoodPreviewView: View {
             .overlay(RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.hairline))
             .clipped()
             if let per100 = draft.baseKcalPer100 {
-                Text("≈ \(Fmt.int(per100)) kcal / 100 g · ración completa: \(Fmt.int(baseW)) g")
+                Text(draft.portions.isEmpty ? "≈ \(Fmt.int(per100)) kcal / 100 g · ración completa: \(Fmt.int(baseW)) g"
+                                            : "≈ \(Fmt.int(per100)) kcal / 100 g")
                     .font(.body(11))
                     .foregroundStyle(Color.mutedForeground)
             }
