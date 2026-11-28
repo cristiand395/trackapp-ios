@@ -15,6 +15,7 @@ import SwiftUI
 import SwiftData
 
 struct TodayView: View {
+    @Environment(\.modelContext) private var modelContext
     @Environment(HealthMetricsStore.self) private var health
     @Environment(FoodTotalsStore.self) private var foodTotals
     @Environment(AppRouter.self) private var router
@@ -208,6 +209,7 @@ struct TodayView: View {
 
     /// Fuerza sincronización con Salud + recálculo de comidas (pull-to-refresh).
     private func forceSync() async {
+        await CloudSync.shared.pullFromClaude(context: modelContext) // comidas que apuntó Claude
         await health.refresh()
         await foodTotals.refreshToday()
         await foodTotals.refreshRecent(daysBack: 90)

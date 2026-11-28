@@ -123,6 +123,22 @@ final class CloudSync {
         UserDefaults.standard.set(lastSyncAt, forKey: Keys.lastAt)
     }
 
+    /// Solo trae lo que Claude escribió (comidas y guardados), sin subir nada ni
+    /// leer Salud: es rápido y sirve para el pull-to-refresh y el refresco
+    /// periódico. No espera a una `sync` en curso (que puede tardar con Salud).
+    func pullFromClaude(context: ModelContext) async {
+        guard client?.auth.currentUser != nil, !isPulling else { return }
+        isPulling = true
+        defer { isPulling = false }
+        do {
+            try await pullFoodLogs(context)
+            try await pullSavedFoods(context)
+        } catch {
+            lastError = "Traer de Supabase: \(error.localizedDescription)"
+        }
+    }
+    private var isPulling = false
+
     /// Tarea de segundo plano (BGAppRefreshTask): sincroniza y deja la siguiente pedida.
     func backgroundRefresh(container: ModelContainer) async {
         scheduleBackgroundRefresh()

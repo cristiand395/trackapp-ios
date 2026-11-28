@@ -112,6 +112,7 @@ struct AppRoot: View {
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(secs))
                     guard scenePhase == .active else { continue }
+                    await CloudSync.shared.pullFromClaude(context: modelContext)
                     await health.refresh()
                     await foodTotals.refreshToday()
                 }
@@ -119,6 +120,7 @@ struct AppRoot: View {
             .onChange(of: scenePhase) { _, newValue in
                 if newValue == .active {
                     Task {
+                        await CloudSync.shared.pullFromClaude(context: modelContext)
                         await health.refresh()
                         await foodTotals.refreshToday()
                         await WatchWorkoutImporter.sync(context: modelContext)
