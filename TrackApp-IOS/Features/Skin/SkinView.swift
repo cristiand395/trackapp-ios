@@ -288,6 +288,15 @@ struct SkinView: View {
         } else if KnownIngredients.backfill(steps, products: products, context: context) {
             try? context.save()
         }
+        // Una sola vez (2026-11-28): el protector estaba apagado; vuelve como último paso de la mañana.
+        let sunscreenKey = "skin.amSunscreenEnabled.2026-11-28"
+        if !UserDefaults.standard.bool(forKey: sunscreenKey),
+           let sun = steps.first(where: { $0.zone == .face && $0.time == .am && $0.stepName == "Protector solar" }) {
+            sun.enabled = true
+            sun.order = (amSteps.map(\.order).max() ?? 0) + 1
+            try? context.save()
+            UserDefaults.standard.set(true, forKey: sunscreenKey)
+        }
         if tips.isEmpty {
             for t in SkinTip.seed() { context.insert(t) }
             try? context.save()
