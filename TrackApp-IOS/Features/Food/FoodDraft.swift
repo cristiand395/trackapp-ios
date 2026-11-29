@@ -41,6 +41,8 @@ final class FoodDraft: Identifiable {
     /// Ficha del producto (código de barras o etiqueta leída) para el favorito.
     var brand = ""
     var ingredients = ""
+    /// La app añadió «(lácteo)» al nombre (prueba sin lácteos).
+    var dairyMarked = false
 
     init(name: String = "", items: [FoodBreakdownItem] = [], source: FoodSource = .manual,
          savedBase: [FoodBreakdownItem]? = nil, savedKind: SavedMealKind? = nil,
@@ -175,7 +177,9 @@ final class FoodDraft: Identifiable {
                               savedBase: base, savedKind: .meal, originSavedMealID: meal.id)
         draft.grams = draft.baseTotalWeightG ?? 100   // ×1 = el peso total de la base
         draft.steps = meal.steps
+        draft.ingredients = meal.ingredients
         draft.startWithPortion(meal.portions)
+        draft.markDairy(draft.detectsDairy)
         return draft
     }
 
@@ -199,12 +203,7 @@ final class FoodDraft: Identifiable {
         draft.grams = grams
         draft.brand = product.brand ?? ""
         draft.ingredients = product.ingredients ?? ""
-        // Prueba sin lácteos: la convención es «(lácteo)» en el nombre.
-        if product.containsMilk ?? DairyCheck.containsMilk(draft.ingredients),
-           !draft.name.localizedCaseInsensitiveContains("lácteo") {
-            draft.name += " (lácteo)"
-            draft.analysisNote = "Lleva leche como ingrediente: rompe la prueba sin lácteos."
-        }
+        draft.markDairy(product.containsMilk ?? draft.detectsDairy)
         return draft
     }
 
@@ -239,8 +238,26 @@ final class FoodDraft: Identifiable {
         let d = FoodDraft(name: meal.name, items: base, source: .saved,
                           savedBase: base, savedKind: .supplement, originSavedMealID: meal.id)
         d.grams = 100
+        d.ingredients = meal.ingredients
         d.startWithPortion(meal.portions)
+        d.markDairy(d.detectsDairy)
         return d
+    }
+
+    // MARK: - Lácteos (prueba sin lácteos del acné)
+
+    /// Nombre, ingredientes y componentes mencionan leche como ingrediente.
+    var detectsDairy: Bool {
+        DairyCheck.containsMilk(([name, ingredients] + items.map(\.name)).joined(separator: ".\n"))
+    }
+
+    /// Convención acordada: «(lácteo)» en el nombre; Supabase lo lee como
+    /// contains_dairy. Va en el borrador, así que se puede quitar si es un error.
+    func markDairy(_ hasDairy: Bool) {
+        guard hasDairy, !name.localizedCaseInsensitiveContains("lácteo") else { return }
+        name += " (lácteo)"
+        dairyMarked = true
+        if analysisNote == nil { analysisNote = "Lleva lácteos: rompe la prueba sin lácteos. Quita «(lácteo)» del nombre si no es así." }
     }
 
     /// Con unidades definidas, se empieza por 1 unidad en vez de la ración base.
@@ -295,7 +312,14 @@ enum MealAnalyzer {
         }
         let parse = try await gemini.analyzeText(text, savedMeals: descriptors)
         let items = await breakdown(from: parse, savedMeals: savedMeals)
-        return FoodDraft(name: parse.name, items: items, source: .text)
+        let draft = FoodDraft(name: parse.name, items: items, source: .text)
+        // Componentes guardados: sus ingredientes también cuentan.
+        let savedIngredients = parse.items.compactMap { p in
+            savedMeals.first { $0.name == p.saved_name }?.ingredients
+        }.joined(separator: ".\n")
+        draft.markDairy(parse.contains_dairy == true || draft.detectsDairy
+                        || DairyCheck.containsMilk(text + ".\n" + savedIngredients))
+        return draft
     }
 
 
@@ -304,7 +328,10 @@ enum MealAnalyzer {
         guard let gemini = GeminiClient.fromKeychain() else { throw GeminiError.missingKey }
         let parse = try await gemini.analyzePhoto(imageData: imageData, mimeType: mimeType, hint: hint)
         let items = await breakdown(from: parse)
-        return FoodDraft(name: parse.name, items: items, source: .photo)
+        let draft = FoodDraft(name: parse.name, items: items, source: .photo)
+        draft.markDairy(parse.contains_dairy == true || draft.detectsDairy
+                        || DairyCheck.containsMilk(hint ?? ""))
+        return draft
     }
 
     /// Receta con valores YA declarados (p. ej. del Coach): conserva SUS números y
@@ -348,6 +375,7 @@ enum MealAnalyzer {
         }
 
         let draft = FoodDraft(name: parse.name, items: items, source: .text)
+        draft.markDairy(draft.detectsDairy)
         // Verificación cruzada con el total que declara la receta.
         if let stated = parse.total_kcal_stated, stated > 0 {
             let total = Double(FoodMath.computeTotals(items).kcal)

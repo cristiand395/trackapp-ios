@@ -15,6 +15,12 @@ struct DairyCheckRegression {
             ("Harina, aceite de girasol, mantequilla, sal.", true),
             ("Espaguetis, salsa verde con queso.", true),
             ("Sugar, cocoa butter, hazelnuts. May contain milk.", false),
+            ("Pollo con arroz.\nwhite rice cooked.\nbutternut squash roasted", false),
+            ("Tostada con queso.\nwhole wheat bread.\ncheddar cheese", true),
+            ("Batido.\nskim milk.\nbanana", true),
+            ("Carne de cerdo, sal, especias. Sin gluten, sin lactosa y sin proteínas de leche.", false),
+            ("Agua, habas de soja (13%), sales cálcicas. Sin leche.", false),
+            ("Leche semidesnatada sin lactosa, enzima lactasa.", true),
         ]
         var failed = 0
         for (text, expected) in cases where DairyCheck.containsMilk(text) != expected {

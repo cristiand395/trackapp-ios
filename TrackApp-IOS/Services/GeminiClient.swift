@@ -13,6 +13,8 @@ import Foundation
 struct MealParse: Decodable {
     let name: String
     let items: [Item]
+    /// Lleva leche o derivados como ingrediente (prueba sin lácteos del acné).
+    let contains_dairy: Bool?
     struct Item: Decodable {
         let search_query: String?   // término USDA (componentes sueltos)
         let saved_name: String?     // nombre EXACTO de una comida guardada del usuario
@@ -93,9 +95,10 @@ struct GeminiClient {
         let prompt = """
         You are a nutrition expert. Given a meal description in any language, identify each food component and estimate its weight in grams.
         Return ONLY valid JSON:
-        {"name":"nombre corto del plato en español (máx 40 caracteres)","items":[{"search_query":"english term for USDA search","saved_name":null,"weight_g":100}]}
+        {"name":"nombre corto del plato en español (máx 40 caracteres)","items":[{"search_query":"english term for USDA search","saved_name":null,"weight_g":100}],"contains_dairy":false}
         \(savedBlock)
         Rules:
+        - contains_dairy: true if any component has cow/goat/sheep milk or a milk derivative as an ingredient (milk, cheese, yogurt, kefir, cream, butter, whey, milk-based shakes or sauces like béchamel). Plant drinks and mere traces are false.
         - name: short Spanish meal name (e.g. "Huevos fritos con tostada", "Pollo a la plancha con arroz")
         - If a component matches a SAVED MEAL (any wording), output {"saved_name":"<exact name>","search_query":null,"weight_g":<grams eaten>}. "una ración"/"un <nombre>" → its full-portion grams from the list; "medio/media" → half; explicit grams → those. If the saved meal has no gram reference, use weight_g 0 for one full portion.
         - Everything else: {"search_query":"english term for USDA","saved_name":null,"weight_g":...} with realistic weights and cooking method in the query.
@@ -119,9 +122,10 @@ struct GeminiClient {
         You are a nutrition expert analyzing a meal photo. \(hintLine)
         First make a complete inventory: every distinct edible item visible — mains, sides, bread, sauces, dressings, visible cooking fat (oil/butter), toppings and caloric drinks. Then estimate each item's weight in grams from the photo, using visible size references for scale (a standard dinner plate is ~26 cm across, a fork ~19 cm, a spoon bowl ~4 cm wide) and the food's height/depth, not just the area it covers.
         Return ONLY valid JSON:
-        {"name":"nombre corto del plato en español (máx 40 caracteres)","items":[{"search_query":"english term for USDA search","weight_g":100}]}
+        {"name":"nombre corto del plato en español (máx 40 caracteres)","items":[{"search_query":"english term for USDA search","weight_g":100}],"contains_dairy":false}
 
         Rules:
+        - contains_dairy: true if any visible item (or the hint) has milk or a milk derivative as an ingredient (cheese, yogurt, cream, butter, milk-based sauce). Plant drinks are false.
         - name: short Spanish meal name (e.g. "Tortilla con ensalada", "Salmón con verduras")
         - Use English search terms for USDA FoodData Central
         - weight_g: realistic COOKED weight as served, judged against the scale references

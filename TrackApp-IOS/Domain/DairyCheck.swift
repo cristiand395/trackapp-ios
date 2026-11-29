@@ -19,7 +19,7 @@ enum DairyCheck {
     private static let falseFriends = [
         "leche de coco", "leche de almendra", "leche de soja", "leche de avena", "leche de arroz",
         "coconut milk", "almond milk", "soy milk", "oat milk", "manteca de cacao", "cocoa butter",
-        "peanut butter", "crema de cacahuete",
+        "peanut butter", "crema de cacahuete", "butternut", "cream of tartar",
     ]
 
     static func containsMilk(_ ingredients: String) -> Bool {
@@ -32,6 +32,11 @@ enum DairyCheck {
             }
         }
         for friend in falseFriends { text = text.replacingOccurrences(of: friend, with: " ") }
+        // Negaciones del envase: «sin lactosa y sin proteínas de leche», «Sin leche».
+        // «Leche sin lactosa» sigue contando por la «leche» de delante.
+        text = text.replacingOccurrences(
+            of: #"\bsin (lactosa|leche|lacteos|proteinas? (de|lacteas) leche|proteinas? lacteas)\b|\b(lactose|dairy|milk)[- ]free\b"#,
+            with: " ", options: .regularExpression)
         return keywords.contains { word in
             text.range(of: #"\b"# + word, options: .regularExpression) != nil
         }

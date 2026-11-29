@@ -613,7 +613,11 @@ struct FoodPreviewView: View {
         guard draft.canSave else { return }
 
         let t = FoodMath.computeTotals(draft.items) // desde el breakdown, ignora pantalla
-        let desc = draft.name.isEmpty ? "Comida" : String(draft.name.prefix(1000))
+        var desc = draft.name.isEmpty ? "Comida" : String(draft.name.prefix(1000))
+        // El nombre del favorito pisa el automático; la marca de lácteo se mantiene.
+        if draft.dairyMarked, draft.nameIsAutomatic, !desc.localizedCaseInsensitiveContains("lácteo") {
+            desc += " (lácteo)"
+        }
 
         // El favorito PRIMERO: si no se puede guardar, se sale sin haber creado
         // nada. Antes se creaba el registro y luego un rollback lo deshacía junto
