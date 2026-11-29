@@ -167,6 +167,7 @@ enum DataExporter {
             savedMeals: saved.map(ExportSnapshot.Saved.init),
             pantry: pantry.map(\.name),
             workouts: workouts.map(ExportSnapshot.WorkoutDTO.init),
+            routines: RoutineStore.shared.routines,
             customExercises: exercises.filter { $0.seedID == nil || $0.userEdited }
                 .map(ExportSnapshot.Exercise.init),
             supplements: supplements.map(ExportSnapshot.SupplementDTO.init),

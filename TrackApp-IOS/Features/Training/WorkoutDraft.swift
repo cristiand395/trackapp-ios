@@ -52,6 +52,10 @@ struct DraftExercise: Identifiable, Equatable {
     var learnAlias: String?
     /// Superserie a la que pertenece (nil = ejercicio único).
     var supersetID: UUID?
+    /// Series de trabajo que pide la rutina guardada (nil = las de Ajustes).
+    var plannedSets: Int?
+    /// Descanso entre series que pide la rutina guardada (ejercicio suelto).
+    var routineRest: Int?
 }
 
 extension DraftExercise {
@@ -107,6 +111,10 @@ final class WorkoutDraft: Identifiable {
     var restSeconds: [UUID: Int] = [:]
     /// Sesión guardada que se está corrigiendo (nil = sesión nueva).
     var editing: Workout?
+    /// true = el borrador es una rutina guardada (plantilla), no una sesión.
+    var isRoutine = false
+    /// Rutina guardada que se edita o de la que sale la sesión.
+    var routineID: UUID?
 
     static let defaultSupersetRest = 90
 
@@ -170,9 +178,48 @@ final class WorkoutDraft: Identifiable {
         restSeconds[sid] = rest
     }
 
-    func removeBlock(_ block: Block) {
-        entries.removeAll { block.entryIDs.contains($0.id) }
-        restSeconds[block.id] = nil
+    /// Une el bloque con el anterior en una superserie (o lo suma a la del anterior).
+    func joinWithPrevious(_ block: Block) {
+        let all = blocks
+        guard let i = all.firstIndex(of: block), i > 0 else { return }
+        let prev = all[i - 1]
+        let sid = prev.isSuperset ? prev.id : UUID()
+        if !prev.isSuperset { restSeconds[sid] = restSeconds[block.id] ?? Self.defaultSupersetRest }
+        if block.isSuperset { restSeconds[block.id] = nil }
+        for id in prev.entryIDs + block.entryIDs { mutateEntry(id) { $0.supersetID = sid } }
+    }
+
+    /// Saca un ejercicio de su superserie: queda suelto justo después de ella.
+    /// Si en la superserie queda uno solo, también vuelve a ser suelto.
+    func detach(_ entryID: UUID) {
+        guard var e = entry(entryID), let sid = e.supersetID else { return }
+        entries.removeAll { $0.id == entryID }
+        e.supersetID = nil
+        let last = entries.lastIndex { $0.supersetID == sid } ?? entries.count - 1
+        entries.insert(e, at: last + 1)
+        dissolveIfSingle(sid)
+    }
+
+    /// Quita un ejercicio (de una superserie, solo ese).
+    func removeEntry(_ entryID: UUID) {
+        let sid = entry(entryID)?.supersetID
+        entries.removeAll { $0.id == entryID }
+        if let sid { dissolveIfSingle(sid) }
+    }
+
+    private func dissolveIfSingle(_ sid: UUID) {
+        let left = entries.filter { $0.supersetID == sid }
+        guard left.count < 2 else { return }
+        for e in left { mutateEntry(e.id) { $0.supersetID = nil } }
+        restSeconds[sid] = nil
+    }
+
+    /// Sube (-1) o baja (+1) el bloque un puesto.
+    func move(_ block: Block, by offset: Int) {
+        var all = blocks
+        guard let i = all.firstIndex(of: block), all.indices.contains(i + offset) else { return }
+        all.swapAt(i, i + offset)
+        entries = all.flatMap(\.entryIDs).compactMap(entry)
     }
 
     /// Nombre automático: los 2 grupos musculares con más trabajo ("Pecho y Tríceps").
@@ -241,23 +288,7 @@ final class WorkoutDraft: Identifiable {
         }
 
         // 1) Resolver o crear el ejercicio del banco de cada entrada.
-        var resolved: [UUID: GymExercise] = [:]
-        for entry in entries {
-            let exercise: GymExercise
-            if let bankID = entry.bankID,
-               let existing = try context.fetch(FetchDescriptor<GymExercise>(
-                   predicate: #Predicate { $0.id == bankID })).first {
-                exercise = existing
-            } else if let byName = try Self.exactName(entry.name, context: context) {
-                exercise = byName   // el nombre es único: nunca crear otro igual
-            } else {
-                let created = entry.makeBankExercise()
-                context.insert(created)
-                exercise = created
-            }
-            if let alias = entry.learnAlias { exercise.learnAlias(alias) }
-            resolved[entry.id] = exercise
-        }
+        let resolved = try resolveBank(context: context)
 
         // 2) Series en el orden real: una superserie se guarda intercalada por rondas.
         var order = 0
@@ -308,6 +339,74 @@ final class WorkoutDraft: Identifiable {
         for gone in oldRows.values { context.delete(gone) }
         try context.save()
         return workout
+    }
+
+    /// Ejercicio del banco de cada entrada (por id de la entrada); crea los que faltan.
+    @MainActor
+    func resolveBank(context: ModelContext) throws -> [UUID: GymExercise] {
+        var resolved: [UUID: GymExercise] = [:]
+        for entry in entries {
+            let exercise: GymExercise
+            if let bankID = entry.bankID,
+               let existing = try context.fetch(FetchDescriptor<GymExercise>(
+                   predicate: #Predicate { $0.id == bankID })).first {
+                exercise = existing
+            } else if let byName = try Self.exactName(entry.name, context: context) {
+                exercise = byName   // el nombre es único: nunca crear otro igual
+            } else {
+                let created = entry.makeBankExercise()
+                context.insert(created)
+                exercise = created
+            }
+            if let alias = entry.learnAlias { exercise.learnAlias(alias) }
+            resolved[entry.id] = exercise
+        }
+        return resolved
+    }
+
+    /// La rutina guardada que describe este borrador: ejercicios, series y superseries
+    /// (sin pesos ni reps: el objetivo de cada día lo pone el motor de progresión).
+    @MainActor
+    func asRoutine(context: ModelContext) throws -> SavedRoutine {
+        let bank = try resolveBank(context: context)
+        try context.save()
+        var items: [SavedRoutine.Item] = []
+        for block in blocks {
+            for e in block.entryIDs.compactMap(entry) {
+                let work = e.sets.filter { !$0.isWarmup }
+                items.append(.init(exerciseID: bank[e.id]?.id, name: bank[e.id]?.name ?? e.name,
+                                   sets: max(1, work.count), warmup: e.sets.contains(where: \.isWarmup),
+                                   group: block.isSuperset ? block.id : nil,
+                                   restSeconds: block.isSuperset ? restSeconds[block.id] : work.first?.plannedRest ?? e.routineRest))
+            }
+        }
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        return SavedRoutine(id: routineID ?? UUID(), name: trimmed.isEmpty ? autoName : trimmed, items: items)
+    }
+
+    /// Sesión de hoy a partir de una rutina guardada: series vacías que el objetivo
+    /// de cada ejercicio rellena al abrir su bloque. `asTemplate` = para editar la rutina.
+    @MainActor
+    static func from(_ routine: SavedRoutine, context: ModelContext, asTemplate: Bool = false) -> WorkoutDraft {
+        let bank = (try? context.fetch(FetchDescriptor<GymExercise>())) ?? []
+        var rest: [UUID: Int] = [:]
+        let entries: [DraftExercise] = routine.items.map { item in
+            var e = bank.first { $0.id == item.exerciseID }.map(DraftExercise.init(bank:))
+                ?? DraftExercise(name: item.name, kind: .pesas, involvement: [], sets: [])
+            let single = item.group == nil
+            e.sets = (item.warmup ? [DraftSet(isWarmup: true)] : [])
+                + (0..<max(1, item.sets)).map { _ in DraftSet(plannedRest: single ? item.restSeconds : nil) }
+            e.plannedSets = max(1, item.sets)
+            e.routineRest = single ? item.restSeconds : nil
+            e.supersetID = item.group
+            if let g = item.group { rest[g] = item.restSeconds ?? rest[g] ?? defaultSupersetRest }
+            return e
+        }
+        let draft = WorkoutDraft(name: asTemplate ? routine.name : "Entreno", kind: .fuerza, entries: entries)
+        draft.restSeconds = rest
+        draft.routineID = routine.id
+        draft.isRoutine = asTemplate
+        return draft
     }
 
     /// Sesión del Apple Watch del mismo día, aún sin series, la más cercana en

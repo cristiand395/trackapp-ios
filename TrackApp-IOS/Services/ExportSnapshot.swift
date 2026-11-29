@@ -27,6 +27,8 @@ struct ExportSnapshot: Codable {
     var savedMeals: [Saved]
     var pantry: [String]
     var workouts: [WorkoutDTO]
+    /// Rutinas guardadas (bloques y superseries), las que se mandan al Apple Watch.
+    var routines: [SavedRoutine]?
     /// Solo ejercicios creados o editados a mano; el banco precargado vive en el código.
     var customExercises: [Exercise]
     var supplements: [SupplementDTO]

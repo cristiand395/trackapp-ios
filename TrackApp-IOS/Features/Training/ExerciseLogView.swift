@@ -57,7 +57,7 @@ struct ExerciseLogPager: View {
                     Button { go(1) } label: { Label("Siguiente", systemImage: "chevron.right") }
                         .buttonStyle(PrimaryButtonStyle())
                 } else {
-                    Button("Volver a la sesión") { dismiss() }
+                    Button(draft.isRoutine ? "Volver a la rutina" : "Volver a la sesión") { dismiss() }
                         .buttonStyle(PrimaryButtonStyle())
                 }
             }
@@ -150,14 +150,8 @@ struct BlockLogPage: View {
 
     private func target(_ e: DraftExercise) -> ExerciseProgression.Target? {
         guard let id = e.bankID, let sessions = history[id] else { return nil }
-        let prefs = settings.training
-        let holds = sessions.last.map { s in s.sets.allSatisfy { ($0.reps ?? 0) == 0 && $0.holdSeconds != nil } } ?? false
-        let range = holds ? 20...60 : prefs.defaultRepRange
-        return ExerciseProgression.next(
-            history: sessions,
-            rule: .init(repMin: range.lowerBound, repMax: range.upperBound, sets: prefs.setsPerExercise),
-            grid: grid(e), increment: increment(e),
-            deloadWeek: DeloadAdvisor.isDeloadWeek(.now, deloadWeekStart: prefs.deloadWeekStart))
+        return TrainingHistory.target(sessions: sessions, sets: e.plannedSets, grid: grid(e),
+                                      increment: increment(e), prefs: settings.training)
     }
 
     /// Series de trabajo ya hechas (con reps o segundos): esas no se tocan.
@@ -201,7 +195,12 @@ struct BlockLogPage: View {
                     i += 1
                 }
             } else {
-                entry.sets = entry.sets.filter(\.isWarmup) + rows
+                // Sin descanso propio del método: el de la rutina guardada.
+                entry.sets = entry.sets.filter(\.isWarmup) + rows.map { r in
+                    var r = r
+                    if r.plannedRest == nil { r.plannedRest = entry.routineRest }
+                    return r
+                }
             }
         }
         selectedSet = draft.entry(e.id)?.sets.first { !$0.isWarmup }?.id

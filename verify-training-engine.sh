@@ -18,6 +18,8 @@ xcrun swiftc \
   TrackApp-IOS/Domain/WeeklyMuscleVolume.swift \
   TrackApp-IOS/Domain/SkillLadder.swift \
   TrackApp-IOS/Domain/ClassResult.swift \
+  Shared/SavedRoutine.swift \
+  TrackAppWatch/RunModel.swift \
   Tests/TrainingEngineRegression.swift \
   -o "$CHECK_DIR/training-engine-regression"
 

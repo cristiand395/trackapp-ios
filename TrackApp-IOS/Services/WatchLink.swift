@@ -1,0 +1,207 @@
+//
+//  WatchLink.swift
+//  TrackApp-IOS
+//
+//  Enlace con la app del Apple Watch (WatchConnectivity):
+//  - manda las rutinas guardadas con el objetivo de hoy de cada ejercicio
+//    (applicationContext: el reloj se queda la última copia y entrena sin iPhone);
+//  - recibe las sesiones hechas en el reloj (transferUserInfo: el sistema las
+//    guarda en cola hasta que el iPhone las recoge) y las guarda como entrenos.
+//
+
+import Foundation
+import Observation
+import SwiftData
+import WatchConnectivity
+
+@Observable
+final class WatchLink: NSObject {
+    static let shared = WatchLink()
+
+    /// Reloj emparejado y con TrackApp instalada.
+    private(set) var watchReady = false
+
+    @ObservationIgnored private var context: ModelContext?
+    @ObservationIgnored private var settings: AppSettings?
+    @ObservationIgnored private var publishTask: Task<Void, Never>?
+    @ObservationIgnored private var saveObserver: NSObjectProtocol?
+
+    private static let pendingKey = "watch.pendingResults"
+    private static let importedKey = "watch.importedResults"
+
+    /// Pronto al arrancar (AppDelegate): así el sistema entrega lo que esperaba en cola.
+    func activate() {
+        guard WCSession.isSupported(), WCSession.default.delegate == nil else { return }
+        WCSession.default.delegate = self
+        WCSession.default.activate()
+    }
+
+    func start(context: ModelContext, settings: AppSettings) {
+        self.context = context
+        self.settings = settings
+        activate()
+        importPending()
+        publish()
+        // Cada entreno guardado cambia el objetivo de hoy: se reenvía.
+        if saveObserver == nil {
+            saveObserver = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil,
+                                                                  queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.publish() }
+            }
+        }
+    }
+
+    /// Manda las rutinas al reloj (los cambios seguidos se agrupan en un envío).
+    func publish() {
+        publishTask?.cancel()
+        publishTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            self?.sendNow()
+        }
+    }
+
+    private func refreshState() {
+        let s = WCSession.default
+        watchReady = s.activationState == .activated && s.isPaired && s.isWatchAppInstalled
+    }
+
+    private func sendNow() {
+        refreshState()
+        guard watchReady, let context, let settings else { return }
+        let prefs = settings.training
+        let bank = (try? context.fetch(FetchDescriptor<GymExercise>())) ?? []
+        let routines = RoutineStore.shared.routines.map { Self.withPlans($0, bank: bank, context: context, prefs: prefs) }
+        guard let data = WatchMessage.encode(routines) else { return }
+        try? WCSession.default.updateApplicationContext([WatchMessage.routinesKey: data,
+                                                         WatchMessage.defaultRestKey: prefs.restSeconds])
+    }
+
+    /// La rutina con el objetivo de hoy de cada ejercicio (el mismo que la tarjeta «Hoy»).
+    static func withPlans(_ routine: SavedRoutine, bank: [GymExercise], context: ModelContext,
+                          prefs: TrainingPreferences) -> SavedRoutine {
+        var r = routine
+        for i in r.items.indices {
+            let item = r.items[i]
+            guard let id = item.exerciseID, let ex = bank.first(where: { $0.id == id }) else { continue }
+            let sessions = TrainingHistory.sessions(exerciseID: id, context: context)
+            let grid = LoadGrid.weights(equipment: ex.equipment, exerciseID: id,
+                                        isBodyweight: ex.kind == .calistenia, at: prefs.activePlace)
+            let t = TrainingHistory.target(sessions: sessions, sets: item.sets, grid: grid,
+                                           increment: ex.incrementKg, prefs: prefs)
+            let range = t.reps ?? prefs.defaultRepRange
+            let top = (sessions.last?.sets ?? [])
+                .filter { ($0.reps ?? 0) > 0 || ($0.holdSeconds ?? 0) > 0 }
+                .max { ($0.weightKg ?? 0, $0.reps ?? 0, $0.holdSeconds ?? 0) < ($1.weightKg ?? 0, $1.reps ?? 0, $1.holdSeconds ?? 0) }
+            r.items[i].plan = SavedRoutine.Plan(
+                weights: (0..<max(1, item.sets)).map { t.weight(forSet: $0) },
+                repMin: range.lowerBound, repMax: range.upperBound,
+                holdSeconds: t.holdSeconds,
+                usesWeight: ex.kind != .calistenia || t.weightKg != nil,
+                grid: (grid?.count ?? 0) <= 400 ? grid : nil,
+                step: ex.incrementKg,
+                hint: hint(t.kind),
+                lastBest: top.map { .init(kg: $0.weightKg, reps: $0.reps, holdSeconds: $0.holdSeconds) })
+        }
+        return r
+    }
+
+    private static func hint(_ kind: ExerciseProgression.Kind) -> String {
+        switch kind {
+        case .first: "Primera vez"
+        case .increase: "Sube peso"
+        case .hold: "Mismo peso"
+        case .addHeavySet: "Una serie más pesada"
+        case .deload: "Baja peso"
+        case .harder: "Prueba la versión difícil"
+        case .deloadWeek: "Semana de descarga"
+        }
+    }
+
+    // MARK: Sesiones que llegan del reloj
+
+    private func enqueue(_ data: Data) {
+        var pending = UserDefaults.standard.array(forKey: Self.pendingKey) as? [Data] ?? []
+        pending.append(data)
+        UserDefaults.standard.set(pending, forKey: Self.pendingKey)
+        importPending()
+    }
+
+    /// Guarda las sesiones en cola. Se quedan en la cola si falla el guardado.
+    func importPending() {
+        guard let context else { return }
+        let pending = UserDefaults.standard.array(forKey: Self.pendingKey) as? [Data] ?? []
+        guard !pending.isEmpty else { return }
+        var imported = Set(UserDefaults.standard.stringArray(forKey: Self.importedKey) ?? [])
+        var left: [Data] = []
+        for data in pending {
+            guard let r = WatchMessage.decode(WatchSessionResult.self, from: data) else { continue }
+            if imported.contains(r.id.uuidString) { continue }
+            do {
+                try Self.save(r, context: context)
+                imported.insert(r.id.uuidString)
+            } catch {
+                print("WatchLink: no se pudo guardar la sesión del reloj (\(error)).")
+                left.append(data)
+            }
+        }
+        UserDefaults.standard.set(left, forKey: Self.pendingKey)
+        UserDefaults.standard.set(Array(imported), forKey: Self.importedKey)
+    }
+
+    /// La sesión del reloj como entreno con sus series. Si Salud ya la trajo
+    /// (WatchWorkoutImporter), las series van dentro de esa sesión.
+    static func save(_ r: WatchSessionResult, context: ModelContext) throws {
+        let bank = try context.fetch(FetchDescriptor<GymExercise>())
+        let entries: [DraftExercise] = r.byExercise.map { x in
+            var e = bank.first { $0.id == x.exerciseID }.map(DraftExercise.init(bank:))
+                ?? DraftExercise(name: x.name, kind: .pesas, involvement: [], sets: [])
+            e.sets = x.sets.map { s in
+                DraftSet(reps: s.reps, weightKg: s.weightKg, holdSeconds: s.holdSeconds, isWarmup: s.isWarmup,
+                         restSeconds: s.restSeconds, rir: s.rir, plannedRest: s.group == nil ? s.plannedRest : nil)
+            }
+            e.supersetID = x.group
+            return e
+        }
+        let draft = WorkoutDraft(name: r.name, kind: .fuerza, date: r.start, durationMin: r.durationMin, entries: entries)
+        draft.restSeconds = r.groupRest
+        if let hk = r.healthKitID {
+            let from = r.start.addingTimeInterval(-86_400), to = r.start.addingTimeInterval(86_400)
+            let near = try context.fetch(FetchDescriptor<Workout>(predicate: #Predicate { $0.date >= from && $0.date <= to }))
+            if let w = near.first(where: { $0.healthKitID == hk }) {
+                guard w.sets.isEmpty else { return }   // ya tiene series: no duplicar
+                draft.editing = w
+            }
+        }
+        let w = try draft.save(context: context, watchMergeWindow: 60)
+        w.name = r.name
+        w.durationMin = r.durationMin
+        if w.healthKitID == nil { w.healthKitID = r.healthKitID }
+        w.activeKcal = w.activeKcal ?? r.activeKcal
+        w.avgHeartRate = w.avgHeartRate ?? r.avgHeartRate
+        w.maxHeartRate = w.maxHeartRate ?? r.maxHeartRate
+        if w.watchActivity == nil { w.watchActivity = "Fuerza" }
+        try context.save()
+    }
+}
+
+extension WatchLink: WCSessionDelegate {
+    nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState,
+                             error: Error?) {
+        Task { @MainActor in self.publish() }
+    }
+
+    nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
+
+    /// Cambio de reloj: se vuelve a activar con el nuevo.
+    nonisolated func sessionDidDeactivate(_ session: WCSession) { session.activate() }
+
+    nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
+        Task { @MainActor in self.publish() }
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+        guard let data = userInfo[WatchMessage.resultKey] as? Data else { return }
+        Task { @MainActor in self.enqueue(data) }
+    }
+}

@@ -30,6 +30,19 @@ enum TrainingHistory {
         }
     }
 
+    /// Objetivo de hoy (el de la tarjeta «Hoy» y el que se manda al reloj).
+    /// `sets`: series de la rutina guardada; nil = las de Ajustes.
+    static func target(sessions: [ExerciseProgression.Session], sets: Int? = nil, grid: [Double]?,
+                       increment: Double, prefs: TrainingPreferences) -> ExerciseProgression.Target {
+        let holds = sessions.last.map { s in s.sets.allSatisfy { ($0.reps ?? 0) == 0 && $0.holdSeconds != nil } } ?? false
+        let range = holds ? 20...60 : prefs.defaultRepRange
+        return ExerciseProgression.next(
+            history: sessions,
+            rule: .init(repMin: range.lowerBound, repMax: range.upperBound, sets: sets ?? prefs.setsPerExercise),
+            grid: grid, increment: increment,
+            deloadWeek: DeloadAdvisor.isDeloadWeek(.now, deloadWeekStart: prefs.deloadWeekStart))
+    }
+
     static func record(_ s: WorkoutSetEntry) -> ExerciseProgression.SetRecord {
         .init(weightKg: s.weightKg, reps: s.reps, holdSeconds: s.holdSeconds, rir: s.rir, style: s.setStyle)
     }

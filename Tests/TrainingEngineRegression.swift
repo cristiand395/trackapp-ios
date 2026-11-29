@@ -305,6 +305,88 @@ struct TrainingEngineRegression {
         require(ClassResult.decode(ClassResult.encode([amrap, fran])) == [amrap, fran], "ida y vuelta en JSON")
         require(ClassResult.encode([]) == nil && ClassResult.decode(nil).isEmpty, "sin marcas: nil")
 
+        // MARK: Rutinas guardadas y recorrido en el reloj
+        let ssA = UUID()
+        let goblet = SavedRoutine.Item(exerciseID: UUID(), name: "Sentadilla goblet", sets: 3, group: ssA, restSeconds: 90,
+                                      plan: .init(weights: [20, 20, 20], repMin: 8, repMax: 12, grid: [10, 15, 20, 22.5],
+                                                  lastBest: .init(kg: 17.5, reps: 12)))
+        let pull = SavedRoutine.Item(exerciseID: UUID(), name: "Dominadas", sets: 2, group: ssA,
+                                     plan: .init(repMin: 6, repMax: 10, usesWeight: false))
+        let rdl = SavedRoutine.Item(exerciseID: UUID(), name: "Peso muerto rumano", sets: 2, warmup: true, restSeconds: 60,
+                                    plan: .init(weights: [40, 40], repMin: 8, repMax: 12, step: 5))
+        let routine = SavedRoutine(name: "Piernas y espalda", items: [goblet, pull, rdl])
+        let blocks = routine.blocks
+        require(blocks.count == 2 && blocks[0].isSuperset && blocks[0].letter == "A" && blocks[1].letter == "B",
+                "superserie A y ejercicio suelto B")
+        require(blocks[0].tag(1) == "A2" && blocks[1].tag(0) == "B", "etiquetas A2 y B")
+        require(blocks[0].rounds == 3 && blocks[1].rounds == 3 && routine.workSets == 7, "rondas y series de trabajo")
+        let ssSteps = RoutineRun.steps(blocks[0], defaultRest: 120)
+        typealias Step = RoutineRun.Step
+        let expected: [Step] = [.set(item: 0, round: 0), .set(item: 1, round: 0), .rest(seconds: 90),
+                                .set(item: 0, round: 1), .set(item: 1, round: 1), .rest(seconds: 90),
+                                .set(item: 0, round: 2)]
+        require(ssSteps == expected,
+                "superserie: A1, A2 y descanso al acabar la ronda; la tercera ronda solo A1")
+        let singleSteps = RoutineRun.steps(blocks[1], defaultRest: 120)
+        require(singleSteps.count == 5 && singleSteps.last == Step.set(item: 0, round: 2) && singleSteps[1] == Step.rest(seconds: 60),
+                "suelto: descanso entre series, sin descanso al final")
+        require(RoutineRun.steps(SavedRoutine(name: "x", items: [.init(name: "y", sets: 2)]).blocks[0], defaultRest: 75)[1]
+                == Step.rest(seconds: 75), "sin descanso propio: el de Ajustes")
+        require(SavedRoutine.Plan(weights: [10, 8], repMin: 8, repMax: 12).weight(forSet: 5) == 8, "peso de una serie de más: el último")
+        let wire = WatchMessage.encode([routine])
+        require(WatchMessage.decode([SavedRoutine].self, from: wire) == [routine], "rutinas: ida y vuelta en JSON")
+
+        let run = RunModel(routine: routine, defaultRest: 120)
+        require(run.current?.item.name == "Sentadilla goblet" && run.weight == 20 && run.reps == 12,
+                "A1 empieza con el peso de hoy y el tope de reps")
+        require(run.repsDelta == nil && run.weightDelta == nil, "primera serie de hoy: sin +/−")
+        run.reps = 11
+        run.weightIndex = 3   // 22,5 kg en la rejilla
+        run.completeSet()
+        require(run.current?.item.name == "Dominadas" && run.weight == nil, "A2 sin descanso y sin peso")
+        run.completeSet()
+        guard case let .rest(_, total) = run.phase else { fputs("FAIL: descanso tras la ronda\n", stderr); exit(1) }
+        require(total == 90 && run.nextSet?.tag == "A1", "descanso de 90 s y luego A1")
+        run.addRest(30)
+        if case let .rest(_, t) = run.phase { require(t == 120, "+30 s de descanso") }
+        run.endRest()
+        require(run.weight == 22.5 && run.reps == 11, "ronda 2: se queda el peso y las reps que cambiaste")
+        require(run.repsDelta == 0 && run.weightDelta == 0, "ronda 2: igual que la serie anterior")
+        run.reps = 9
+        run.weightIndex = 2
+        require(run.repsDelta == -2 && run.weightDelta == -2.5, "ronda 2: −2 reps y −2,5 kg frente a la anterior")
+        run.reps = 11
+        run.weightIndex = 3
+        run.setRIR(0, 2)
+        require(run.results[0].rir == 2 && run.pendingRIR == [1], "RIR apuntado sale de pendientes")
+        run.completeSet(); run.completeSet(); run.endRest(); run.completeSet()
+        require(run.phase == .blockDone && run.remaining == [1], "fin de la superserie: queda B")
+        require(run.results.count == 5 && run.results.allSatisfy { $0.group == ssA } && run.results[1].restSeconds != nil,
+                "series de la superserie con su grupo y el descanso real")
+        run.start(block: 1)
+        require(run.current?.round == 0 && run.results.count == 5 && run.weight == 20, "calentamiento de B a la mitad del peso")
+        run.completeSet()
+        require(run.results.last?.isWarmup == true && !run.pendingRIR.contains(5), "el calentamiento no pide RIR")
+        run.finishEarly()
+        require(run.phase == .finished && run.canResume, "terminar antes se puede deshacer")
+        run.resume()
+        require(run.phase != .finished, "seguir entrenando vuelve a donde estaba")
+        run.skipBlock()
+        require(run.phase == .finished && run.workSetsDone == 5, "saltar el último bloque termina")
+        let res = run.result(start: t0, end: t0.addingTimeInterval(44 * 60), healthKitID: nil, kcal: 210, avgHR: 120, maxHR: 160)
+        require(res.durationMin == 44 && res.sets.count == 6 && res.routineID == routine.id, "resultado de la sesión")
+        require(WatchMessage.decode(WatchSessionResult.self, from: WatchMessage.encode(res)) == res, "sesión: ida y vuelta en JSON")
+        let byEx = res.byExercise
+        require(byEx.map(\.name) == ["Sentadilla goblet", "Dominadas", "Peso muerto rumano"]
+                && byEx.map(\.sets.count) == [3, 2, 1], "series del reloj agrupadas por ejercicio, en orden")
+        require(byEx[0].group == ssA && byEx[1].group == ssA && byEx[2].group == nil, "la superserie conserva su grupo")
+        require(byEx[0].sets.map(\.reps) == [11, 11, 11] && byEx[1].sets[0].restSeconds != nil,
+                "reps y descanso real de cada serie")
+        require(res.groupRest == [ssA: 90], "descanso de la superserie")
+        var twice = res
+        twice.sets.append(.init(exerciseID: goblet.exerciseID, name: goblet.name, reps: 5))
+        require(twice.byExercise.count == 4, "el mismo ejercicio fuera de la superserie va aparte")
+
         print("OK: \(checks) comprobaciones del motor de entreno")
     }
 }

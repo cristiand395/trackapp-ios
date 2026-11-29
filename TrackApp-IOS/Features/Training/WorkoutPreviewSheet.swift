@@ -19,6 +19,7 @@ struct WorkoutPreviewSheet: View {
     @Environment(\.modelContext) private var context
     @Environment(AppSettings.self) private var settings
     @State private var errorMessage: String?
+    @State private var notice: String?
     @State private var picker: PickerMode?
     @State private var path: [UUID] = []
 
@@ -31,7 +32,7 @@ struct WorkoutPreviewSheet: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    headerFields
+                    if draft.isRoutine { routineFields } else { headerFields }
 
                     if draft.newExerciseCount > 0 { newExercisesBanner }
 
@@ -47,6 +48,10 @@ struct WorkoutPreviewSheet: View {
                     if let errorMessage {
                         Text(errorMessage).font(.body(14)).foregroundStyle(Color.destructive)
                     }
+                    if let notice {
+                        Label(notice, systemImage: "checkmark.circle.fill")
+                            .font(.body(14, weight: .medium)).foregroundStyle(Color.protein)
+                    }
                 }
                 .padding(.horizontal, Metrics.hPadding)
                 .padding(.top, 8)
@@ -56,8 +61,9 @@ struct WorkoutPreviewSheet: View {
             .scrollDismissesKeyboard(.interactively)
             .keyboardDoneToolbar()
             .safeAreaInset(edge: .bottom) {
-                Button(action: save) {
-                    Text(draft.editing == nil ? "Guardar sesión" : "Guardar cambios").font(.body(17, weight: .semibold))
+                Button(action: draft.isRoutine ? saveRoutine : save) {
+                    Text(draft.isRoutine ? "Guardar rutina" : draft.editing == nil ? "Guardar sesión" : "Guardar cambios")
+                        .font(.body(17, weight: .semibold))
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .frame(maxWidth: 280)
@@ -66,7 +72,7 @@ struct WorkoutPreviewSheet: View {
                 .padding(.vertical, 10)
                 .frame(maxWidth: .infinity)
             }
-            .navigationTitle(draft.editing != nil ? "Corregir sesión" : draft.entries.isEmpty ? "Nueva sesión" : draft.autoName)
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar", action: onDiscard) }
@@ -75,8 +81,14 @@ struct WorkoutPreviewSheet: View {
                         Picker("Tipo", selection: $draft.kind) {
                             ForEach(WorkoutKind.allCases) { k in Text(k.label).tag(k) }
                         }
+                        if !draft.isRoutine, !draft.entries.isEmpty {
+                            let from = RoutineStore.shared.routine(draft.routineID)
+                            Button(from.map { "Actualizar rutina «\($0.name)»" } ?? "Guardar como rutina",
+                                   systemImage: "square.and.arrow.down") { saveAsRoutine() }
+                        }
                         Divider()
-                        Button(draft.editing == nil ? "Descartar sesión" : "Descartar cambios", systemImage: "trash", role: .destructive, action: onDiscard)
+                        Button(draft.isRoutine ? "Descartar cambios" : draft.editing == nil ? "Descartar sesión" : "Descartar cambios",
+                               systemImage: "trash", role: .destructive, action: onDiscard)
                     } label: {
                         Image(systemName: "ellipsis")
                     }
@@ -98,7 +110,26 @@ struct WorkoutPreviewSheet: View {
         }
     }
 
+    private var title: String {
+        if draft.isRoutine { return RoutineStore.shared.routine(draft.routineID) == nil ? "Nueva rutina" : "Editar rutina" }
+        if draft.editing != nil { return "Corregir sesión" }
+        return draft.entries.isEmpty ? "Nueva sesión" : draft.autoName
+    }
+
     // MARK: - Cabecera
+
+    /// Rutina guardada: nombre y cómo se usa (sin fecha ni duración).
+    private var routineFields: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            TextField(draft.entries.isEmpty ? "Nombre de la rutina" : draft.autoName, text: $draft.name)
+                .font(.body(17, weight: .semibold))
+                .padding(12)
+                .background(Color.card, in: .rect(cornerRadius: Radius.base))
+            Text("Añade ejercicios y únelos en superseries con ··· › Superserie con el anterior. Los pesos de cada día los pone tu progresión. Se manda sola al Apple Watch.")
+                .font(.body(12)).foregroundStyle(Color.mutedForeground)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
 
     /// Fecha y duración en una línea compacta; el tipo va en el menú "•••".
     private var headerFields: some View {
@@ -236,11 +267,7 @@ struct WorkoutPreviewSheet: View {
                         isNew: e.bankID == nil,
                         onTap: { path.append(block.id) }
                     ) {
-                        Menu {
-                            Button("Quitar de la sesión", systemImage: "trash", role: .destructive) {
-                                draft.removeBlock(block)
-                            }
-                        } label: { EllipsisCircle() }
+                        Menu { blockMenu(block, entry: e) } label: { EllipsisCircle() }
                     }
             }
         }
@@ -252,7 +279,49 @@ struct WorkoutPreviewSheet: View {
         }
     }
 
+    @ViewBuilder
+    private func blockMenu(_ block: WorkoutDraft.Block, entry e: DraftExercise) -> some View {
+        let all = draft.blocks
+        let i = all.firstIndex(of: block) ?? 0
+        if block.isSuperset {
+            Button("Sacar de la superserie", systemImage: "link.badge.plus") { draft.detach(e.id) }
+        } else if i > 0 {
+            Button("Superserie con el anterior", systemImage: "link") { draft.joinWithPrevious(block) }
+        }
+        if i > 0 { Button("Subir", systemImage: "arrow.up") { draft.move(block, by: -1) } }
+        if i < all.count - 1 { Button("Bajar", systemImage: "arrow.down") { draft.move(block, by: 1) } }
+        Divider()
+        Button(draft.isRoutine ? "Quitar de la rutina" : "Quitar de la sesión", systemImage: "trash", role: .destructive) {
+            draft.removeEntry(e.id)
+        }
+    }
+
     // MARK: - Guardar
+
+    private func saveRoutine() {
+        do {
+            RoutineStore.shared.upsert(try draft.asRoutine(context: context))
+            onSaved()
+        } catch {
+            errorMessage = "No se pudo guardar la rutina: \(String(error.localizedDescription.prefix(180)))"
+        }
+    }
+
+    /// La sesión de hoy como rutina nueva (o actualiza la rutina de la que salió).
+    private func saveAsRoutine() {
+        do {
+            var r = try draft.asRoutine(context: context)
+            if let existing = RoutineStore.shared.routine(draft.routineID) { r.name = existing.name } else {
+                r.id = UUID()
+                r.name = draft.autoName
+            }
+            RoutineStore.shared.upsert(r)
+            draft.routineID = r.id
+            notice = "Rutina «\(r.name)» guardada en Entreno › Rutinas."
+        } catch {
+            errorMessage = "No se pudo guardar la rutina: \(String(error.localizedDescription.prefix(180)))"
+        }
+    }
 
     private func save() {
         do {

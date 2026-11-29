@@ -13,12 +13,23 @@
 
 /* Begin PBXFileReference section */
 		A3B9D30E2FF988130093CB66 /* TrackApp-IOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "TrackApp-IOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		A3B9D6012FF988130093CB66 /* TrackAppWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TrackAppWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		A3B9D3102FF988130093CB66 /* TrackApp-IOS */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = "TrackApp-IOS";
+			sourceTree = "<group>";
+		};
+		A3B9D6022FF988130093CB66 /* TrackAppWatch */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TrackAppWatch;
+			sourceTree = "<group>";
+		};
+		A3B9D6032FF988130093CB66 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -33,6 +44,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A3B9D6052FF988130093CB66 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -40,6 +58,8 @@
 			isa = PBXGroup;
 			children = (
 				A3B9D3102FF988130093CB66 /* TrackApp-IOS */,
+				A3B9D6032FF988130093CB66 /* Shared */,
+				A3B9D6022FF988130093CB66 /* TrackAppWatch */,
 				A3B9D30F2FF988130093CB66 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -48,6 +68,7 @@
 			isa = PBXGroup;
 			children = (
 				A3B9D30E2FF988130093CB66 /* TrackApp-IOS.app */,
+				A3B9D6012FF988130093CB66 /* TrackAppWatch.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -69,6 +90,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				A3B9D3102FF988130093CB66 /* TrackApp-IOS */,
+				A3B9D6032FF988130093CB66 /* Shared */,
 			);
 			name = "TrackApp-IOS";
 			packageProductDependencies = (
@@ -77,6 +99,29 @@
 			);
 			productName = "TrackApp-IOS";
 			productReference = A3B9D30E2FF988130093CB66 /* TrackApp-IOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A3B9D6072FF988130093CB66 /* TrackAppWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A3B9D6082FF988130093CB66 /* Build configuration list for PBXNativeTarget "TrackAppWatch" */;
+			buildPhases = (
+				A3B9D6042FF988130093CB66 /* Sources */,
+				A3B9D6052FF988130093CB66 /* Frameworks */,
+				A3B9D6062FF988130093CB66 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A3B9D6022FF988130093CB66 /* TrackAppWatch */,
+				A3B9D6032FF988130093CB66 /* Shared */,
+			);
+			name = TrackAppWatch;
+			packageProductDependencies = (
+			);
+			productName = TrackAppWatch;
+			productReference = A3B9D6012FF988130093CB66 /* TrackAppWatch.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -91,6 +136,9 @@
 				TargetAttributes = {
 					A3B9D30D2FF988130093CB66 = {
 						CreatedOnToolsVersion = 26.6;
+					};
+					A3B9D6072FF988130093CB66 = {
+						CreatedOnToolsVersion = 27.2;
 					};
 				};
 			};
@@ -113,6 +161,7 @@
 			projectRoot = "";
 			targets = (
 				A3B9D30D2FF988130093CB66 /* TrackApp-IOS */,
+				A3B9D6072FF988130093CB66 /* TrackAppWatch */,
 			);
 		};
 /* End PBXProject section */
@@ -125,10 +174,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A3B9D6062FF988130093CB66 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		A3B9D30A2FF988130093CB66 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A3B9D6042FF988130093CB66 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -350,6 +413,74 @@
 			};
 			name = Release;
 		};
+		A3B9D6092FF988130093CB66 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = TrackAppWatch/TrackAppWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "TrackAppWatch-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = TrackApp;
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "TrackApp lee tu pulso y tus kcal activas durante el entreno.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "TrackApp guarda en Salud los entrenos de fuerza que haces con tus rutinas.";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "dev.cristiandavila.track.TrackApp-IOS";
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "dev.cristiandavila.track.TrackApp-IOS.watchkitapp";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		A3B9D60A2FF988130093CB66 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = TrackAppWatch/TrackAppWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "TrackAppWatch-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = TrackApp;
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "TrackApp lee tu pulso y tus kcal activas durante el entreno.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "TrackApp guarda en Salud los entrenos de fuerza que haces con tus rutinas.";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "dev.cristiandavila.track.TrackApp-IOS";
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "dev.cristiandavila.track.TrackApp-IOS.watchkitapp";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -367,6 +498,15 @@
 			buildConfigurations = (
 				A3B9D31A2FF988140093CB66 /* Debug */,
 				A3B9D31B2FF988140093CB66 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A3B9D6082FF988130093CB66 /* Build configuration list for PBXNativeTarget "TrackAppWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A3B9D6092FF988130093CB66 /* Debug */,
+				A3B9D60A2FF988130093CB66 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

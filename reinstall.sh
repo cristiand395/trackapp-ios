@@ -59,4 +59,7 @@ xcrun devicectl device install app --device "$DEVICE" "$APP" 2>&1 | grep -E "App
 echo "▸ Abriendo… (desbloquea el iPhone si falla)"
 xcrun devicectl device process launch --device "$DEVICE" "$BUNDLE" 2>&1 | grep -iE "Launched|Error|Locked" || true
 
+# App del Apple Watch (aparte: si el reloj no está disponible, no bloquea el iPhone).
+tools/install-watch.sh || echo "  · aviso: no se pudo instalar la app del reloj"
+
 echo "✓ Listo."

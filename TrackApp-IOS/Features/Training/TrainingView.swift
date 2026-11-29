@@ -17,6 +17,7 @@ struct TrainingView: View {
 
     @State private var draft: WorkoutDraft?
     @State private var selectedWorkout: Workout?
+    @State private var routineToDelete: SavedRoutine?
     /// Rutinas en curso: viven aquí para no perder las series al salir de la pantalla.
     @State private var routineSessions = Dictionary(uniqueKeysWithValues:
         PresetRoutine.all.map { ($0.id, RoutineSession(routine: $0)) })
@@ -36,6 +37,18 @@ struct TrainingView: View {
                 .buttonStyle(PrimaryButtonStyle())
 
                 SectionHeader("Rutinas")
+                ForEach(RoutineStore.shared.routines) { savedRoutineRow($0) }
+                if let error = RoutineStore.shared.error {
+                    Text(error).font(.body(13)).foregroundStyle(Color.destructive)
+                }
+                Button {
+                    let d = WorkoutDraft(name: "", kind: .fuerza)
+                    d.isRoutine = true
+                    draft = d
+                } label: {
+                    Label("Nueva rutina", systemImage: "plus.rectangle.on.rectangle").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(SecondaryButtonStyle())
                 ForEach(PresetRoutine.all) { r in
                     if let session = routineSessions[r.id] {
                         NavigationLink { PresetRoutineView(session: session) } label: {
@@ -98,6 +111,11 @@ struct TrainingView: View {
         .sheet(item: $draft) { d in
             WorkoutPreviewSheet(draft: d, onSaved: { draft = nil }, onDiscard: { draft = nil })
         }
+        .confirmationDialog("¿Borrar la rutina?", isPresented: Binding(get: { routineToDelete != nil },
+                                                                     set: { if !$0 { routineToDelete = nil } }),
+                            titleVisibility: .visible, presenting: routineToDelete) { r in
+            Button("Borrar «\(r.name)»", role: .destructive) { RoutineStore.shared.delete(r.id) }
+        } message: { _ in Text("Las sesiones que ya hiciste con ella se quedan en el historial.") }
         .sheet(item: $selectedWorkout) { w in
             WorkoutDetailSheet(workout: w,
                                onRepeat: {
@@ -110,6 +128,38 @@ struct TrainingView: View {
                                },
                                onDeleted: { selectedWorkout = nil })
         }
+    }
+
+    /// Rutina guardada: tocar la empieza; ··· para editarla o borrarla.
+    private func savedRoutineRow(_ r: SavedRoutine) -> some View {
+        Button { draft = WorkoutDraft.from(r, context: context) } label: {
+            Card {
+                HStack(spacing: 12) {
+                    Image(systemName: "figure.strengthtraining.traditional")
+                        .font(.body(18)).foregroundStyle(Color.brand)
+                        .frame(width: 40, height: 40)
+                        .background(Color.brand.opacity(0.12), in: .rect(cornerRadius: 12))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(r.name).font(.body(15, weight: .semibold)).foregroundStyle(Color.appForeground)
+                        Text("\(r.blocks.count) bloque\(r.blocks.count == 1 ? "" : "s") · \(r.workSets) series · \(r.summary)")
+                            .font(.body(12)).foregroundStyle(Color.mutedForeground).lineLimit(2)
+                        if WatchLink.shared.watchReady {
+                            Label("En el reloj", systemImage: "applewatch")
+                                .font(.body(11, weight: .medium)).foregroundStyle(Color.brandText)
+                        }
+                    }
+                    Spacer()
+                    Menu {
+                        Button("Empezar", systemImage: "play.fill") { draft = WorkoutDraft.from(r, context: context) }
+                        Button("Editar", systemImage: "pencil") {
+                            draft = WorkoutDraft.from(r, context: context, asTemplate: true)
+                        }
+                        Button("Borrar", systemImage: "trash", role: .destructive) { routineToDelete = r }
+                    } label: { EllipsisCircle() }
+                }
+            }
+        }
+        .buttonStyle(.plain)
     }
 
     private var bodyPhotosSubtitle: String {

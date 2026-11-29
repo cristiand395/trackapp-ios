@@ -97,6 +97,7 @@ struct AppRoot: View {
                 await health.requestAuthorization()
                 await health.refresh() // pesajes cargados ANTES de decidir el objetivo semanal
                 await WatchWorkoutImporter.sync(context: modelContext) // sesiones del Apple Watch
+                WatchLink.shared.start(context: modelContext, settings: settings) // rutinas y series de la app del reloj
                 tryWeeklyGoalUpdate()  // actualización semanal (lunes / nueva semana)
                 QuickActionsUpdater.refresh(context: modelContext, mode: settings.quickActionMode)
                 await NotificationManager.reschedule(settings, lastWeighIn: health.latestWeighIn?.date) // recordatorios locales
