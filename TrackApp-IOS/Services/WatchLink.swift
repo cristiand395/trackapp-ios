@@ -71,7 +71,9 @@ final class WatchLink: NSObject {
         guard watchReady, let context, let settings else { return }
         let prefs = settings.training
         let bank = (try? context.fetch(FetchDescriptor<GymExercise>())) ?? []
-        let routines = RoutineStore.shared.routines.map { Self.withPlans($0, bank: bank, context: context, prefs: prefs) }
+        let store = RoutineStore.shared
+        let routines = ((store.oneOff.map { [$0] } ?? []) + store.routines)
+            .map { Self.withPlans($0, bank: bank, context: context, prefs: prefs) }
         guard let data = WatchMessage.encode(routines) else { return }
         try? WCSession.default.updateApplicationContext([WatchMessage.routinesKey: data,
                                                          WatchMessage.defaultRestKey: prefs.restSeconds])
@@ -140,6 +142,8 @@ final class WatchLink: NSObject {
             do {
                 try Self.save(r, context: context)
                 imported.insert(r.id.uuidString)
+                // La sesión del día ya está hecha: deja de estar en el reloj.
+                if let today = RoutineStore.shared.oneOff, r.routineID == today.id { RoutineStore.shared.setOneOff(nil) }
             } catch {
                 print("WatchLink: no se pudo guardar la sesión del reloj (\(error)).")
                 left.append(data)

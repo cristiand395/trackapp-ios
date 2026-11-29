@@ -81,6 +81,9 @@ struct WorkoutPreviewSheet: View {
                         Picker("Tipo", selection: $draft.kind) {
                             ForEach(WorkoutKind.allCases) { k in Text(k.label).tag(k) }
                         }
+                        if !draft.isRoutine, draft.editing == nil, !draft.entries.isEmpty {
+                            Button("Hacer en el reloj", systemImage: "applewatch") { sendToWatch() }
+                        }
                         if !draft.isRoutine, !draft.entries.isEmpty {
                             let from = RoutineStore.shared.routine(draft.routineID)
                             Button(from.map { "Actualizar rutina «\($0.name)»" } ?? "Guardar como rutina",
@@ -304,6 +307,20 @@ struct WorkoutPreviewSheet: View {
             onSaved()
         } catch {
             errorMessage = "No se pudo guardar la rutina: \(String(error.localizedDescription.prefix(180)))"
+        }
+    }
+
+    /// La sesión de hoy al reloj sin guardarla como rutina: se cierra aquí y las
+    /// series vuelven del reloj al terminar.
+    private func sendToWatch() {
+        do {
+            var r = try draft.asRoutine(context: context)
+            r.id = UUID()
+            r.name = draft.autoName
+            RoutineStore.shared.setOneOff(r)
+            onDiscard()
+        } catch {
+            errorMessage = "No se pudo mandar al reloj: \(String(error.localizedDescription.prefix(180)))"
         }
     }
 

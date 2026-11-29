@@ -335,6 +335,10 @@ struct TrainingEngineRegression {
         require(SavedRoutine.Plan(weights: [10, 8], repMin: 8, repMax: 12).weight(forSet: 5) == 8, "peso de una serie de más: el último")
         let wire = WatchMessage.encode([routine])
         require(WatchMessage.decode([SavedRoutine].self, from: wire) == [routine], "rutinas: ida y vuelta en JSON")
+        require(WatchMessage.decode([SavedRoutine].self, from: wire)?.first?.oneOff == nil, "rutinas guardadas antes: no son de un día")
+        var today = routine
+        today.oneOff = true
+        require(WatchMessage.decode(SavedRoutine.self, from: WatchMessage.encode(today))?.oneOff == true, "sesión del día: ida y vuelta")
 
         let run = RunModel(routine: routine, defaultRest: 120)
         require(run.current?.item.name == "Sentadilla goblet" && run.weight == 20 && run.reps == 12,

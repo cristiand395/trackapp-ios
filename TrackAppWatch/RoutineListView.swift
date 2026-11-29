@@ -75,7 +75,7 @@ private struct RoutineRow: View {
                 .background(Color.fitExercise.opacity(0.22), in: .circle)
             VStack(alignment: .leading, spacing: 2) {
                 Text(routine.name).font(.system(size: 16, weight: .semibold, design: .rounded)).lineLimit(2)
-                Text("\(routine.blocks.count) bloque\(routine.blocks.count == 1 ? "" : "s") · \(routine.workSets) series")
+                Text("\(routine.oneOff == true ? "Hoy · " : "")\(routine.blocks.count) bloque\(routine.blocks.count == 1 ? "" : "s") · \(routine.workSets) series")
                     .font(.system(size: 12)).foregroundStyle(Color.fitSecondary)
             }
         }

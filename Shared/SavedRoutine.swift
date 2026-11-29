@@ -16,6 +16,8 @@ nonisolated struct SavedRoutine: Codable, Identifiable, Equatable, Sendable {
     var name: String
     var updatedAt = Date()
     var items: [Item]
+    /// Sesión de un día (la que prepara el entrenador) mandada al reloj sin guardarla como rutina.
+    var oneOff: Bool?
 
     struct Item: Codable, Identifiable, Equatable, Sendable {
         var id = UUID()

@@ -37,6 +37,7 @@ struct TrainingView: View {
                 .buttonStyle(PrimaryButtonStyle())
 
                 SectionHeader("Rutinas")
+                if let today = RoutineStore.shared.oneOff { oneOffRow(today) }
                 ForEach(RoutineStore.shared.routines) { savedRoutineRow($0) }
                 if let error = RoutineStore.shared.error {
                     Text(error).font(.body(13)).foregroundStyle(Color.destructive)
@@ -127,6 +128,28 @@ struct TrainingView: View {
                                    draft = WorkoutDraft.editing(w, context: context)
                                },
                                onDeleted: { selectedWorkout = nil })
+        }
+    }
+
+    /// Sesión del día mandada al reloj (no es una rutina guardada).
+    private func oneOffRow(_ r: SavedRoutine) -> some View {
+        Card {
+            HStack(spacing: 12) {
+                Image(systemName: "applewatch")
+                    .font(.body(18)).foregroundStyle(Color.brand)
+                    .frame(width: 40, height: 40)
+                    .background(Color.brand.opacity(0.12), in: .rect(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Hoy en el reloj: \(r.name)").font(.body(15, weight: .semibold)).foregroundStyle(Color.appForeground)
+                    Text(WatchLink.shared.watchReady ? r.summary : "Esperando al reloj · \(r.summary)")
+                        .font(.body(12)).foregroundStyle(Color.mutedForeground).lineLimit(2)
+                }
+                Spacer()
+                Menu {
+                    Button("Hacer en el iPhone", systemImage: "iphone") { draft = WorkoutDraft.from(r, context: context) }
+                    Button("Quitar del reloj", systemImage: "xmark", role: .destructive) { RoutineStore.shared.setOneOff(nil) }
+                } label: { EllipsisCircle() }
+            }
         }
     }
 

@@ -16,6 +16,9 @@ final class RoutineStore {
     static let shared = RoutineStore()
 
     private(set) var routines: [SavedRoutine] = []
+    /// Sesión de un día mandada al reloj (ver `SavedRoutine.oneOff`). Se quita sola al hacerla.
+    private(set) var oneOff: SavedRoutine?
+    private static let oneOffKey = "routines.oneOff"
     var error: String?
 
     private static var url: URL {
@@ -23,6 +26,7 @@ final class RoutineStore {
     }
 
     private init() {
+        oneOff = WatchMessage.decode(SavedRoutine.self, from: UserDefaults.standard.data(forKey: Self.oneOffKey))
         guard let data = try? Data(contentsOf: Self.url) else { return }
         if let list = WatchMessage.decode([SavedRoutine].self, from: data) {
             routines = list
@@ -43,6 +47,16 @@ final class RoutineStore {
         for i in r.items.indices { r.items[i].plan = nil }
         if let i = routines.firstIndex(where: { $0.id == r.id }) { routines[i] = r } else { routines.append(r) }
         persist()
+    }
+
+    /// Manda (o quita, con nil) la sesión de un día al reloj. Sustituye a la anterior.
+    func setOneOff(_ routine: SavedRoutine?) {
+        var r = routine
+        r?.oneOff = true
+        if let items = r?.items.indices { for i in items { r?.items[i].plan = nil } }
+        oneOff = r
+        UserDefaults.standard.set(r.flatMap { WatchMessage.encode($0) }, forKey: Self.oneOffKey)
+        WatchLink.shared.publish()
     }
 
     func delete(_ id: UUID) {

@@ -47,5 +47,7 @@ APP="$(xcodebuild -project TrackApp-IOS.xcodeproj -scheme TrackAppWatch -configu
 [ -d "$APP" ] || { echo "✗ No se encontró $APP"; exit 1; }
 
 echo "▸ Instalando en el reloj…"
-xcrun devicectl device install app --device "$WATCH" "$APP" 2>&1 | grep -E "App installed|Error" || true
+INSTALL="$(xcrun devicectl device install app --device "$WATCH" "$APP" 2>&1 || true)"
+echo "$INSTALL" | grep -E "App installed|ERROR|Error" | head -2
+echo "$INSTALL" | grep -q "App installed" || { echo "✗ No se instaló en el reloj (¿dormido o lejos del Mac? despiértalo y repite)"; exit 1; }
 echo "✓ Reloj listo."
