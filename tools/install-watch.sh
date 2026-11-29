@@ -3,11 +3,11 @@
 #   tools/install-watch.sh            (busca el reloj solo)
 #   tools/install-watch.sh <UDID>     (un reloj concreto)
 #
-# La app del reloj no va dentro de la del iPhone: así reinstall.sh no falla si el
-# reloj no está registrado para firmar. Requisitos la primera vez: modo desarrollador
-# activado en el reloj (Ajustes › Privacidad y seguridad) y el reloj visible en
-# Xcode › Devices (se conecta a través del iPhone). Caduca a los 7 días, como la del
-# iPhone: reinstall.sh la reinstala al final si encuentra el reloj.
+# La app del reloj también va dentro de la del iPhone (sin eso el iPhone no la
+# reconoce y no le manda las rutinas); esto la instala directamente en el reloj.
+# Requisitos la primera vez: modo desarrollador activado en el reloj (Ajustes ›
+# Privacidad y seguridad) y el reloj vinculado con el Mac desde el propio reloj.
+# Caduca a los 7 días, como la del iPhone: reinstall.sh la reinstala al final.
 set -e
 set -o pipefail
 cd "$(dirname "$0")/.."
