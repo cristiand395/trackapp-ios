@@ -77,7 +77,7 @@ enum CoachDomain: String, CaseIterable, Identifiable {
         switch self {
         case .general: "Hola, soy tu coach. Veo tu nutrición, entreno, descanso y piel — pregúntame lo que quieras."
         case .nutrition: "Coach de nutrición al habla. ¿Recetas, macros, objetivo, despensa?"
-        case .training: "Coach de entreno listo. ¿Progresión, volumen, dudas de la sesión de hoy?"
+        case .training: "Coach de entreno listo. ¿Progresión, volumen, dudas de la sesión de hoy? Para registrar una sesión, escríbeme lo que hiciste (ej: press banca 4x10 con 40 kg, dominadas 3x8) y pulsa «Registrar como entreno»."
         case .skin: "Coach de piel aquí. Recuerda: acompaño tu rutina del dermatólogo, no la sustituyo. ¿En qué te ayudo?"
         }
     }

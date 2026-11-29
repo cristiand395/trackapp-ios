@@ -57,7 +57,7 @@ struct WorkoutPreviewSheet: View {
             .keyboardDoneToolbar()
             .safeAreaInset(edge: .bottom) {
                 Button(action: save) {
-                    Text("Guardar sesión").font(.body(17, weight: .semibold))
+                    Text(draft.editing == nil ? "Guardar sesión" : "Guardar cambios").font(.body(17, weight: .semibold))
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .frame(maxWidth: 280)
@@ -66,7 +66,7 @@ struct WorkoutPreviewSheet: View {
                 .padding(.vertical, 10)
                 .frame(maxWidth: .infinity)
             }
-            .navigationTitle(draft.entries.isEmpty ? "Nueva sesión" : draft.autoName)
+            .navigationTitle(draft.editing != nil ? "Corregir sesión" : draft.entries.isEmpty ? "Nueva sesión" : draft.autoName)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar", action: onDiscard) }
@@ -76,7 +76,7 @@ struct WorkoutPreviewSheet: View {
                             ForEach(WorkoutKind.allCases) { k in Text(k.label).tag(k) }
                         }
                         Divider()
-                        Button("Descartar sesión", systemImage: "trash", role: .destructive, action: onDiscard)
+                        Button(draft.editing == nil ? "Descartar sesión" : "Descartar cambios", systemImage: "trash", role: .destructive, action: onDiscard)
                     } label: {
                         Image(systemName: "ellipsis")
                     }
@@ -280,9 +280,13 @@ struct ExercisePickerSheet: View {
     @State private var errorMessage: String?
     @State private var duplicate: DuplicatePrompt?
     @State private var selected: [DraftExercise] = []
+    /// Solo lo que se puede hacer con el material del sitio activo.
+    @State private var onlyHere = true
 
     var body: some View {
+        let place = settings.training.activePlace
         let filtered = GymExercise.search(search, in: exercises)   // una vez por render
+            .filter { ex in !onlyHere || place?.allows(ex.equipment, extra: ex.extraEquipment) ?? true }
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -297,6 +301,13 @@ struct ExercisePickerSheet: View {
                         .padding(12)
                         .background(Color.card, in: .rect(cornerRadius: Radius.base))
                         .overlay(RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.hairline))
+                    if let place {
+                        Button { onlyHere.toggle() } label: {
+                            Label(onlyHere ? "Solo lo que hay en \(place.name)" : "Todo el banco",
+                                  systemImage: onlyHere ? "mappin.and.ellipse" : "square.grid.2x2")
+                        }
+                        .buttonStyle(ChipButtonStyle(selected: onlyHere))
+                    }
 
                     if !filtered.isEmpty {
                         Card(padding: 0) {

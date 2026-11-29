@@ -17,14 +17,19 @@ struct ExerciseBankView: View {
     @State private var isMatching = false
     @State private var errorMessage: String?
     @State private var editing: GymExercise?
+    @State private var detail: GymExercise?
     @State private var pendingDelete: GymExercise?
     @State private var duplicate: DuplicatePrompt?
     @State private var groupFilter: MuscleGroup?
     @State private var equipmentFilter: Equipment?
+    @State private var onlyHere = false
+    @Environment(AppSettings.self) private var settings
 
     private var filtered: [GymExercise] {
-        GymExercise.search(search, in: exercises).filter { ex in
-            (groupFilter == nil || ex.primaryMuscles.contains { $0.group == groupFilter })
+        let place = settings.training.activePlace
+        return GymExercise.search(search, in: exercises).filter { ex in
+            (!onlyHere || place?.allows(ex.equipment, extra: ex.extraEquipment) ?? true)
+                && (groupFilter == nil || ex.primaryMuscles.contains { $0.group == groupFilter })
                 && (equipmentFilter == nil || ex.equipment == equipmentFilter
                     || ex.extraEquipment.contains { $0 == equipmentFilter })
         }
@@ -137,6 +142,7 @@ struct ExerciseBankView: View {
         .sheet(item: $editing) { ex in
             ExerciseEditorSheet(exercise: ex, onDone: { editing = nil })
         }
+        .sheet(item: $detail) { ex in ExerciseDetailSheet(exercise: ex) }
         .confirmationDialog(
             pendingDelete.map { "¿Borrar «\($0.name)»? El historial de sesiones se conserva." } ?? "",
             isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
@@ -168,6 +174,12 @@ struct ExerciseBankView: View {
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
+                    if let place = settings.training.activePlace {
+                        Button { onlyHere.toggle() } label: {
+                            Label("Solo \(place.name)", systemImage: "mappin.and.ellipse")
+                        }
+                        .buttonStyle(ChipButtonStyle(selected: onlyHere))
+                    }
                     Button("Cualquier equipo") { equipmentFilter = nil }
                         .buttonStyle(ChipButtonStyle(selected: equipmentFilter == nil))
                     ForEach(usedEquipment) { e in
@@ -182,7 +194,7 @@ struct ExerciseBankView: View {
     }
 
     private func row(_ ex: GymExercise) -> some View {
-        Button { editing = ex } label: {
+        Button { detail = ex } label: {
             HStack(spacing: 12) {
                 Image(systemName: ex.kind.icon)
                     .font(.body(15))

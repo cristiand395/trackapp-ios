@@ -264,6 +264,8 @@ struct ExportSnapshot: Codable {
         var activeKcal: Int?
         var avgHeartRate: Int?
         var maxHeartRate: Int?
+        /// Marcas de la clase (AMRAP, por tiempo…).
+        var classResults: [ClassResult]?
 
         init(_ w: Workout) {
             id = w.id; date = w.date; name = w.name; kind = w.kindRaw
@@ -271,6 +273,8 @@ struct ExportSnapshot: Codable {
             sets = w.sets.sorted { $0.order < $1.order }.map { SetDTO($0) }
             healthKitID = w.healthKitID; watchActivity = w.watchActivity
             activeKcal = w.activeKcal; avgHeartRate = w.avgHeartRate; maxHeartRate = w.maxHeartRate
+            let results = w.classResults
+            classResults = results.isEmpty ? nil : results
         }
     }
 
@@ -288,6 +292,8 @@ struct ExportSnapshot: Codable {
         var supersetGroup: String?
         var plannedRestSeconds: Int?
         var restSeconds: Int?
+        /// Método de la serie (escalera, piramide, restPause, drop); nil = normal.
+        var setStyle: String?
 
         init(_ s: WorkoutSetEntry) {
             order = s.order; exerciseID = s.exerciseID; exerciseName = s.exerciseName
@@ -295,7 +301,7 @@ struct ExportSnapshot: Codable {
             isWarmup = s.isWarmup
             tempo = [s.tempoEccentric, s.tempoPauseBottom, s.tempoConcentric, s.tempoPauseTop]
             eccentricMode = s.eccentricModeRaw; supersetGroup = s.supersetGroup
-            plannedRestSeconds = s.plannedRestSeconds; restSeconds = s.restSeconds
+            plannedRestSeconds = s.plannedRestSeconds; restSeconds = s.restSeconds; setStyle = s.setStyleRaw
         }
     }
 

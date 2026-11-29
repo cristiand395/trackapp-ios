@@ -17,6 +17,8 @@ struct SetLog: Equatable {
     var reps: Int?
     var seconds: Int?
     var weightKg: Double?
+    /// Reps en reserva que dijiste tras la serie.
+    var rir: Int?
 }
 
 @Observable
@@ -36,6 +38,14 @@ final class RoutineSession {
     private(set) var isSaving = false
     /// Texto del aviso al terminar (guardado o error).
     var finishMessage: String?
+
+    /// Historial de cada ejercicio de la rutina (por id del ejercicio), para el objetivo de hoy.
+    private(set) var history: [String: [ExerciseProgression.Session]] = [:]
+    /// Variantes del escalón siguiente de cada ejercicio (escaleras de habilidad).
+    private(set) var nextStep: [String: [GymExercise]] = [:]
+    /// Sitio donde entrenas (su material redondea los pesos) y si es semana de descarga.
+    private(set) var place: GymPlace?
+    private(set) var deloadWeek = false
 
     /// Segundos de cada lado en la serie cronometrada en curso.
     private var sideSeconds: [Int] = []
@@ -83,9 +93,61 @@ final class RoutineSession {
         if let v = picked[ex.id] { return v }
         let last = done(ex).last
         switch ex.target {
-        case .reps(let r): return last?.reps ?? r.lowerBound
-        case .seconds(let r): return last?.seconds ?? r.lowerBound
+        case .reps(let r):
+            // Lo de la serie anterior; si no, lo que hiciste en esa serie la última vez.
+            let previous = history[ex.id]?.last?.sets.compactMap(\.reps).dropFirst(done(ex).count).first
+            return last?.reps ?? previous ?? r.lowerBound
+        case .seconds(let r): return last?.seconds ?? target(ex)?.holdSeconds ?? r.lowerBound
         }
+    }
+
+    /// Carga el historial de cada ejercicio para calcular el objetivo de hoy.
+    func loadHistory(context: ModelContext, prefs: TrainingPreferences) {
+        place = prefs.activePlace
+        deloadWeek = DeloadAdvisor.isDeloadWeek(.now, deloadWeekStart: prefs.deloadWeekStart)
+        let all = (try? context.fetch(FetchDescriptor<GymExercise>())) ?? []
+        for ex in routine.exercises where !routine.isWarmup(ex.id) {
+            guard let bank = try? WorkoutDraft.exactName(ex.bank.name, context: context) else { continue }
+            history[ex.id] = TrainingHistory.sessions(exerciseID: bank.id, context: context)
+            nextStep[ex.id] = TrainingHistory.nextStep(seedID: bank.seedID, bank: all, place: place)
+        }
+    }
+
+    /// Pesos que se pueden montar en el sitio para ese ejercicio.
+    func grid(_ ex: PresetRoutine.Exercise) -> [Double]? {
+        // `usesWeight` = kg por mancuerna, aunque el ejercicio del banco diga otro equipo.
+        LoadGrid.weights(equipment: ex.usesWeight ? .mancuernas : ex.bank.equipment, exerciseID: nil,
+                         isBodyweight: !ex.usesWeight && ex.weighted != nil, at: place)
+    }
+
+    /// Objetivo de hoy (nil en el calentamiento o sin historial cargado).
+    func target(_ ex: PresetRoutine.Exercise) -> ExerciseProgression.Target? {
+        guard !routine.isWarmup(ex.id), let sessions = history[ex.id] else { return nil }
+        let range: ClosedRange<Int>
+        switch ex.target {
+        case .reps(let r): range = r
+        case .seconds(let r): range = r
+        }
+        return ExerciseProgression.next(history: sessions,
+                                        rule: .init(repMin: range.lowerBound, repMax: range.upperBound, sets: ex.sets),
+                                        grid: usesWeight(ex) ? grid(ex) : nil, increment: 2.5, deloadWeek: deloadWeek)
+    }
+
+    /// Sube o baja el peso al siguiente que se puede montar en el sitio.
+    func stepWeight(_ ex: PresetRoutine.Exercise, up: Bool) {
+        let kg = weight(ex)
+        pickedWeight[ex.id] = LoadGrid.step(kg, up: up, grid: grid(ex), increment: 2.5) ?? kg
+    }
+
+    func canStepWeight(_ ex: PresetRoutine.Exercise, up: Bool) -> Bool {
+        LoadGrid.step(weight(ex), up: up, grid: grid(ex), increment: 2.5) != nil
+    }
+
+    /// Reps en reserva de la última serie hecha.
+    func setRIR(_ ex: PresetRoutine.Exercise, _ rir: Int?) {
+        guard var list = logs[ex.id], !list.isEmpty else { return }
+        list[list.count - 1].rir = rir
+        logs[ex.id] = list
     }
 
     /// Se apunta peso: ejercicios con mancuerna, o corporales con la opción de peso activada.
@@ -93,9 +155,14 @@ final class RoutineSession {
         ex.usesWeight || (ex.weighted != nil && weightedOn.contains(ex.id))
     }
 
-    /// Peso del selector: lo elegido, si no lo de la última serie, si no lo del último entreno.
+    /// Peso del selector: lo elegido; si hoy toca subir serie a serie, el de esa serie;
+    /// si no, lo de la serie anterior, el objetivo de hoy o lo del último entreno.
     func weight(_ ex: PresetRoutine.Exercise) -> Double {
-        pickedWeight[ex.id] ?? done(ex).last?.weightKg ?? lastWeights[ex.bank.name] ?? 5
+        if let picked = pickedWeight[ex.id] { return picked }
+        let t = usesWeight(ex) ? target(ex) : nil
+        if let t, t.heavySets != nil, let w = t.weight(forSet: done(ex).count) { return w }
+        return done(ex).last?.weightKg ?? t?.weightKg ?? lastWeights[ex.bank.name]
+            ?? grid(ex)?.first ?? 5
     }
 
     /// Carga el último peso usado en cada ejercicio, para empezar donde lo dejaste.
@@ -237,7 +304,8 @@ final class RoutineSession {
                 let bank = try bankExercise(ex.bank, context: context)
                 var entry = DraftExercise(bank: bank)
                 let warmup = routine.isWarmup(ex.id)
-                entry.sets = sets.map { DraftSet(reps: $0.reps, weightKg: $0.weightKg, holdSeconds: $0.seconds, isWarmup: warmup) }
+                entry.sets = sets.map { DraftSet(reps: $0.reps, weightKg: $0.weightKg, holdSeconds: $0.seconds,
+                                                 isWarmup: warmup, rir: $0.rir) }
                 draft.entries.append(entry)
             }
             let workSets = draft.entries.flatMap(\.sets).filter { !$0.isWarmup }.count

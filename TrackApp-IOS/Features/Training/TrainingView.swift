@@ -2,8 +2,8 @@
 //  TrainingView.swift
 //  TrackApp-IOS
 //
-//  Pestaña "Entreno": pasos, registro de sesión (resumen por texto con IA, manual
-//  o repetir última), historial y banco de ejercicios propio.
+//  Pestaña "Entreno": rutinas, volumen por músculo, historial y banco de ejercicios.
+//  Las sesiones se registran desde el coach de entreno (texto con IA, manual o repetir).
 //
 
 import SwiftUI
@@ -11,42 +11,29 @@ import SwiftData
 
 struct TrainingView: View {
     @Environment(\.modelContext) private var context
-    @Environment(HealthMetricsStore.self) private var health
 
     @Query(sort: \Workout.date, order: .reverse) private var workouts: [Workout]
     @Query private var exercises: [GymExercise]
 
-    /// Sube al guardar una sesión: vacía el texto del resumen.
-    @State private var summaryResets = 0
-    @State private var isAnalyzing = false
-    @State private var errorMessage: String?
     @State private var draft: WorkoutDraft?
     @State private var selectedWorkout: Workout?
     /// Rutinas en curso: viven aquí para no perder las series al salir de la pantalla.
     @State private var routineSessions = Dictionary(uniqueKeysWithValues:
         PresetRoutine.all.map { ($0.id, RoutineSession(routine: $0)) })
 
-    /// Objetivo de pasos para la recomposición (palanca NEAT).
-    private let stepsTarget = 8000
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
                 header
-                stepsCard
+                PlacePickerChip()
+                DeloadCard(workouts: workouts)
 
-                SectionHeader("Registrar sesión")
-                SummaryCard(isAnalyzing: isAnalyzing, resetToken: summaryResets, onAnalyze: analyzeSummary)
-                actionButtons
-
-                if let errorMessage {
-                    Text(errorMessage)
-                        .font(.body(13))
-                        .foregroundStyle(Color.destructive)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12)
-                        .background(Color.destructive.opacity(0.10), in: .rect(cornerRadius: Radius.base))
+                // Entreno libre: eliges los ejercicios del banco y apuntas las series.
+                Button { draft = WorkoutDraft(name: "Entreno", kind: .fuerza) } label: {
+                    Label("Nuevo entreno", systemImage: "plus")
+                        .frame(maxWidth: .infinity)
                 }
+                .buttonStyle(PrimaryButtonStyle())
 
                 SectionHeader("Rutinas")
                 ForEach(PresetRoutine.all) { r in
@@ -66,6 +53,38 @@ struct TrainingView: View {
                     historyList
                 }
 
+                SectionHeader("Progreso")
+                NavigationLink { BodyPhotosView() } label: {
+                    Card {
+                        HStack(spacing: 12) {
+                            Image(systemName: "person.crop.rectangle.stack").font(.body(20)).foregroundStyle(Color.brand)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Fotos del cuerpo").font(.body(16, weight: .semibold)).foregroundStyle(Color.appForeground)
+                                Text(bodyPhotosSubtitle).font(.body(13)).foregroundStyle(Color.mutedForeground)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(Color.mutedForeground)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+
+                NavigationLink { StrengthView() } label: {
+                    Card {
+                        HStack(spacing: 12) {
+                            Image(systemName: "chart.bar.xaxis").font(.body(20)).foregroundStyle(Color.brand)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Nivel y equilibrio").font(.body(16, weight: .semibold)).foregroundStyle(Color.appForeground)
+                                Text("Tu 1RM estimado frente a tu peso y entre levantamientos")
+                                    .font(.body(13)).foregroundStyle(Color.mutedForeground)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(Color.mutedForeground)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+
                 SectionHeader("Mi banco")
                 bankLink
             }
@@ -75,15 +94,9 @@ struct TrainingView: View {
             .padding(.vertical, 20)
         }
         .screenBackground()
-        .scrollDismissesKeyboard(.interactively)
-        .keyboardDoneToolbar()
+        // "Nuevo entreno", y "Repetir" o "Corregir" desde el detalle de una sesión del historial.
         .sheet(item: $draft) { d in
-            WorkoutPreviewSheet(draft: d,
-                                onSaved: {
-                                    draft = nil
-                                    summaryResets += 1
-                                },
-                                onDiscard: { draft = nil })
+            WorkoutPreviewSheet(draft: d, onSaved: { draft = nil }, onDiscard: { draft = nil })
         }
         .sheet(item: $selectedWorkout) { w in
             WorkoutDetailSheet(workout: w,
@@ -91,11 +104,21 @@ struct TrainingView: View {
                                    selectedWorkout = nil
                                    draft = WorkoutDraft.repeating(w, context: context)
                                },
+                               onEdit: {
+                                   selectedWorkout = nil
+                                   draft = WorkoutDraft.editing(w, context: context)
+                               },
                                onDeleted: { selectedWorkout = nil })
         }
     }
 
-    // MARK: - Header + pasos
+    private var bodyPhotosSubtitle: String {
+        guard let n = BodyPhotoStore.daysSinceLast() else { return "De frente, perfil y espaldas cada 4 semanas" }
+        if n >= BodyPhotoStore.intervalDays { return "Hace \(n) días: toca sesión" }
+        return n == 0 ? "Sesión de hoy hecha" : "Última sesión hace \(n) días"
+    }
+
+    // MARK: - Header
 
     private var header: some View {
         HStack(alignment: .top) {
@@ -103,7 +126,7 @@ struct TrainingView: View {
                 Text("ENTRENO")
                     .font(.body(12, weight: .medium)).tracking(1.2)
                     .foregroundStyle(Color.mutedForeground)
-                Text("Fuerza y movimiento")
+                Text("Entrenamiento")
                     .font(.display(30))
                     .foregroundStyle(Color.appForeground)
             }
@@ -116,81 +139,6 @@ struct TrainingView: View {
                     .background(Color.card, in: .circle)
             }
             .accessibilityLabel("Ajustes del entrenamiento")
-        }
-    }
-
-    private var stepsCard: some View {
-        let today = health.stepsToday() ?? 0
-        let avg = health.avgSteps7d()
-        let progress = min(1, Double(today) / Double(stepsTarget))
-        return Card {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Label("Pasos hoy", systemImage: "figure.walk")
-                        .font(.body(13, weight: .medium))
-                        .foregroundStyle(Color.mutedForeground)
-                    Spacer()
-                    if let avg {
-                        Text("media 7d: \(Fmt.int(avg))")
-                            .font(.body(12)).foregroundStyle(Color.mutedForeground)
-                    }
-                }
-                HStack(alignment: .lastTextBaseline, spacing: 6) {
-                    Text(Fmt.int(today))
-                        .font(.display(28)).monospacedDigit()
-                        .foregroundStyle(progress >= 1 ? Color.protein : Color.appForeground)
-                    Text("/ \(Fmt.int(stepsTarget))")
-                        .font(.body(14)).foregroundStyle(Color.mutedForeground)
-                }
-                ProgressView(value: progress)
-                    .tint(progress >= 1 ? Color.protein : Color.brand)
-                Text("El NEAT (pasos) es tu palanca nº1 para que lo que ganes sea magro.")
-                    .font(.body(11)).foregroundStyle(Color.mutedForeground)
-            }
-        }
-    }
-
-    // MARK: - Registro
-
-    private var actionButtons: some View {
-        HStack(spacing: 10) {
-            Button {
-                draft = WorkoutDraft(name: "Entreno", kind: .fuerza)
-            } label: {
-                Label("Manual", systemImage: "plus")
-            }
-            .buttonStyle(SecondaryButtonStyle())
-
-            if let last = workouts.first(where: { !($0.isFromWatch && $0.sets.isEmpty) }) {
-                Button {
-                    draft = WorkoutDraft.repeating(last, context: context)
-                } label: {
-                    Label("Repetir último", systemImage: "arrow.counterclockwise")
-                }
-                .buttonStyle(SecondaryButtonStyle())
-            }
-        }
-    }
-
-    private func analyzeSummary(_ summary: String) {
-        errorMessage = nil
-        guard let gemini = GeminiClient.fromKeychain() else {
-            errorMessage = GeminiError.missingKey.errorDescription
-            return
-        }
-        let text = summary.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        isAnalyzing = true
-        let known = GymExercise.promptList(exercises)
-        Task {
-            do {
-                let parse = try await gemini.parseWorkout(text: text, knownExercises: known)
-                draft = WorkoutDraft.fromParse(parse, context: context)
-            } catch {
-                errorMessage = (error as? GeminiError)?.errorDescription
-                    ?? "No se pudo analizar: \(String(error.localizedDescription.prefix(180)))"
-            }
-            isAnalyzing = false
         }
     }
 
@@ -244,6 +192,9 @@ struct TrainingView: View {
         if workSets > 0 { parts.append("\(workSets) series") }
         if let d = w.durationMin { parts.append("\(d) min") }
         if let k = w.activeKcal { parts.append("\(k) kcal") }
+        if let score = w.classResults.lazy.compactMap({ r in r.score.map { "\(r.format.label) \($0)" } }).first {
+            parts.append(score)
+        }
         if w.isFromWatch { parts.append("⌚︎") }
         return parts.joined(separator: " · ")
     }
@@ -278,50 +229,12 @@ struct TrainingView: View {
     }
 }
 
-// MARK: - Resumen de la sesión
-
-/// El texto vive aquí y no en TrainingView: así cada tecla repinta solo esta
-/// tarjeta, no el volumen semanal ni el historial.
-private struct SummaryCard: View {
-    let isAnalyzing: Bool
-    let resetToken: Int
-    var onAnalyze: (String) -> Void
-
-    @State private var text = ""
-
-    var body: some View {
-        Card {
-            VStack(alignment: .leading, spacing: 10) {
-                ZStack(alignment: .topLeading) {
-                    if text.isEmpty {
-                        Text("Ej: press banca 4x10 con 40kg, jalón 3x12 con 50, fondos en anillas 4x8, colgadas 3 de 30 seg…")
-                            .font(.body(14))
-                            .foregroundStyle(Color.mutedForeground)
-                            .padding(.horizontal, 5).padding(.vertical, 8)
-                    }
-                    TextEditor(text: $text)
-                        .font(.body(14))
-                        .frame(minHeight: 84)
-                        .scrollContentBackground(.hidden)
-                }
-                Button { onAnalyze(text) } label: {
-                    Label(isAnalyzing ? "Analizando…" : "Analizar con IA", systemImage: "sparkles")
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(isAnalyzing || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                Text("Escribe (o dicta 🎙️) tu resumen al terminar: la IA lo estructura y cruza con tu banco.")
-                    .font(.body(11)).foregroundStyle(Color.mutedForeground)
-            }
-        }
-        .onChange(of: resetToken) { text = "" }
-    }
-}
-
 // MARK: - Detalle de sesión guardada
 
 struct WorkoutDetailSheet: View {
     let workout: Workout
     var onRepeat: () -> Void
+    var onEdit: () -> Void
     var onDeleted: () -> Void
 
     @Environment(\.modelContext) private var context
@@ -363,6 +276,10 @@ struct WorkoutDetailSheet: View {
 
                     if workout.kind == .movilidad && groups.isEmpty {
                         mobilitySummary
+                    }
+
+                    if workout.kind != .movilidad {
+                        ClassResultsCard(workout: workout)
                     }
 
                     let shares = SessionSummary.groupShares(groups.map { g in
@@ -409,6 +326,7 @@ struct WorkoutDetailSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Listo") { onDeleted() } }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
+                        Button("Corregir sesión", systemImage: "pencil") { onEdit() }
                         Button("Borrar sesión", systemImage: "trash", role: .destructive) { confirmDelete = true }
                     } label: { Image(systemName: "ellipsis") }
                 }
@@ -444,7 +362,7 @@ struct WorkoutDetailSheet: View {
                     watchStat("FC máx.", workout.maxHeartRate.map { "\($0)" })
                 }
                 if noSets {
-                    Text("El reloj no sabe qué ejercicios hiciste. Si quieres seguir tu fuerza, escribe el resumen en Registrar sesión: las series se guardan dentro de esta sesión.")
+                    Text("El reloj no sabe qué ejercicios hiciste. Para seguir tu fuerza, añádelos en ··· › Corregir sesión; si fue un WOD, apunta abajo su marca.")
                         .font(.body(12))
                         .foregroundStyle(Color.mutedForeground)
                         .fixedSize(horizontal: false, vertical: true)

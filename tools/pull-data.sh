@@ -50,6 +50,8 @@ if [[ "$CHECK" != "ok" ]]; then
 fi
 # Almacenes apartados por una migración fallida (ver TrackApp_IOSApp.swift).
 [[ -d "$TMP/raw/StoreBackups" ]] && mv "$TMP/raw/StoreBackups" "$TMP/StoreBackups"
+# Fotos del cuerpo: una sola carpeta acumulada, sin --delete.
+[[ -d "$TMP/raw/BodyPhotos" ]] && rsync -a "$TMP/raw/BodyPhotos/" "$ROOT/BodyPhotos/"
 rm -rf "$TMP/raw"
 
 DAY="date(ZLOGGEDAT+978307200,'unixepoch','localtime')"

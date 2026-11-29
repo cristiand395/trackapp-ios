@@ -15,6 +15,10 @@ struct SetTable: View {
     let entry: DraftExercise
     @Binding var selected: UUID?
     @Binding var editing: Editing?
+    /// Objetivo de hoy: rellena los huecos vacíos como pista.
+    var target: ExerciseProgression.Target? = nil
+    /// Series de trabajo anteriores de este ejercicio, para marcar récords.
+    var prior: [ExerciseRecords.Point] = []
 
     struct Editing: Identifiable {
         let entryID: UUID
@@ -51,19 +55,41 @@ struct SetTable: View {
         .foregroundStyle(Color.mutedForeground)
     }
 
+    /// Récords que bate la serie `i` frente al historial y a las series anteriores de hoy.
+    private func records(_ i: Int, _ s: DraftSet) -> [ExerciseRecords.Kind] {
+        guard !s.isWarmup, let reps = s.reps, reps > 0 else { return [] }
+        let earlier = entry.sets[..<i].filter { !$0.isWarmup }.compactMap { d -> ExerciseRecords.Point? in
+            guard let r = d.reps, r > 0 else { return nil }
+            return ExerciseRecords.Point(weightKg: d.weightKg ?? 0, reps: r)
+        }
+        return ExerciseRecords.records(.init(weightKg: s.weightKg ?? 0, reps: reps), against: prior + earlier)
+    }
+
     private func row(_ i: Int, _ s: DraftSet) -> some View {
         let active = s.id == activeID
         // Las de calentamiento no cuentan: la primera efectiva es la 1.
-        let number = entry.sets[..<i].filter { !$0.isWarmup }.count + 1
+        let workIndex = entry.sets[..<i].filter { !$0.isWarmup }.count
+        let number = workIndex + 1
+        let trophies = records(i, s)
+        let repsHint = s.style != .normal || entry.sets.contains(where: { $0.style != .normal }) ? "fallo" : target?.reps.map { $0.lowerBound == $0.upperBound ? "\($0.lowerBound)" : "\($0.lowerBound)-\($0.upperBound)" }
+        let kgHint = target?.weight(forSet: workIndex).map(PlateCalculator.kg)
+        let holdHint = target?.holdSeconds.map(String.init)
         return HStack(spacing: 12) {
             Button {
                 selected = s.id
                 editing = Editing(entryID: entry.id, setID: s.id, number: number)
             } label: {
-                VStack(spacing: 0) {
+                VStack(spacing: 1) {
                     Text(s.isWarmup ? "C" : "\(number)")
                         .font(.body(17, weight: .semibold))
-                    if s.tempo != nil || s.eccentricMode != .normal || s.restSeconds != nil {
+                    if !trophies.isEmpty {
+                        Image(systemName: "trophy.fill").font(.body(10)).foregroundStyle(Color.carbs)
+                    } else if s.style != .normal {
+                        Text(s.style.short).font(.body(8, weight: .bold)).foregroundStyle(Color.brandText)
+                    } else if let rir = s.rir {
+                        Text("RIR \(rir == 4 ? "4+" : "\(rir)")").font(.body(8, weight: .bold))
+                            .foregroundStyle(RIRPicker.color(rir))
+                    } else if s.tempo != nil || s.eccentricMode != .normal || s.restSeconds != nil {
                         Circle().fill(Color.brand).frame(width: 5, height: 5).padding(.top, 3)
                     }
                 }
@@ -74,11 +100,15 @@ struct SetTable: View {
                     .strokeBorder(active ? Color.hairline : .clear, lineWidth: 1))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(trophies.isEmpty ? "Serie \(number)" : "Serie \(number), récord: " + trophies.map(\.label).joined(separator: ", "))
 
-            cell(BigNumberField(label: "", decimal: false, value: intBinding(s.id, \.reps)), active: active)
-            cell(BigNumberField(label: "", decimal: true, value: binding(s.id, \.weightKg)), active: active)
+            cell(BigNumberField(label: "", decimal: false, value: intBinding(s.id, \.reps),
+                                placeholder: s.isWarmup ? "–" : s.plannedReps.map(String.init) ?? repsHint ?? "–"), active: active)
+            cell(BigNumberField(label: "", decimal: true, value: binding(s.id, \.weightKg),
+                                placeholder: s.isWarmup ? "–" : kgHint ?? "–"), active: active)
             if showsHold {
-                cell(BigNumberField(label: "", decimal: false, value: intBinding(s.id, \.holdSeconds)), active: active)
+                cell(BigNumberField(label: "", decimal: false, value: intBinding(s.id, \.holdSeconds),
+                                    placeholder: s.isWarmup ? "–" : holdHint ?? "–"), active: active)
             }
         }
         .simultaneousGesture(TapGesture().onEnded { selected = s.id })

@@ -23,6 +23,7 @@ struct CoachView: View {
     @Query private var pantryItems: [PantryItem]
     @Query private var savedMeals: [SavedMeal]
     @Query(sort: \Workout.date, order: .reverse) private var workouts: [Workout]
+    @Query private var exercises: [GymExercise]
     @Query(sort: \SkinDayLog.date, order: .reverse) private var skinLogs: [SkinDayLog]
     @Query(sort: \SkinRoutineStep.order) private var skinSteps: [SkinRoutineStep]
     @Query(sort: [SortDescriptor(\LabPanel.date, order: .reverse)]) private var labPanels: [LabPanel]
@@ -31,6 +32,9 @@ struct CoachView: View {
     @State private var showPantry = false
     @State private var recipeDraft: FoodDraft?
     @State private var analyzingRecipe = false
+    /// Sesión de entreno a revisar antes de guardarla (texto con IA, manual o repetir).
+    @State private var workoutDraft: WorkoutDraft?
+    @State private var analyzingWorkout = false
 
     private var chat: CoachChat { hub.chat(for: domain) }
     private var profile: UserProfile? { profiles.first }
@@ -88,9 +92,17 @@ struct CoachView: View {
                 }
             }
         }
+        .sheet(item: $workoutDraft) { draft in
+            WorkoutPreviewSheet(draft: draft,
+                                onSaved: {
+                                    workoutDraft = nil
+                                    chat.messages.append(CoachMessage(role: .assistant, text: "Guardado en tu historial de entreno."))
+                                },
+                                onDiscard: { workoutDraft = nil })
+        }
         .overlay {
-            if analyzingRecipe {
-                ProgressView("Analizando receta…")
+            if analyzingRecipe || analyzingWorkout {
+                ProgressView(analyzingWorkout ? "Analizando entreno…" : "Analizando receta…")
                     .padding(20)
                     .background(.ultraThinMaterial, in: .rect(cornerRadius: 16))
             }
@@ -125,11 +137,52 @@ struct CoachView: View {
         }
     }
 
+    // MARK: - Registrar entreno (coach de entreno)
+
+    /// Bajo lo que escribes en el coach de entreno: convierte el texto en una sesión.
+    private func canLogAsWorkout(_ message: CoachMessage) -> Bool {
+        domain == .training && message.role == .user && message.text.count >= 8
+    }
+
+    private func logWorkout(_ text: String) {
+        guard !analyzingWorkout else { return }
+        guard let gemini = GeminiClient.fromKeychain() else {
+            chat.errorMessage = GeminiError.missingKey.errorDescription
+            return
+        }
+        chat.errorMessage = nil
+        analyzingWorkout = true
+        let known = GymExercise.promptList(exercises)
+        Task {
+            do {
+                let parse = try await gemini.parseWorkout(text: text, knownExercises: known)
+                workoutDraft = WorkoutDraft.fromParse(parse, context: context)
+            } catch {
+                chat.errorMessage = coachError(error)
+            }
+            analyzingWorkout = false
+        }
+    }
+
+    /// Última sesión con series (las del reloj sin series no sirven para repetir).
+    private var lastWorkout: Workout? {
+        workouts.first { !($0.isFromWatch && $0.sets.isEmpty) }
+    }
+
     // MARK: - Atajos (chips)
 
     private var suggestionChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
+                // Registrar va primero: es lo más usado en el coach de entreno.
+                if domain == .training {
+                    chip("Entreno manual", icon: "plus") { workoutDraft = WorkoutDraft(name: "Entreno", kind: .fuerza) }
+                    if let last = lastWorkout {
+                        chip("Repetir último", icon: "arrow.counterclockwise") {
+                            workoutDraft = WorkoutDraft.repeating(last, context: context)
+                        }
+                    }
+                }
                 ForEach(Array(domain.suggestions.enumerated()), id: \.offset) { _, s in
                     chip(s.title, icon: s.icon) { send(s.prompt) }
                 }
@@ -205,6 +258,18 @@ struct CoachView: View {
                                 .buttonStyle(.plain)
                                 .disabled(analyzingRecipe)
                                 .padding(.leading, 4)
+                            }
+                            if canLogAsWorkout(message) {
+                                Button { logWorkout(message.text) } label: {
+                                    Label(analyzingWorkout ? "Analizando…" : "Registrar como entreno",
+                                          systemImage: "plus.circle.fill")
+                                        .font(.body(13, weight: .medium))
+                                        .foregroundStyle(Color.brandText)
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(analyzingWorkout)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                                .padding(.trailing, 4)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)

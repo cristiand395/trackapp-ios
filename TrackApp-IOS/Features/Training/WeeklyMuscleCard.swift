@@ -23,11 +23,9 @@ struct WeeklyMuscleCard: View {
         return workouts.filter { $0.date >= range.start && $0.date < range.end }.count
     }
 
-    private var summary: WeeklyMuscleVolume.Summary {
-        let byID = Dictionary(exercises.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        let byName = Dictionary(exercises.map { (SeedExercise.key($0.name), $0) }, uniquingKeysWith: { a, _ in a })
+    private var inputs: [WeeklyMuscleVolume.SetInput] {
         let range = interval
-        let sets = workouts
+        return workouts
             .filter { range.contains($0.date) }
             .flatMap { w in
                 w.sets.map {
@@ -37,9 +35,20 @@ struct WeeklyMuscleCard: View {
                                                 date: w.date)
                 }
             }
-        return WeeklyMuscleVolume.summarize(sets, in: range) { id, name in
-            (byID[id] ?? byName[SeedExercise.key(name)])?.involvement ?? []
-        }
+    }
+
+    private func involvement() -> (UUID, String) -> [MuscleShare] {
+        let byID = Dictionary(exercises.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let byName = Dictionary(exercises.map { (SeedExercise.key($0.name), $0) }, uniquingKeysWith: { a, _ in a })
+        return { id, name in (byID[id] ?? byName[SeedExercise.key(name)])?.involvement ?? [] }
+    }
+
+    private var summary: WeeklyMuscleVolume.Summary {
+        WeeklyMuscleVolume.summarize(inputs, in: interval, involvement: involvement())
+    }
+
+    private var groups: [WeeklyMuscleVolume.GroupRow] {
+        WeeklyMuscleVolume.groupSets(inputs, in: interval, involvement: involvement())
     }
 
     var body: some View {
@@ -52,7 +61,11 @@ struct WeeklyMuscleCard: View {
                         .font(.body(13)).foregroundStyle(Color.mutedForeground)
                 } else {
                     totals(s)
-                    rows(s)
+                    let g = groups
+                    BodyHeatmap(rows: g)
+                    groupList(g)
+                    DisclosureGroup("Detalle por músculo") { rows(s).padding(.top, 8) }
+                        .font(.body(13, weight: .semibold)).tint(Color.brandText)
                     footer(s)
                 }
             }
@@ -139,9 +152,37 @@ struct WeeklyMuscleCard: View {
         }
     }
 
+    /// Series de la semana de cada grupo frente a su rango.
+    private func groupList(_ g: [WeeklyMuscleVolume.GroupRow]) -> some View {
+        VStack(spacing: 8) {
+            ForEach(g) { row in
+                HStack(spacing: 10) {
+                    Text(row.group.name).font(.body(13, weight: .medium)).foregroundStyle(Color.appForeground)
+                        .frame(width: 128, alignment: .leading)
+                    GeometryReader { geo in
+                        let hi = row.group.range.upperBound * 1.25
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.muted)
+                            // Franja del rango.
+                            Capsule().fill(Color.protein.opacity(0.18))
+                                .frame(width: geo.size.width * (row.group.range.upperBound - row.group.range.lowerBound) / hi)
+                                .offset(x: geo.size.width * row.group.range.lowerBound / hi)
+                            Capsule().fill(BodyHeatmap.color(row) ?? Color.muted)
+                                .frame(width: max(row.sets > 0 ? 4 : 0, geo.size.width * min(row.sets, hi) / hi))
+                        }
+                    }
+                    .frame(height: 8)
+                    Text("\(Fmt.decimal(row.sets))/\(Int(row.group.range.lowerBound))–\(Int(row.group.range.upperBound))")
+                        .font(.body(12)).monospacedDigit().foregroundStyle(Color.mutedForeground)
+                        .frame(width: 62, alignment: .trailing)
+                }
+            }
+        }
+    }
+
     private func footer(_ s: WeeklyMuscleVolume.Summary) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Series efectivas = series × % de implicación del músculo. Orientativo: \(Int(WeeklyMuscleVolume.targetSets.lowerBound))–\(Int(WeeklyMuscleVolume.targetSets.upperBound)) por semana.")
+            Text("Una serie cuenta entera para el grupo que hace al menos la mitad del trabajo y en proporción para el resto (un press cuenta 0,4 para el tríceps). Rangos de volumen semanal de RP (Israetel) dentro de las 10-20 series de Schoenfeld 2017; la franja clara es el rango.")
                 .font(.body(11)).foregroundStyle(Color.mutedForeground)
             let avoided = settings.training.avoidedMuscles
             let focusedMissing = s.untrained.filter { settings.training.focusedMuscles.contains($0) }

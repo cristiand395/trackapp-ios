@@ -1,0 +1,310 @@
+import Foundation
+
+/// Regresión del motor de entreno: sitios y rejillas de carga, progresión,
+/// récords, métodos de serie, sustitutos, descarga, fuerza y rangos semanales.
+/// Datos sintéticos (nunca datos reales).
+@main
+struct TrainingEngineRegression {
+    static func main() {
+        var checks = 0
+        func require(_ condition: @autoclosure () -> Bool, _ message: String) {
+            guard condition() else {
+                fputs("FAIL: \(message)\n", stderr)
+                exit(1)
+            }
+            checks += 1
+        }
+        let day = 86_400.0
+        let t0 = Date(timeIntervalSince1970: 1_790_000_000)
+        func session(_ i: Int, _ sets: [(Double?, Int?)], style: SetStyle = .normal) -> ExerciseProgression.Session {
+            .init(date: t0.addingTimeInterval(Double(i) * 3 * day),
+                  sets: sets.map { .init(weightKg: $0.0, reps: $0.1, style: style) })
+        }
+        typealias P = ExerciseProgression
+
+        // MARK: Rejillas de carga
+        let home = GymPlace.home()
+        let gym = GymPlace.gym()
+        require(LoadGrid.weights(equipment: .mancuernas, exerciseID: nil, isBodyweight: false, at: home) == [5, 10],
+                "casa: mancuernas de 5 y 10 kg")
+        let bar = LoadGrid.barbell(bar: 20, plates: [2.5])
+        require(bar.prefix(3) == [20, 25, 30], "barra de 20 con discos de 2,5: de 5 en 5")
+        require(LoadGrid.next(above: 60, in: LoadGrid.barbell(bar: 20, plates: [20, 10, 5, 2.5, 1.25])) == 62.5,
+                "con discos de 1,25 se sube de 2,5 en 2,5")
+        require(LoadGrid.barbell(bar: 20, plates: [20]).prefix(2) == [20, 60], "solo discos de 20: 20, 60…")
+        let machineID = UUID()
+        var withMachine = gym
+        withMachine.machines = [MachineStack(exerciseID: machineID, name: "Prensa", minKg: 10, stepKg: 7.5, maxKg: 40)]
+        require(LoadGrid.weights(equipment: .maquina, exerciseID: machineID, isBodyweight: false, at: withMachine) == [10, 17.5, 25, 32.5, 40],
+                "la pila de la máquina manda")
+        require(LoadGrid.weights(equipment: .maquina, exerciseID: UUID(), isBodyweight: false, at: gym) == nil,
+                "máquina sin pila: sin rejilla")
+        require(LoadGrid.step(10, up: true, grid: nil, increment: 2.5) == 12.5, "sin rejilla suma el incremento")
+        require(LoadGrid.step(10, up: true, grid: [5, 10], increment: 2.5) == nil, "en la rejilla no hay más")
+        require(home.allows(.mancuernas) && !home.allows(.maquina) && home.allows(.pesoCorporal), "qué se puede en casa")
+
+        // MARK: Progresión: mancuernas de casa (salto de 5 a 10 kg)
+        let rule = P.Rule(repMin: 8, repMax: 12, sets: 3)
+        let homeGrid = [5.0, 10]
+        let first = P.next(history: [], rule: rule, grid: homeGrid, increment: 2.5)
+        require(first.kind == .first && first.weightKg == nil, "sin historial: primera vez")
+
+        let topped = P.next(history: [session(0, [(5, 12), (5, 12), (5, 12)])], rule: rule, grid: homeGrid, increment: 2.5)
+        require(topped.kind == .addHeavySet && topped.weightKg == 10 && topped.lightWeightKg == 5 && topped.heavySets == 1,
+                "3×12 con 5 kg y salto del 100 %: una serie con 10 kg")
+        require(topped.weight(forSet: 0) == 10 && topped.weight(forSet: 1) == 5, "peso por serie en el salto")
+
+        let oneHeavy = P.next(history: [session(0, [(10, 8), (5, 12), (5, 12)])], rule: rule, grid: homeGrid, increment: 2.5)
+        require(oneHeavy.kind == .addHeavySet && oneHeavy.heavySets == 2, "1 pesada aguantada: hoy 2")
+        let heavyFail = P.next(history: [session(0, [(10, 6), (5, 12), (5, 12)])], rule: rule, grid: homeGrid, increment: 2.5)
+        require(heavyFail.kind == .hold && heavyFail.heavySets == 1, "pesada por debajo del mínimo: repite el reparto")
+        let twoHeavy = P.next(history: [session(0, [(10, 9), (10, 8), (5, 12)])], rule: rule, grid: homeGrid, increment: 2.5)
+        require(twoHeavy.kind == .increase && twoHeavy.weightKg == 10 && twoHeavy.heavySets == nil,
+                "2 de 3 pesadas: hoy todas con 10")
+
+        // MARK: Progresión: gimnasio
+        let gymGrid = LoadGrid.weights(equipment: .mancuernas, exerciseID: nil, isBodyweight: false, at: gym)
+        let inc = P.next(history: [session(0, [(10, 12), (10, 12), (10, 13)])], rule: rule, grid: gymGrid, increment: 2.5)
+        require(inc.kind == .increase && inc.weightKg == 12 && inc.reps == 8...12, "10 → 12 kg (20 %): sube todas")
+        let hold = P.next(history: [session(0, [(10, 12), (10, 10), (10, 9)])], rule: rule, grid: gymGrid, increment: 2.5)
+        require(hold.kind == .hold && hold.weightKg == 10 && hold.reason.contains("10, 9"), "en rango: mismo peso, +1 rep")
+        let miss = P.next(history: [session(0, [(10, 9), (10, 7), (10, 6)])], rule: rule, grid: gymGrid, increment: 2.5)
+        require(miss.kind == .hold && miss.weightKg == 10, "un fallo nunca sube")
+        let stall = P.next(history: [session(0, [(10, 10), (10, 9), (10, 8)]),
+                                      session(1, [(10, 10), (10, 8), (10, 7)]),
+                                      session(2, [(10, 9), (10, 8), (10, 7)])],
+                           rule: rule, grid: gymGrid, increment: 2.5)
+        require(stall.kind == .deload && stall.weightKg == 8, "3 sesiones sin mejorar y fallo: baja a 8")
+        let barbellInc = P.next(history: [session(0, [(60, 12), (60, 12), (60, 12)])], rule: rule,
+                                grid: LoadGrid.barbell(bar: 20, plates: [20, 10, 5, 2.5, 1.25]), increment: 2.5)
+        require(barbellInc.kind == .increase && barbellInc.weightKg == 62.5, "barra: +2,5 kg")
+        let maxed = P.next(history: [session(0, [(10, 12), (10, 12), (10, 12)])], rule: rule, grid: homeGrid, increment: 2.5)
+        require(maxed.kind == .harder && maxed.reps == 12...16, "sin más peso en casa: más reps o variante")
+        let deloadWeek = P.next(history: [session(0, [(10, 12), (10, 12), (10, 12)])], rule: rule, grid: gymGrid,
+                                increment: 2.5, deloadWeek: true)
+        require(deloadWeek.kind == .deloadWeek && deloadWeek.sets == 2 && deloadWeek.weightKg == 10,
+                "semana de descarga: mismo peso, mitad de series")
+
+        // Corporal e isométricos.
+        let bw = P.next(history: [session(0, [(nil, 12), (nil, 13), (nil, 12)])], rule: rule, grid: nil, increment: 2.5)
+        require(bw.kind == .harder && bw.weightKg == nil, "corporal al tope: versión con peso")
+        let bwHold = P.next(history: [session(0, [(nil, 10), (nil, 9), (nil, 8)])], rule: rule, grid: nil, increment: 2.5)
+        require(bwHold.kind == .hold && bwHold.reps?.lowerBound == 9, "corporal: +1 sobre la peor serie")
+        let holdSession = P.Session(date: t0, sets: [.init(holdSeconds: 30), .init(holdSeconds: 30), .init(holdSeconds: 25)])
+        let iso = P.next(history: [holdSession], rule: P.Rule(repMin: 20, repMax: 45, sets: 3), grid: nil, increment: 2.5)
+        require(iso.holdSeconds == 30, "isométrico: +5 s sobre la más corta")
+
+        // Métodos.
+        let ladderRows = SetMethods.ladder(weightKg: 10)
+        require(ladderRows.map(\.reps) == [3, 4, 5, 6, 7, 3, 4, 5, 6, 7], "escalera 3-7 dos veces")
+        require(ladderRows.map(\.restAfter) == [15, 15, 15, 15, 150, 15, 15, 15, 15, nil], "15 s y 2:30 entre escaleras")
+        let ladderDone = P.next(history: [P.Session(date: t0, sets: ladderRows.map { .init(weightKg: 10, reps: $0.reps, style: .escalera) })],
+                                rule: rule, grid: gymGrid, increment: 2.5)
+        require(ladderDone.kind == .increase && ladderDone.weightKg == 12 && ladderDone.method == .escalera,
+                "escaleras completas: sube")
+        var failed = ladderRows.map { P.SetRecord(weightKg: 10, reps: $0.reps, style: .escalera) }
+        failed[9].reps = 5
+        let ladderFail = P.next(history: [P.Session(date: t0, sets: failed)], rule: rule, grid: gymGrid, increment: 2.5)
+        require(ladderFail.kind == .hold && ladderFail.method == .escalera, "escalera incompleta: repite")
+
+        require(SetMethods.pyramid(topWeightKg: 10, grid: gymGrid, increment: 2.5).map(\.weightKg) == [6, 8, 10],
+                "pirámide 12-10-8 subiendo peso")
+        require(SetMethods.pyramid(topWeightKg: 10, grid: homeGrid, increment: 2.5).map(\.weightKg) == [5, 5, 10],
+                "pirámide en casa con solo 5 y 10")
+        let pyrDone = P.next(history: [P.Session(date: t0, sets: [.init(weightKg: 6, reps: 12, style: .piramide),
+                                                                     .init(weightKg: 8, reps: 10, style: .piramide),
+                                                                     .init(weightKg: 10, reps: 9, style: .piramide)])],
+                             rule: rule, grid: gymGrid, increment: 2.5)
+        require(pyrDone.kind == .increase && pyrDone.weightKg == 12 && pyrDone.method == .piramide, "pirámide: sube la cima")
+        require(SetMethods.dropSet(weightKg: 20, grid: gymGrid, increment: 2.5).map(\.weightKg) == [20, 16, 12],
+                "drop set: −20 % redondeado a lo que hay")
+        let rp = SetMethods.restPause(weightKg: 10)
+        require(rp.count == 4 && rp[0].style == .normal && rp[1].style == .restPause, "rest-pause: activación + 3")
+        let rpNext = P.next(history: [P.Session(date: t0, sets: [.init(weightKg: 10, reps: 12),
+                                                                    .init(weightKg: 10, reps: 4, style: .restPause),
+                                                                    .init(weightKg: 10, reps: 3, style: .restPause)])],
+                            rule: rule, grid: gymGrid, increment: 2.5)
+        require(rpNext.kind == .increase && rpNext.weightKg == 12 && rpNext.method == .restPause,
+                "rest-pause: manda la serie principal")
+
+        // MARK: Récords
+        require(abs((ExerciseRecords.e1rm(weightKg: 100, reps: 5) ?? 0) - 116.667) < 0.01, "Epley 100×5")
+        require(ExerciseRecords.e1rm(weightKg: 100, reps: 15) == nil, "más de 12 reps: sin estimación")
+        typealias Pt = ExerciseRecords.Point
+        require(ExerciseRecords.records(Pt(weightKg: 10, reps: 10), against: []).isEmpty, "primera vez: sin récords")
+        require(ExerciseRecords.records(Pt(weightKg: 10, reps: 11), against: [Pt(weightKg: 10, reps: 10)]) == [.reps, .e1rm, .volume],
+                "una rep más con el mismo peso")
+        require(ExerciseRecords.records(Pt(weightKg: 12, reps: 5), against: [Pt(weightKg: 10, reps: 10)]) == [.weight, .e1rm] ,
+                "más peso, menos reps: peso y 1RM (12×5=60 < 100)")
+        require(ExerciseRecords.records(Pt(weightKg: 8, reps: 12), against: [Pt(weightKg: 10, reps: 10)]) == [.reps],
+                "nadie hizo 12 con 8 kg o más: récord de reps")
+        require(ExerciseRecords.records(Pt(weightKg: 8, reps: 9), against: [Pt(weightKg: 10, reps: 10)]).isEmpty,
+                "más ligero y menos reps: nada")
+        require(ExerciseRecords.records(Pt(weightKg: 0, reps: 15), against: [Pt(weightKg: 0, reps: 12)]) == [.reps],
+                "corporal: récord de reps")
+
+        // MARK: Sustitutos
+        func cand(_ name: String, _ shares: [(Muscle, Int)], family: String?, _ eq: Equipment) -> ExerciseSubstitutes.Candidate {
+            .init(id: UUID(), name: name, involvement: shares.map { MuscleShare(muscle: $0.0, pct: $0.1) }, family: family, equipment: eq)
+        }
+        let pec = cand("Contractora", [(.pechoMedio, 70), (.deltoideAnterior, 30)], family: "Aperturas", .maquina)
+        let flyDB = cand("Aperturas con mancuernas", [(.pechoMedio, 65), (.deltoideAnterior, 25), (.biceps, 10)], family: "Aperturas", .mancuernas)
+        let cable = cand("Cruce de poleas", [(.pechoMedio, 70), (.deltoideAnterior, 30)], family: "Aperturas", .polea)
+        let curl = cand("Curl", [(.biceps, 70), (.braquial, 30)], family: "Curl", .mancuernas)
+        require(abs(ExerciseSubstitutes.similarity(pec.involvement, cable.involvement) - 1) < 0.0001, "mismo reparto: 1")
+        let atGym = ExerciseSubstitutes.rank(for: pec, among: [pec, flyDB, cable, curl], place: gym)
+        require(atGym.first?.candidate.name == "Cruce de poleas" && !atGym.contains { $0.candidate.name == "Curl" },
+                "gimnasio: polea primero, curl fuera")
+        let atHome = ExerciseSubstitutes.rank(for: pec, among: [pec, flyDB, cable, curl], place: home)
+        require(atHome.map(\.candidate.name) == ["Aperturas con mancuernas"], "casa: solo lo que hay")
+
+        // MARK: Descarga
+        let now = t0.addingTimeInterval(60 * day)
+        let falling: [[DeloadAdvisor.Point]] = [
+            [.init(date: now.addingTimeInterval(-20 * day), value: 100), .init(date: now.addingTimeInterval(-3 * day), value: 95)],
+            [.init(date: now.addingTimeInterval(-20 * day), value: 50), .init(date: now.addingTimeInterval(-3 * day), value: 47)],
+            [.init(date: now.addingTimeInterval(-20 * day), value: 40), .init(date: now.addingTimeInterval(-3 * day), value: 41)],
+        ]
+        let hrvLow = (1...30).map { DeloadAdvisor.Point(date: now.addingTimeInterval(-Double($0) * day), value: $0 <= 6 ? 40 : 55) }
+        let adv = DeloadAdvisor.advice(now: now, everyWeeks: nil, lastDeloadStart: nil, firstWorkout: t0,
+                                       dismissedWeek: nil, e1rm: falling, hrv: hrvLow)
+        require(adv?.reasons.count == 2, "1RM bajando y HRV baja: propone descarga")
+        let hrvOK = (1...30).map { DeloadAdvisor.Point(date: now.addingTimeInterval(-Double($0) * day), value: 55) }
+        require(DeloadAdvisor.advice(now: now, everyWeeks: nil, lastDeloadStart: nil, firstWorkout: t0,
+                                     dismissedWeek: nil, e1rm: falling, hrv: hrvOK) == nil,
+                "1RM bajando con HRV normal: no")
+        require(DeloadAdvisor.advice(now: now, everyWeeks: 6, lastDeloadStart: nil, firstWorkout: t0,
+                                     dismissedWeek: nil, e1rm: [], hrv: [])?.reasons.first?.contains("8 semanas") == true,
+                "por calendario: 8 semanas ≥ 6")
+        require(DeloadAdvisor.advice(now: now, everyWeeks: 6, lastDeloadStart: nil, firstWorkout: t0,
+                                     dismissedWeek: now, e1rm: [], hrv: []) == nil, "descartada esta semana: no vuelve")
+        require(DeloadAdvisor.advice(now: now, everyWeeks: 6, lastDeloadStart: now.addingTimeInterval(-10 * day), firstWorkout: t0,
+                                     dismissedWeek: nil, e1rm: falling, hrv: hrvLow) == nil, "descarga hace 10 días: no")
+
+        // MARK: Fuerza
+        let squat = StrengthStandards.lifts.first { $0.id == "squat" }!
+        let g = StrengthStandards.grade(oneRM: 120, bodyweight: 80, lift: squat)
+        require(g?.level == .intermedio && g?.nextLevelKg == 60, "sentadilla 120 con 80 kg: intermedio, faltan 60")
+        require(StrengthStandards.grade(oneRM: 50, bodyweight: 80, lift: squat)?.level == nil, "por debajo de principiante")
+        let bal = StrengthStandards.balance(best1RM: ["press-banca-agarre-cerrado": 100, "press-inclinado-barra": 85,
+                                                      "fondos-paralelas": 33, "sentadilla-barra": 100,
+                                                      "peso-muerto-convencional": 130], bodyweight: 80)
+        require(bal.first { $0.roleID == "incline" }?.status == .weak, "inclinado al 85 % de 91: flojo")
+        require(bal.first { $0.roleID == "dips" }?.status == .borderline, "fondos 80+33 = 113 % de 117: casi")
+        require(bal.first { $0.roleID == "deadlift" }?.status == .balanced, "peso muerto 130 % de 125: bien")
+        require(bal.first { $0.roleID == "frontSquat" }?.status == .noData, "sin sentadilla frontal: sin datos")
+
+        // MARK: Rangos semanales
+        let weekStart = t0
+        let interval = DateInterval(start: weekStart, duration: 7 * day)
+        let curlID = UUID(), benchID = UUID()
+        let inputs = (0..<3).map { _ in WeeklyMuscleVolume.SetInput(exerciseID: curlID, exerciseName: "Curl", weightKg: 10, reps: 10,
+                                                                    holdSeconds: nil, isWarmup: false, date: weekStart.addingTimeInterval(day)) }
+            + (0..<3).map { _ in WeeklyMuscleVolume.SetInput(exerciseID: benchID, exerciseName: "Press", weightKg: 60, reps: 8,
+                                                             holdSeconds: nil, isWarmup: false, date: weekStart.addingTimeInterval(day)) }
+        let groups = WeeklyMuscleVolume.groupSets(inputs, in: interval) { id, _ in
+            id == curlID ? [MuscleShare(muscle: .biceps, pct: 60), MuscleShare(muscle: .braquial, pct: 25), MuscleShare(muscle: .antebrazo, pct: 15)]
+                : [MuscleShare(muscle: .pechoMedio, pct: 45), MuscleShare(muscle: .pechoSuperior, pct: 15),
+                   MuscleShare(muscle: .triceps, pct: 20), MuscleShare(muscle: .deltoideAnterior, pct: 20)]
+        }
+        require(groups.first { $0.id == "biceps" }?.sets == 3, "curl: 3 series de bíceps")
+        require(abs((groups.first { $0.id == "triceps" }?.sets ?? 0) - 1.2) < 0.001, "press: 0,4 por serie al tríceps")
+        require(groups.first { $0.id == "pecho" }?.status == .below, "3 series de pecho: por debajo de 10")
+
+        // MARK: Preferencias antiguas
+        let legacy = #"{"barKg":15,"platesKg":[10,5],"restSeconds":120}"#.data(using: .utf8)!
+        let prefs = try! JSONDecoder().decode(TrainingPreferences.self, from: legacy)
+        require(prefs.places.count == 2 && prefs.places[1].barKg == 15 && prefs.places[1].platesKg == [10, 5],
+                "la barra y los discos antiguos pasan al gimnasio")
+        require(prefs.activePlace?.name == "Casa" && prefs.restSeconds == 120, "sitio activo por defecto: casa")
+        let roundTrip = try! JSONDecoder().decode(TrainingPreferences.self, from: try! JSONEncoder().encode(prefs))
+        require(roundTrip == prefs, "ida y vuelta de las preferencias")
+
+        // MARK: Autoajuste por RIR
+        func rated(_ i: Int, _ sets: [(Double?, Int, Int?)]) -> ExerciseProgression.Session {
+            .init(date: t0.addingTimeInterval(Double(i) * 3 * day),
+                  sets: sets.map { .init(weightKg: $0.0, reps: $0.1, rir: $0.2) })
+        }
+        let fine = LoadGrid.barbell(bar: 20, plates: [20, 10, 5, 2.5, 1.25])
+        let twoUp = P.next(history: [rated(0, [(60, 12, 3), (60, 12, 4), (60, 12, 3)])], rule: rule, grid: fine, increment: 2.5)
+        require(twoUp.kind == .increase && twoUp.weightKg == 65, "tope con RIR 3+ en todas: dos escalones (60 a 65)")
+        let oneUp = P.next(history: [rated(0, [(60, 12, 3), (60, 12, 1), (60, 12, 3)])], rule: rule, grid: fine, increment: 2.5)
+        require(oneUp.kind == .increase && oneUp.weightKg == 62.5, "tope con alguna serie dura: un escalón")
+        let unrated = P.next(history: [rated(0, [(60, 12, nil), (60, 12, 4), (60, 12, 4)])], rule: rule, grid: fine, increment: 2.5)
+        require(unrated.weightKg == 62.5, "sin RIR en todas no hay doble salto")
+        let room = P.next(history: [rated(0, [(60, 10, 4), (60, 10, 4), (60, 11, 3)])], rule: rule, grid: fine, increment: 2.5)
+        require(room.kind == .increase && room.weightKg == 62.5, "10 + 4 en reserva superan el tope por 2: sube ya")
+        let noRoom = P.next(history: [rated(0, [(60, 10, 3), (60, 10, 4), (60, 10, 4)])], rule: rule, grid: fine, increment: 2.5)
+        require(noRoom.kind == .hold && noRoom.weightKg == 60, "10 + 3 no basta: mismo peso")
+        let roomHome = P.next(history: [rated(0, [(5, 10, 4), (5, 10, 4), (5, 10, 4)])], rule: rule, grid: homeGrid, increment: 2.5)
+        require(roomHome.kind == .addHeavySet && roomHome.weightKg == 10 && roomHome.heavySets == 1,
+                "reps de sobra con salto grande: serie a serie")
+        let tooHeavy = P.next(history: [rated(0, [(60, 5, 0), (60, 4, 0), (60, 4, 0)])], rule: rule, grid: fine, increment: 2.5)
+        require(tooHeavy.kind == .deload && tooHeavy.weightKg == 57.5, "5 reps al fallo con mínimo 8: baja ya")
+        let closeMiss = P.next(history: [rated(0, [(60, 7, 0), (60, 6, 0), (60, 6, 0)])], rule: rule, grid: fine, increment: 2.5)
+        require(closeMiss.kind == .hold && closeMiss.weightKg == 60, "7 al fallo con mínimo 8: repite, no baja")
+        let easyHeavy = P.next(history: [rated(0, [(10, 9, 3), (5, 12, 2), (5, 12, 2)])], rule: rule, grid: homeGrid, increment: 2.5)
+        require(easyHeavy.kind == .increase && easyHeavy.weightKg == 10, "pesada con RIR 3: dos pesadas más, todas con 10 kg")
+        let bodyRoom = P.next(history: [rated(0, [(nil, 10, 4), (nil, 10, 4), (nil, 11, 4)])], rule: rule, grid: nil, increment: 2.5)
+        require(bodyRoom.kind == .harder, "sin peso y reps de sobra: variante más difícil")
+        require(P.repsAndRIR([.init(reps: 10, rir: 4), .init(reps: 9, rir: 2)]) == "10, 9 con RIR 4+, 2", "texto de reps y RIR")
+
+        // MARK: Escaleras de habilidad
+        require(SkillLadder.nextStep(after: "flexiones") == ["flexiones-declinadas", "flexiones-diamante"],
+                "tras flexiones: declinadas o diamante")
+        require(SkillLadder.nextStep(after: "dominadas-asistidas-banda") == ["dominadas-supinas", "dominadas-neutras"],
+                "tras asistidas: supinas o neutras")
+        require(SkillLadder.nextStep(after: "dominadas-pronas").isEmpty, "último escalón: nada")
+        require(SkillLadder.nextStep(after: "curl-martillo").isEmpty, "fuera de las escaleras: nada")
+        require(Set(SkillLadder.allSeeds).count == SkillLadder.allSeeds.count, "cada ejercicio en un solo escalón")
+        if let data = FileManager.default.contents(atPath: "TrackApp-IOS/Resources/ExerciseBank.json"),
+           let bank = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
+            let seeds = Set(bank.compactMap { $0["seedID"] as? String })
+            let missing = SkillLadder.allSeeds.filter { !seeds.contains($0) }
+            require(missing.isEmpty, "las escaleras usan seeds del banco (faltan: \(missing))")
+        } else {
+            require(false, "no se pudo leer el banco de ejercicios")
+        }
+
+        // MARK: Mancuernas de barra y discos
+        var discHome = GymPlace.home()
+        discHome.dumbbellHandleKg = 0.5
+        discHome.dumbbellDiscKg = 2.5
+        discHome.dumbbellDiscCount = 8
+        require(discHome.dumbbellWeights == [0.5, 5.5, 10.5], "barra de 0,5 y 8 discos de 2,5: 0,5, 5,5 y 10,5")
+        require(LoadGrid.weights(equipment: .mancuernas, exerciseID: nil, isBodyweight: false, at: discHome) == [0.5, 5.5, 10.5],
+                "la rejilla usa las mancuernas de discos")
+        discHome.dumbbellDiscCount = 6
+        require(discHome.dumbbellWeights == [0.5, 5.5], "6 discos: solo un escalón con las dos iguales")
+        let discStep = P.next(history: [session(0, [(5.5, 12), (5.5, 12), (5.5, 12)])], rule: rule,
+                              grid: [0.5, 5.5, 10.5], increment: 2.5)
+        require(discStep.kind == .addHeavySet && discStep.weightKg == 10.5, "tope con 5,5: serie a serie a 10,5")
+        let oldPlace = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","name":"Casa","equipment":["mancuernas"],"dumbbellsKg":[5,10],"kettlebellsKg":[],"barKg":5,"platesKg":[],"machines":[]}"#
+        let decodedPlace = try! JSONDecoder().decode(GymPlace.self, from: oldPlace.data(using: .utf8)!)
+        require(!decodedPlace.hasDiscDumbbells && decodedPlace.dumbbellWeights == [5, 10], "sitio guardado antes: mancuernas fijas")
+
+        // MARK: Marcas de clase
+        let amrap = ClassResult(format: .amrap, name: "Cindy", minutes: 20, rounds: 7, reps: 5)
+        require(amrap.score == "7 rondas + 5", "AMRAP: rondas + reps")
+        require(ClassResult(format: .amrap, rounds: 1).score == "1 ronda", "AMRAP: una ronda sin reps")
+        require(amrap.isBetter(than: ClassResult(format: .amrap, rounds: 7, reps: 2)) == true, "7+5 mejor que 7+2")
+        require(amrap.isBetter(than: ClassResult(format: .amrap, rounds: 8)) == false, "7+5 peor que 8")
+        let fran = ClassResult(format: .forTime, name: "Fran", timeSeconds: 754)
+        require(fran.score == "12:34", "por tiempo: mm:ss")
+        require(fran.isBetter(than: ClassResult(format: .forTime, timeSeconds: 800)) == true, "menos tiempo, mejor")
+        let capped = ClassResult(format: .forTime, reps: 85, capped: true)
+        require(capped.score == "Límite + 85 reps", "por tiempo con límite")
+        require(fran.isBetter(than: capped) == true && capped.isBetter(than: fran) == false, "acabar gana al límite")
+        require(ClassResult(format: .emom, minutes: 10, rounds: 9).score == "9/10 min", "EMOM: minutos completados")
+        require(ClassResult(format: .tabata, reps: 87).score == "87 reps", "Tabata: reps totales")
+        require(amrap.isBetter(than: fran) == nil, "formatos distintos no se comparan")
+        require(amrap.isSameWorkout(as: ClassResult(format: .amrap, name: " cindy ")), "mismo entreno sin mayúsculas")
+        require(!amrap.isSameWorkout(as: ClassResult(format: .amrap)), "sin nombre no se empareja")
+        require(ClassResult.seconds("12:34") == 754 && ClassResult.seconds("90") == 90 && ClassResult.seconds("1:75") == nil,
+                "leer mm:ss")
+        require(ClassResult.decode(ClassResult.encode([amrap, fran])) == [amrap, fran], "ida y vuelta en JSON")
+        require(ClassResult.encode([]) == nil && ClassResult.decode(nil).isEmpty, "sin marcas: nil")
+
+        print("OK: \(checks) comprobaciones del motor de entreno")
+    }
+}

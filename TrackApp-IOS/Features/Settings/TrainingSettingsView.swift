@@ -55,17 +55,17 @@ struct TrainingSettingsView: View {
                                      note: "Al añadir un ejercicio a la sesión se crean estas series.")
                     }
                     row("list.number", "Rangos de repeticiones",
-                        p.repRanges.isEmpty ? "Ninguno" : RepRange.allCases.filter { p.repRanges.contains($0) }.map(\.label).joined(separator: ", "),
-                        future: true) {
+                        p.repRanges.isEmpty ? "Ninguno" : RepRange.allCases.filter { p.repRanges.contains($0) }.map(\.label).joined(separator: ", ")) {
                         MultiChoiceEditor(title: "Rangos de repeticiones", selection: $settings.training.repRanges,
-                                          options: RepRange.allCases, label: \.label)
+                                          options: RepRange.allCases, label: \.label,
+                                          note: "El primero marcado es el rango de la progresión: llega al tope en todas las series y la app te sube el peso.")
                     }
                     row("chart.line.uptrend.xyaxis", "Progresión de repeticiones", p.repProgression.label, future: true) {
                         ChoiceEditor(title: "Progresión de repeticiones", selection: $settings.training.repProgression,
                                      label: \.label, detail: \.detail)
                     }
                     row("arrow.down.right", "Periodos de descarga",
-                        p.deloadEveryWeeks.map { "Cada \($0) semanas" } ?? "Sin descargas", future: true) {
+                        p.deloadEveryWeeks.map { "Cada \($0) semanas" } ?? "Solo si bajas de rendimiento") {
                         DeloadEditor(value: $settings.training.deloadEveryWeeks)
                     }
                     row("sparkles", "Variación de favoritos", p.favoriteVariation.label, future: true) {
@@ -121,8 +121,9 @@ struct TrainingSettingsView: View {
                     toggleRow("stopwatch", "Tiempo de descanso", p.restTimer) {
                         RestEditor(prefs: $settings.training)
                     }
-                    toggleRow("plus.forwardslash.minus", "Calculadora de discos", p.plateCalculator) {
-                        PlatesEditor(prefs: $settings.training)
+                    row("mappin.and.ellipse", "Sitios y material",
+                        "Ahora: \(p.activePlace?.name ?? "–") · \(p.places.count) sitio\(p.places.count == 1 ? "" : "s")") {
+                        PlacesEditor(prefs: $settings.training, bank: bank)
                     }
                 }
                 Label("Marcadas con \(Image(systemName: "sparkles")): se usarán cuando pidas que te recomiende un entreno.",
@@ -387,12 +388,13 @@ private struct DeloadEditor: View {
     var body: some View {
         EditorScreen(title: "Periodos de descarga") {
             ListCard {
-                CheckRow(title: "Sin descargas", checked: value == nil) { value = nil }
+                CheckRow(title: "Sin calendario", detail: "Solo te la propone si tu 1RM estimado baja y tu HRV también.",
+                         checked: value == nil) { value = nil }
                 ForEach([4, 5, 6, 8], id: \.self) { w in
                     CheckRow(title: "Cada \(w) semanas", checked: value == w) { value = w }
                 }
             }
-            Note(text: "Una semana de descarga baja el volumen a la mitad para recuperar articulaciones y sistema nervioso.")
+            Note(text: "Una semana de descarga mantiene el peso y hace la mitad de series lejos del fallo. Te la propone la pestaña Entreno; también si tu 1RM estimado baja 2 semanas y tu HRV está por debajo de tu media.")
         }
     }
 }
@@ -450,39 +452,215 @@ private struct RestEditor: View {
     }
 }
 
-private struct PlatesEditor: View {
+private struct PlacesEditor: View {
     @Binding var prefs: TrainingPreferences
-    private let allPlates: [Double] = [25, 20, 15, 10, 5, 2.5, 2, 1.25, 1, 0.5]
+    let bank: [GymExercise]
+
     var body: some View {
-        EditorScreen(title: "Calculadora de discos") {
+        EditorScreen(title: "Sitios y material") {
+            Note(text: "Elige dónde entrenas ahora. El objetivo de cada ejercicio, los métodos de serie y los sustitutos usan el material de ese sitio.")
+            ListCard {
+                ForEach(prefs.places) { place in
+                    HStack(spacing: 0) {
+                        CheckRow(title: place.name, detail: summary(place),
+                                 checked: place.id == prefs.activePlace?.id) { prefs.activePlaceID = place.id }
+                        NavigationLink {
+                            PlaceEditor(place: binding(place.id), bank: bank, canDelete: prefs.places.count > 1) {
+                                prefs.places.removeAll { $0.id == place.id }
+                                if prefs.activePlaceID == place.id { prefs.activePlaceID = prefs.places.first?.id }
+                            }
+                        } label: {
+                            Image(systemName: "slider.horizontal.3").font(.body(17))
+                                .foregroundStyle(Color.brandText).frame(width: 52, height: 52)
+                        }
+                        .accessibilityLabel("Editar \(place.name)")
+                    }
+                }
+            }
+            Button {
+                let place = GymPlace(name: "Sitio \(prefs.places.count + 1)", equipment: [.mancuernas])
+                prefs.places.append(place)
+            } label: {
+                Label("Añadir sitio", systemImage: "plus").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(SecondaryButtonStyle())
             Toggle(isOn: $prefs.plateCalculator) {
-                Text("Mostrar discos por lado").font(.body(16, weight: .medium))
+                Text("Mostrar discos por lado en ejercicios con barra").font(.body(15, weight: .medium))
             }
             .tint(Color.brand)
             .padding(16)
             .background(Color.card, in: .rect(cornerRadius: Radius.card))
-            if prefs.plateCalculator {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Barra").font(.body(15, weight: .semibold))
-                    Picker("Barra", selection: $prefs.barKg) {
-                        ForEach([20.0, 15, 10, 7], id: \.self) { Text("\(PlateCalculator.kg($0)) kg").tag($0) }
+        }
+    }
+
+    private func summary(_ p: GymPlace) -> String {
+        var parts: [String] = []
+        if p.has(.mancuernas), !p.dumbbellWeights.isEmpty {
+            parts.append("mancuernas \(PlateCalculator.kg(p.dumbbellWeights.min() ?? 0))–\(PlateCalculator.kg(p.dumbbellWeights.max() ?? 0)) kg")
+        }
+        if p.has(.barraDiscos) { parts.append("barra de \(PlateCalculator.kg(p.barKg)) kg") }
+        if !p.machines.isEmpty { parts.append("\(p.machines.count) máquina\(p.machines.count == 1 ? "" : "s")") }
+        parts.append("\(p.equipment.count) tipos de equipo")
+        return parts.joined(separator: " · ")
+    }
+
+    private func binding(_ id: UUID) -> Binding<GymPlace> {
+        Binding(get: { prefs.places.first { $0.id == id } ?? GymPlace(name: "", equipment: []) },
+                set: { v in if let i = prefs.places.firstIndex(where: { $0.id == id }) { prefs.places[i] = v } })
+    }
+}
+
+private struct PlaceEditor: View {
+    @Binding var place: GymPlace
+    let bank: [GymExercise]
+    let canDelete: Bool
+    let onDelete: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    private static let dumbbellOptions: [Double] = [1, 2, 2.5, 3, 4, 5, 6, 7.5, 8, 10, 12, 12.5, 14, 15, 16, 17.5, 18, 20,
+                                                    22, 22.5, 24, 25, 26, 27.5, 28, 30, 32, 32.5, 34, 35, 36, 37.5, 40,
+                                                    42.5, 45, 47.5, 50]
+    private static let kettlebellOptions: [Double] = [4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 36, 40]
+    private static let plateOptions: [Double] = [25, 20, 15, 10, 5, 2.5, 2, 1.25, 1, 0.5]
+
+    var body: some View {
+        EditorScreen(title: place.name.isEmpty ? "Sitio" : place.name) {
+            TextField("Nombre", text: $place.name)
+                .font(.body(17, weight: .semibold))
+                .padding(14)
+                .background(Color.card, in: .rect(cornerRadius: Radius.base))
+
+            block("Equipo que hay", note: "El peso corporal cuenta siempre.") {
+                chips(Equipment.allCases.filter { $0 != .otro && $0 != .pesoCorporal }, label: \.label,
+                      isOn: { place.equipment.contains($0) }) { e in
+                    if let i = place.equipment.firstIndex(of: e) { place.equipment.remove(at: i) } else { place.equipment.append(e) }
+                }
+            }
+            if place.has(.mancuernas) {
+                block("Mancuernas (kg por mancuerna)", note: "Los pesos que puedes montar. La progresión no te pedirá otros.") {
+                    Picker("Tipo", selection: Binding(
+                        get: { place.hasDiscDumbbells },
+                        set: { discs in
+                            place.dumbbellHandleKg = discs ? (place.dumbbellHandleKg ?? 0.5) : nil
+                            if discs, place.dumbbellDiscCount == nil { place.dumbbellDiscKg = 2.5; place.dumbbellDiscCount = 8 }
+                        })) {
+                        Text("Peso fijo").tag(false)
+                        Text("Barra y discos").tag(true)
                     }
                     .pickerStyle(.segmented)
-                    Text("Discos disponibles").font(.body(15, weight: .semibold)).padding(.top, 6)
-                    FlowLayout(spacing: 8) {
-                        ForEach(allPlates, id: \.self) { p in
-                            Button("\(PlateCalculator.kg(p)) kg") {
-                                if let i = prefs.platesKg.firstIndex(of: p) { prefs.platesKg.remove(at: i) }
-                                else { prefs.platesKg.append(p) }
-                            }
-                            .buttonStyle(ChipButtonStyle(selected: prefs.platesKg.contains(p)))
-                        }
+                    if place.hasDiscDumbbells {
+                        discDumbbells
+                    } else {
+                        weightChips(Self.dumbbellOptions, selection: $place.dumbbellsKg)
                     }
                 }
-                .padding(16)
-                .background(Color.card, in: .rect(cornerRadius: Radius.card))
             }
-            Note(text: "En ejercicios con barra y discos verás qué discos poner a cada lado para el peso de la serie.")
+            if place.has(.kettlebell) {
+                block("Kettlebells (kg)") { weightChips(Self.kettlebellOptions, selection: $place.kettlebellsKg) }
+            }
+            if place.has(.barraDiscos) || place.has(.barraEZ) || place.has(.lastre) {
+                block("Barra y discos", note: "Discos por parejas. También sirven de lastre en fondos y dominadas.") {
+                    Picker("Barra", selection: $place.barKg) {
+                        ForEach([20.0, 15, 10, 7, 5], id: \.self) { Text("\(PlateCalculator.kg($0)) kg").tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    weightChips(Self.plateOptions, selection: $place.platesKg)
+                }
+            }
+            if place.has(.maquina) || place.has(.polea) {
+                block("Máquinas y poleas", note: "La pila de pesos de cada una: la progresión salta de escalón en escalón.") {
+                    ForEach($place.machines) { $m in machineRow($m) }
+                    let pickable = bank.filter { ($0.equipment == .maquina || $0.equipment == .polea) && place.machine(for: $0.id) == nil }
+                    if !pickable.isEmpty {
+                        Menu {
+                            ForEach(pickable) { ex in
+                                Button(ex.name) { place.machines.append(MachineStack(exerciseID: ex.id, name: ex.name)) }
+                            }
+                        } label: {
+                            Label("Añadir máquina", systemImage: "plus")
+                        }
+                        .buttonStyle(ChipButtonStyle())
+                    }
+                }
+            }
+            if canDelete {
+                Button(role: .destructive) { onDelete(); dismiss() } label: {
+                    Label("Borrar sitio", systemImage: "trash").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(SecondaryButtonStyle())
+                .foregroundStyle(Color.destructive)
+            }
         }
+    }
+
+    /// Barra, tamaño de disco y discos en total; debajo, los pesos que salen.
+    @ViewBuilder
+    private var discDumbbells: some View {
+        Stepper("Cada barra: \(PlateCalculator.kg(place.dumbbellHandleKg ?? 0)) kg",
+                value: Binding(get: { place.dumbbellHandleKg ?? 0 }, set: { place.dumbbellHandleKg = $0 }),
+                in: 0...5, step: 0.25)
+        Picker("Discos de", selection: Binding(get: { place.dumbbellDiscKg ?? 2.5 }, set: { place.dumbbellDiscKg = $0 })) {
+            ForEach([1.0, 1.25, 2, 2.5, 5], id: \.self) { Text("\(PlateCalculator.kg($0)) kg").tag($0) }
+        }
+        .pickerStyle(.segmented)
+        Stepper("Discos en total: \(place.dumbbellDiscCount ?? 0)",
+                value: Binding(get: { place.dumbbellDiscCount ?? 0 }, set: { place.dumbbellDiscCount = $0 }),
+                in: 0...40, step: 2)
+        Text("Con las dos iguales y un disco a cada lado: " + place.dumbbellWeights.map(PlateCalculator.kg).joined(separator: " · ") + " kg por mancuerna. Apunta siempre el total: barra más discos.")
+            .font(.body(13)).foregroundStyle(Color.appForeground)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func block<C: View>(_ title: String, note: String? = nil, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.body(15, weight: .semibold))
+            content()
+            if let note { Text(note).font(.body(12)).foregroundStyle(Color.mutedForeground) }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.card, in: .rect(cornerRadius: Radius.card))
+    }
+
+    private func chips<T: Hashable>(_ options: [T], label: KeyPath<T, String>, isOn: @escaping (T) -> Bool,
+                                    toggle: @escaping (T) -> Void) -> some View {
+        FlowLayout(spacing: 8) {
+            ForEach(options, id: \.self) { o in
+                Button(o[keyPath: label]) { toggle(o) }
+                    .buttonStyle(ChipButtonStyle(selected: isOn(o)))
+            }
+        }
+    }
+
+    private func weightChips(_ options: [Double], selection: Binding<[Double]>) -> some View {
+        let all = Array(Set(options + selection.wrappedValue)).sorted()
+        return FlowLayout(spacing: 8) {
+            ForEach(all, id: \.self) { w in
+                Button("\(PlateCalculator.kg(w))") {
+                    if let i = selection.wrappedValue.firstIndex(of: w) { selection.wrappedValue.remove(at: i) }
+                    else { selection.wrappedValue.append(w); selection.wrappedValue.sort() }
+                }
+                .buttonStyle(ChipButtonStyle(selected: selection.wrappedValue.contains(w)))
+            }
+        }
+    }
+
+    private func machineRow(_ m: Binding<MachineStack>) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(m.wrappedValue.name).font(.body(14, weight: .semibold))
+                Spacer()
+                Button { place.machines.removeAll { $0.id == m.wrappedValue.id } } label: {
+                    Image(systemName: "minus.circle").foregroundStyle(Color.destructive)
+                }
+                .buttonStyle(.plain)
+            }
+            Stepper("Desde \(PlateCalculator.kg(m.wrappedValue.minKg)) kg", value: m.minKg, in: 0...100, step: 2.5)
+            Stepper("De \(PlateCalculator.kg(m.wrappedValue.stepKg)) en \(PlateCalculator.kg(m.wrappedValue.stepKg)) kg",
+                    value: m.stepKg, in: 0.5...20, step: 0.5)
+            Stepper("Hasta \(PlateCalculator.kg(m.wrappedValue.maxKg)) kg", value: m.maxKg, in: 10...400, step: 5)
+        }
+        .font(.body(14))
+        .padding(.vertical, 6)
     }
 }

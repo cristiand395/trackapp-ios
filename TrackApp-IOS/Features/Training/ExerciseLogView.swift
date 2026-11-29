@@ -83,9 +83,13 @@ struct BlockLogPage: View {
 
     @Query private var bank: [GymExercise]
     @Environment(AppSettings.self) private var settings
+    @Environment(\.modelContext) private var context
     @State private var showTechnique = false
     @State private var selectedSet: UUID?
     @State private var editingSet: SetTable.Editing?
+    /// Historial de cada ejercicio del bloque (por id del banco), para objetivo y récords.
+    @State private var history: [UUID: [ExerciseProgression.Session]] = [:]
+    @State private var substituting: DraftExercise?
 
     private var group: [DraftExercise] { block.entryIDs.compactMap(draft.entry) }
     private var rounds: Int { group.map(\.sets.count).max() ?? 0 }
@@ -109,6 +113,125 @@ struct BlockLogPage: View {
             SetOptionsSheet(draft: draft, entryID: ed.entryID, setID: ed.setID, number: ed.number)
                 .presentationDetents([.medium, .large])
         }
+        .sheet(item: $substituting) { e in
+            SubstituteSheet(entry: e, bank: bank, place: settings.training.activePlace) { ex in
+                substitute(e.id, with: ex)
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .task(id: block.id) { loadHistory(autofill: true) }
+    }
+
+    // MARK: Historial y objetivo
+
+    private func loadHistory(autofill: Bool) {
+        for e in group {
+            guard let id = e.bankID else { continue }
+            history[id] = TrainingHistory.sessions(exerciseID: id, context: context, before: draft.editing?.date)
+            // Ejercicio recién añadido (series vacías): se monta con el objetivo de hoy.
+            if autofill, let current = draft.entry(e.id), isBlank(current), let t = target(current) {
+                apply(t, to: current)
+            }
+        }
+    }
+
+    private func isBlank(_ e: DraftExercise) -> Bool {
+        e.sets.allSatisfy { $0.reps == nil && $0.weightKg == nil && $0.holdSeconds == nil }
+    }
+
+    private func grid(_ e: DraftExercise) -> [Double]? {
+        LoadGrid.weights(equipment: e.equipment, exerciseID: e.bankID, isBodyweight: e.kind == .calistenia,
+                         at: settings.training.activePlace)
+    }
+
+    private func increment(_ e: DraftExercise) -> Double {
+        bank.first { $0.id == e.bankID }?.incrementKg ?? 2.5
+    }
+
+    private func target(_ e: DraftExercise) -> ExerciseProgression.Target? {
+        guard let id = e.bankID, let sessions = history[id] else { return nil }
+        let prefs = settings.training
+        let holds = sessions.last.map { s in s.sets.allSatisfy { ($0.reps ?? 0) == 0 && $0.holdSeconds != nil } } ?? false
+        let range = holds ? 20...60 : prefs.defaultRepRange
+        return ExerciseProgression.next(
+            history: sessions,
+            rule: .init(repMin: range.lowerBound, repMax: range.upperBound, sets: prefs.setsPerExercise),
+            grid: grid(e), increment: increment(e),
+            deloadWeek: DeloadAdvisor.isDeloadWeek(.now, deloadWeekStart: prefs.deloadWeekStart))
+    }
+
+    /// Series de trabajo ya hechas (con reps o segundos): esas no se tocan.
+    private func hasLoggedWork(_ e: DraftExercise) -> Bool {
+        e.sets.contains { !$0.isWarmup && (($0.reps ?? 0) > 0 || ($0.holdSeconds ?? 0) > 0) }
+    }
+
+    /// Monta las series del objetivo. Si ya hay series hechas, solo rellena los pesos vacíos.
+    private func apply(_ t: ExerciseProgression.Target, to e: DraftExercise) {
+        let rows = rows(for: t.method, weight: t.weightKg, sets: t.sets, entry: e, target: t)
+        place(rows, in: e)
+    }
+
+    private func applyMethod(_ style: SetStyle, to e: DraftExercise) {
+        let weight = e.sets.filter { !$0.isWarmup }.compactMap(\.weightKg).max() ?? target(e)?.weightKg
+        let sets = style == .escalera ? 2 : settings.training.setsPerExercise
+        // Volver a series normales respeta el reparto del objetivo (p. ej. 1 pesada + 2 ligeras).
+        place(rows(for: style, weight: weight, sets: sets, entry: e, target: style == .normal ? target(e) : nil), in: e)
+    }
+
+    private func rows(for style: SetStyle, weight: Double?, sets: Int, entry e: DraftExercise,
+                      target t: ExerciseProgression.Target?) -> [DraftSet] {
+        func draftRow(_ r: SetMethods.Row) -> DraftSet {
+            DraftSet(weightKg: r.weightKg, style: r.style, plannedRest: r.restAfter, plannedReps: r.reps)
+        }
+        switch style {
+        case .escalera: return SetMethods.ladder(weightKg: weight, rounds: max(1, sets)).map(draftRow)
+        case .piramide: return SetMethods.pyramid(topWeightKg: weight, grid: grid(e), increment: increment(e)).map(draftRow)
+        case .restPause: return SetMethods.restPause(weightKg: weight).map(draftRow)
+        case .drop: return SetMethods.dropSet(weightKg: weight, grid: grid(e), increment: increment(e)).map(draftRow)
+        case .normal: return (0..<max(1, sets)).map { i in DraftSet(weightKg: t?.weight(forSet: i) ?? weight) }
+        }
+    }
+
+    private func place(_ rows: [DraftSet], in e: DraftExercise) {
+        draft.mutateEntry(e.id) { entry in
+            if hasLoggedWork(entry) {
+                var i = 0
+                for j in entry.sets.indices where !entry.sets[j].isWarmup {
+                    if entry.sets[j].weightKg == nil, i < rows.count { entry.sets[j].weightKg = rows[i].weightKg }
+                    i += 1
+                }
+            } else {
+                entry.sets = entry.sets.filter(\.isWarmup) + rows
+            }
+        }
+        selectedSet = draft.entry(e.id)?.sets.first { !$0.isWarmup }?.id
+    }
+
+    /// Cambia el ejercicio por un sustituto: se quedan las reps, el peso se recalcula.
+    private func substitute(_ entryID: UUID, with ex: GymExercise) {
+        draft.mutateEntry(entryID) { e in
+            e.name = ex.name
+            e.kind = ex.kind
+            e.involvement = ex.involvement
+            e.equipment = ex.equipment
+            e.bankID = ex.id
+            e.suggestions = []
+            for j in e.sets.indices { e.sets[j].weightKg = nil }
+        }
+        history[ex.id] = TrainingHistory.sessions(exerciseID: ex.id, context: context, before: draft.editing?.date)
+        if let e = draft.entry(entryID), let t = target(e) {
+            draft.mutateEntry(entryID) { entry in
+                var i = 0
+                for j in entry.sets.indices where !entry.sets[j].isWarmup {
+                    entry.sets[j].weightKg = t.weight(forSet: i)
+                    i += 1
+                }
+            }
+        }
+    }
+
+    private func priorPoints(_ e: DraftExercise) -> [ExerciseRecords.Point] {
+        TrainingHistory.points((e.bankID.flatMap { history[$0] } ?? []).flatMap(\.sets))
     }
 
     // MARK: Ejercicio único
@@ -119,11 +242,31 @@ struct BlockLogPage: View {
         if e.bankID == nil, !e.suggestions.isEmpty { suggestionRow(e) }
         chipsRow(e)
         if showTechnique { techniqueList(e) }
+        // Corrigiendo un entreno pasado no hay «objetivo de hoy».
+        let t = draft.editing == nil ? target(e) : nil
+        if let t {
+            let seed = bank.first { $0.id == e.bankID }?.seedID
+            TodayTargetCard(target: t, last: e.bankID.flatMap { history[$0]?.last },
+                            placeName: settings.training.activePlace?.name,
+                            nextStep: t.kind == .harder
+                                ? TrainingHistory.nextStep(seedID: seed, bank: bank, place: settings.training.activePlace) : [],
+                            onApply: { apply(t, to: e) },
+                            onSwitch: { ex in substitute(e.id, with: ex) })
+        }
 
         VStack(alignment: .leading, spacing: 12) {
             Text("Series efectivas").font(.display(20)).foregroundStyle(Color.appForeground)
             Divider().overlay(Color.hairline)
-            SetTable(draft: draft, entry: e, selected: $selectedSet, editing: $editingSet)
+            SetTable(draft: draft, entry: e, selected: $selectedSet, editing: $editingSet,
+                     target: t, prior: priorPoints(e))
+            if let active = e.sets.first(where: { $0.id == (selectedSet ?? e.sets.last?.id) }), !active.isWarmup,
+               e.kind != .movilidad {
+                RIRPicker(number: e.sets.prefix { $0.id != active.id }.filter { !$0.isWarmup }.count + 1,
+                          rir: Binding(get: { draft.entry(e.id)?.sets.first { $0.id == active.id }?.rir },
+                                       set: { v in draft.mutateSet(e.id, active.id) { $0.rir = v } }))
+                    .padding(12)
+                    .background(Color.card, in: .rect(cornerRadius: Radius.base))
+            }
             plateHint(e)
             Button { draft.addSet(to: e.id); selectedSet = draft.entry(e.id)?.sets.last?.id } label: {
                 HStack(spacing: 14) {
@@ -152,8 +295,21 @@ struct BlockLogPage: View {
                     }
                     .buttonStyle(ChipButtonStyle(selected: showTechnique))
                 }
+                Menu {
+                    ForEach(SetStyle.allCases) { style in
+                        Button { applyMethod(style, to: e) } label: { Label(style.label, systemImage: style.icon) }
+                    }
+                } label: {
+                    Label(methodLabel(e), systemImage: "square.stack.3d.up")
+                }
+                .buttonStyle(ChipButtonStyle(selected: methodLabel(e) != "Método"))
+                if e.bankID != nil {
+                    Button { substituting = e } label: { Label("Sustituir", systemImage: "arrow.left.arrow.right") }
+                        .buttonStyle(ChipButtonStyle())
+                }
                 if settings.training.restTimer {
-                    RestChip(planned: e.sets.compactMap(\.restSeconds).last ?? settings.training.restSeconds) { secs in
+                    let active = e.sets.first { $0.id == selectedSet } ?? e.sets.last
+                    RestChip(planned: active?.plannedRest ?? e.sets.compactMap(\.restSeconds).last ?? settings.training.restSeconds) { secs in
                         // El descanso cronometrado se apunta en la serie seleccionada (la que acabas de hacer).
                         let target = selectedSet ?? e.sets.last?.id
                         if let target { draft.mutateSet(e.id, target) { $0.restSeconds = secs } }
@@ -167,6 +323,10 @@ struct BlockLogPage: View {
             }
         }
         .scrollClipDisabled()
+    }
+
+    private func methodLabel(_ e: DraftExercise) -> String {
+        e.sets.first { $0.style != .normal }?.style.label ?? "Método"
     }
 
     /// "60 kg: 20 + 10 por lado" para la serie activa en ejercicios con barra y discos.
@@ -324,6 +484,11 @@ struct BlockLogPage: View {
 
     private func techniqueList(_ e: DraftExercise) -> some View {
         VStack(alignment: .leading, spacing: 8) {
+            if let figure = ExerciseFigure.forSeed(bank.first { $0.id == e.bankID }?.seedID) {
+                StickFigureView(figure: figure)
+                    .frame(maxWidth: .infinity)
+                    .background(Color.muted.opacity(0.5), in: .rect(cornerRadius: Radius.base))
+            }
             ForEach(Array(techniqueSteps(e).enumerated()), id: \.offset) { i, step in
                 Text("\(i + 1). \(step)").font(.body(15))
                     .fixedSize(horizontal: false, vertical: true)
@@ -516,6 +681,8 @@ struct BigNumberField: View {
     let label: String
     let decimal: Bool
     @Binding var value: Double?
+    /// Pista en gris cuando está vacío (el objetivo de hoy).
+    var placeholder = "–"
 
     @State private var text = ""
 
@@ -524,7 +691,7 @@ struct BigNumberField: View {
             if !label.isEmpty {
                 Text(label).font(.body(12, weight: .medium)).foregroundStyle(Color.mutedForeground)
             }
-            TextField("–", text: $text)
+            TextField(placeholder, text: $text)
                 .keyboardType(decimal ? .decimalPad : .numberPad)
                 .font(.display(26, weight: .semibold))
                 .monospacedDigit()

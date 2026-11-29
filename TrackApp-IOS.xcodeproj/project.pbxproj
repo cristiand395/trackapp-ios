@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		A3B9D4022FF988130093CB66 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = A3B9D4012FF988130093CB66 /* Supabase */; };
+		A3B9D4122FF988130093CB66 /* MuscleMap in Frameworks */ = {isa = PBXBuildFile; productRef = A3B9D4112FF988130093CB66 /* MuscleMap */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -28,6 +29,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A3B9D4022FF988130093CB66 /* Supabase in Frameworks */,
+				A3B9D4122FF988130093CB66 /* MuscleMap in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -71,6 +73,7 @@
 			name = "TrackApp-IOS";
 			packageProductDependencies = (
 				A3B9D4012FF988130093CB66 /* Supabase */,
+				A3B9D4112FF988130093CB66 /* MuscleMap */,
 			);
 			productName = "TrackApp-IOS";
 			productReference = A3B9D30E2FF988130093CB66 /* TrackApp-IOS.app */;
@@ -102,6 +105,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				A3B9D4002FF988130093CB66 /* XCRemoteSwiftPackageReference "supabase-swift" */,
+				A3B9D4102FF988130093CB66 /* XCRemoteSwiftPackageReference "MuscleMap" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A3B9D30F2FF988130093CB66 /* Products */;
@@ -378,6 +382,14 @@
 				minimumVersion = 2.0.0;
 			};
 		};
+		A3B9D4102FF988130093CB66 /* XCRemoteSwiftPackageReference "MuscleMap" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/melihcolpan/MuscleMap";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.9.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -385,6 +397,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A3B9D4002FF988130093CB66 /* XCRemoteSwiftPackageReference "supabase-swift" */;
 			productName = Supabase;
+		};
+		A3B9D4112FF988130093CB66 /* MuscleMap */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A3B9D4102FF988130093CB66 /* XCRemoteSwiftPackageReference "MuscleMap" */;
+			productName = MuscleMap;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

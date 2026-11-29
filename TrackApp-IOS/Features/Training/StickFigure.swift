@@ -47,6 +47,16 @@ enum FigureProp {
     case wheel, dumbbell, dumbbellUpright
     /// Disco apoyado en el tronco, a esa fracción del camino de la cadera al hombro.
     case plate(CGFloat)
+    /// Barra o mancuerna vista desde un extremo (vista lateral): el disco, con ese radio.
+    case endOn(CGFloat)
+    /// Barra vista de frente entre las dos manos, con un disco en cada lado.
+    case barbellFront
+    /// Disco abrazado contra el pecho (delante del tronco), a esa fracción de la cadera al hombro.
+    case chestPlate(CGFloat)
+    /// Disco tumbado sobre el muslo cercano (fondos en banco con peso).
+    case lapPlate
+    /// Cinturón de lastre: disco de ese radio colgando de una cadena bajo la cadera.
+    case belt(CGFloat)
 }
 
 /// Ilustración de un ejercicio: inicio, final y material.
@@ -68,6 +78,8 @@ struct ExerciseFigure {
     var holdsAtEnd = false
     /// La columna es una articulación (tramo recto + tramo recto), no una curva.
     var spineIsJoint = false
+    /// El material va en el pie cercano (mancuerna entre los pies), no en la mano.
+    var propAtFeet = false
 }
 
 private func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
@@ -263,6 +275,256 @@ extension ExerciseFigure {
     }()
 }
 
+extension ExerciseFigure {
+    // Peso muerto, vista lateral mirando a la derecha. Proporciones reales (las
+    // piernas importan aquí): muslo 25, espinilla 24, tronco 27, brazo 34. La barra
+    // sube en vertical sobre el medio del pie (x = 103); un disco de 45 cm mide r = 12.
+    private static let deadliftLockout = Pose(
+        head: pt(101, 20), shoulder: pt(100, 34), hip: pt(100, 61),
+        nearArm: [pt(101.5, 51), pt(103, 68)], farArm: [pt(100.5, 51), pt(102, 68)],
+        nearLeg: [pt(101, 86), pt(100, 110)], farLeg: [pt(99, 86), pt(97, 110)])
+
+    /// Desde el suelo: cadera y hombros suben a la vez hasta pasar la rodilla y luego
+    /// la cadera va hacia delante. Espalda recta todo el recorrido.
+    static let deadlift = ExerciseFigure(
+        start: Pose(head: pt(118, 59), shoulder: pt(106, 66), hip: pt(82, 79),
+                    nearArm: [pt(104.5, 83), pt(103, 100)], farArm: [pt(103, 83), pt(102, 100)],
+                    nearLeg: [pt(106, 87), pt(100, 110)], farLeg: [pt(104, 88), pt(97, 110)]),
+        mid: Pose(head: pt(114, 41), shoulder: pt(104, 50), hip: pt(84, 68),
+                  nearArm: [pt(103.5, 67), pt(103, 84)], farArm: [pt(102.5, 67), pt(102, 84)],
+                  nearLeg: [pt(101, 86), pt(100, 110)], farLeg: [pt(99, 86), pt(97, 110)]),
+        end: deadliftLockout,
+        prop: .endOn(12), period: 4)
+
+    /// Rumano: empieza arriba, la cadera va atrás con las rodillas casi quietas y la
+    /// barra baja rozando las piernas hasta debajo de la rodilla.
+    private static func romanian(_ prop: FigureProp) -> ExerciseFigure {
+        ExerciseFigure(
+            start: deadliftLockout,
+            mid: Pose(head: pt(113, 35), shoulder: pt(104, 46), hip: pt(86.7, 66.7),
+                      nearArm: [pt(103.5, 63), pt(103, 80)], farArm: [pt(102.5, 63), pt(102, 80)],
+                      nearLeg: [pt(102, 86.5), pt(100, 110)], farLeg: [pt(100, 86.5), pt(97, 110)]),
+            end: Pose(head: pt(117, 55), shoulder: pt(105, 62), hip: pt(81, 75),
+                      nearArm: [pt(104, 79), pt(103, 96)], farArm: [pt(103, 79), pt(102, 96)],
+                      nearLeg: [pt(103, 87), pt(100, 110)], farLeg: [pt(101, 87), pt(97, 110)]),
+            prop: prop, period: 4.5)
+    }
+    static let romanianDeadlift = romanian(.endOn(12))
+    static let romanianDeadliftDumbbells = romanian(.endOn(5))
+
+    /// Sumo, de frente: pies muy abiertos, rodillas hacia fuera y manos por dentro.
+    static let sumoDeadlift = ExerciseFigure(
+        start: Pose(head: pt(100, 53), shoulder: pt(88, 66), hip: pt(92, 84),
+                    nearArm: [pt(89, 83), pt(90, 100)], farArm: [pt(111, 83), pt(110, 100)],
+                    nearLeg: [pt(74, 86), pt(72, 110)], farLeg: [pt(126, 86), pt(128, 110)],
+                    farShoulder: pt(112, 66), farHip: pt(108, 84)),
+        end: Pose(head: pt(100, 24), shoulder: pt(88, 38), hip: pt(92, 65.5),
+                  nearArm: [pt(89, 55), pt(90, 72)], farArm: [pt(111, 55), pt(110, 72)],
+                  nearLeg: [pt(82, 88), pt(72, 110)], farLeg: [pt(118, 88), pt(128, 110)],
+                  farShoulder: pt(112, 38), farHip: pt(108, 65.5)),
+        prop: .barbellFront, period: 4)
+
+    /// Zancada de lado, mirando a la derecha. Al frente: el pie cercano da el paso
+    /// adelante. Inversa: el pie del fondo da el paso atrás. Abajo, la espinilla de
+    /// delante queda vertical y la rodilla de atrás, a un palmo del suelo.
+    private static func lunge(forward: Bool, prop: FigureProp? = nil) -> ExerciseFigure {
+        // Tronco recto con los brazos colgando sobre la cadera dada.
+        func body(_ hip: CGPoint, near: [CGPoint], far: [CGPoint]) -> Pose {
+            let x = hip.x, y = hip.y - 27
+            return Pose(head: pt(x + 1, y - 14), shoulder: pt(x, y), hip: hip,
+                        nearArm: [pt(x, y + 17), pt(x, y + 34)], farArm: [pt(x - 1, y + 17), pt(x - 1, y + 34)],
+                        nearLeg: near, farLeg: far)
+        }
+        let x0: CGFloat = forward ? 82 : 130
+        let stand = body(pt(x0, 61), near: [pt(x0 + 1, 86), pt(x0, 110)], far: [pt(x0 - 1, 86), pt(x0 - 2, 110)])
+        let bottom = body(pt(105, 84), near: [pt(130, 86), pt(130, 110)], far: [pt(106, 109), pt(82, 107)])
+        // A medio paso, con el pie que se mueve en el aire.
+        let step = forward
+            ? body(pt(93.5, 72.5), near: [pt(114, 85), pt(112, 105)], far: [pt(101.6, 96.2), pt(81, 108.5)])
+            : body(pt(117.5, 72.5), near: [pt(137.7, 87.3), pt(130, 110)], far: [pt(110, 96), pt(89, 105)])
+        return ExerciseFigure(start: stand, mid: step, end: bottom, prop: prop, period: 3.5)
+    }
+    static let lungeDumbbells = lunge(forward: true, prop: .dumbbell)
+    static let reverseLunge = lunge(forward: false)
+    static let reverseLungeWeighted = lunge(forward: false, prop: .dumbbell)
+
+    /// Sentadilla sissy: de puntillas, las rodillas van adelante y abajo mientras
+    /// rodilla, cadera, hombros y cabeza siguen en una línea recta que se inclina atrás.
+    private static func sissy(weighted: Bool) -> ExerciseFigure {
+        // `dir`: unidad de la rodilla hacia la cabeza.
+        func pose(knee: CGPoint, dir: CGPoint) -> Pose {
+            func along(_ p: CGPoint, _ d: CGFloat) -> CGPoint { pt(p.x + d * dir.x, p.y + d * dir.y) }
+            let hip = along(knee, 25), shoulder = along(hip, 27)
+            let front = pt(-dir.y, dir.x)   // hacia el pecho
+            let arm: [CGPoint]
+            if weighted {
+                // Manos sobre el disco, en el pecho; codo por debajo.
+                let chest = along(hip, 27 * 0.75)
+                arm = [pt(shoulder.x + 17 * (0.5 * front.x - 0.866 * dir.x), shoulder.y + 17 * (0.5 * front.y - 0.866 * dir.y)),
+                       pt(chest.x + 5.5 * front.x, chest.y + 5.5 * front.y)]
+            } else {
+                arm = [pt(shoulder.x + 17, shoulder.y), pt(shoulder.x + 34, shoulder.y)]   // al frente, para equilibrarse
+            }
+            return Pose(head: along(shoulder, 14), shoulder: shoulder, hip: hip,
+                        nearArm: arm, farArm: arm.map { pt($0.x - 1, $0.y) },
+                        nearLeg: [knee, pt(100, 110)], farLeg: [pt(knee.x - 2, knee.y), pt(98, 110)])
+        }
+        return ExerciseFigure(start: pose(knee: pt(101, 86), dir: pt(-0.04, -1)),
+                              mid: pose(knee: pt(110.1, 88.3), dir: pt(-0.469, -0.883)),
+                              end: pose(knee: pt(118, 94.6), dir: pt(-0.819, -0.574)),
+                              prop: weighted ? .chestPlate(0.75) : nil, period: 4)
+    }
+    static let sissySquat = sissy(weighted: false)
+    static let sissySquatWeighted = sissy(weighted: true)
+
+    /// L-sit colgado: colgado con los brazos estirados, sube las piernas rectas hasta
+    /// la horizontal y aguanta. Brazos y piernas algo más cortos para caber colgado.
+    private static func hanging(weighted: Bool) -> ExerciseFigure {
+        func hang(_ hip: CGPoint, near: [CGPoint], far: [CGPoint]) -> Pose {
+            Pose(head: pt(108, 30), shoulder: pt(100, 40), hip: hip,
+                 nearArm: [pt(99, 26), pt(98, 12)], farArm: [pt(97, 26), pt(96, 12)],
+                 nearLeg: near, farLeg: far)
+        }
+        return ExerciseFigure(
+            start: hang(pt(100, 67), near: [pt(101, 89), pt(101, 109)], far: [pt(99, 89), pt(98, 109)]),
+            mid: hang(pt(99, 67), near: [pt(114.6, 82.6), pt(128.7, 96.7)], far: [pt(113.6, 84.6), pt(127.7, 98.7)]),
+            end: hang(pt(98, 67), near: [pt(122, 68), pt(142, 67)], far: [pt(121, 70), pt(141, 69)]),
+            prop: weighted ? .endOn(5) : nil, scenery: [[pt(86, 12), pt(112, 12)]],
+            period: 4, holdsAtEnd: true, propAtFeet: true)
+    }
+    static let hangingLSit = hanging(weighted: false)
+    static let hangingLSitWeighted = hanging(weighted: true)
+
+    /// Sentadilla con barra, de lado. La barra va en los trapecios y baja en vertical
+    /// sobre el medio del pie; abajo, la cadera llega a la altura de la rodilla.
+    static let backSquat = ExerciseFigure(
+        start: Pose(head: pt(100, 20), shoulder: pt(100, 34), hip: pt(100, 61),
+                    nearArm: [pt(91, 44), pt(97, 36)], farArm: [pt(90, 44), pt(96, 36)],
+                    nearLeg: [pt(100.8, 86), pt(100, 110)], farLeg: [pt(99.8, 86), pt(97, 110)]),
+        mid: Pose(head: pt(105.8, 36.9), shoulder: pt(102.6, 50.6), hip: pt(87.7, 73.1),
+                  nearArm: [pt(89.6, 54), pt(99, 50.6)], farArm: [pt(88.6, 54), pt(98, 50.6)],
+                  nearLeg: [pt(108.2, 87.4), pt(100, 110)], farLeg: [pt(107.2, 87.4), pt(97, 110)]),
+        end: Pose(head: pt(105.5, 55.6), shoulder: pt(102.6, 69.3), hip: pt(89.2, 92.8),
+                  nearArm: [pt(89.8, 73.5), pt(99, 69.6)], farArm: [pt(88.8, 73.5), pt(98, 69.6)],
+                  nearLeg: [pt(114.1, 90.6), pt(100, 110)], farLeg: [pt(113.1, 90.6), pt(97, 110)]),
+        prop: .endOn(12), period: 4)
+
+    /// Dominadas, de lado: de colgado con los brazos rectos hasta pasar la barbilla por
+    /// encima de la barra, con las piernas recogidas. Brazos y piernas cortos, como el L-sit.
+    private static func pullUp(_ prop: FigureProp?) -> ExerciseFigure {
+        ExerciseFigure(
+            start: Pose(head: pt(100.4, 40.1), shoulder: pt(98, 53.9), hip: pt(97.1, 80.9),
+                        nearArm: [pt(99, 40), pt(100, 26)], farArm: [pt(98, 40), pt(99, 26)],
+                        nearLeg: [pt(104.6, 101.6), pt(84.7, 99.9)], farLeg: [pt(103.6, 101.6), pt(85.7, 99.9)]),
+            mid: Pose(head: pt(94, 30), shoulder: pt(94, 44), hip: pt(95.4, 71),
+                      nearArm: [pt(106.8, 38.3), pt(100, 26)], farArm: [pt(105.8, 38.3), pt(99, 26)],
+                      nearLeg: [pt(102.9, 91.6), pt(83, 89.9)], farLeg: [pt(101.9, 91.6), pt(84, 89.9)]),
+            end: Pose(head: pt(89.1, 20.1), shoulder: pt(91, 34), hip: pt(94.8, 60.7),
+                      nearArm: [pt(103.9, 39.4), pt(100, 26)], farArm: [pt(102.9, 39.4), pt(99, 26)],
+                      nearLeg: [pt(102.3, 81.4), pt(82.4, 79.7)], farLeg: [pt(101.3, 81.4), pt(83.4, 79.7)]),
+            prop: prop, scenery: [[pt(88, 26), pt(114, 26)]], period: 4)
+    }
+    static let pullUps = pullUp(nil)
+    static let pullUpsWeighted = pullUp(.belt(8))
+
+    /// Fondos, de lado: arriba con los brazos rectos; abajo el hombro baja hasta la
+    /// altura del codo y el tronco se inclina hacia delante. Piernas recogidas atrás.
+    private static func dip(_ prop: FigureProp?, scenery: [[CGPoint]]) -> ExerciseFigure {
+        ExerciseFigure(
+            start: Pose(head: pt(100.9, 20.4), shoulder: pt(98, 34.1), hip: pt(94.2, 60.8),
+                        nearArm: [pt(99, 48), pt(100, 62)], farArm: [pt(98, 48), pt(99, 62)],
+                        nearLeg: [pt(99.9, 82.1), pt(80, 80.4)], farLeg: [pt(98.9, 82.1), pt(81, 80.4)]),
+            mid: Pose(head: pt(109.2, 29), shoulder: pt(104, 42), hip: pt(93.9, 67),
+                      nearArm: [pt(92.6, 50.1), pt(100, 62)], farArm: [pt(91.6, 50.1), pt(99, 62)],
+                      nearLeg: [pt(95.8, 89), pt(75.9, 87.3)], farLeg: [pt(94.8, 89), pt(76.9, 87.3)]),
+            end: Pose(head: pt(116, 38.4), shoulder: pt(109, 50.5), hip: pt(93.5, 72.6),
+                      nearArm: [pt(95.1, 48.9), pt(100, 62)], farArm: [pt(94.1, 48.9), pt(99, 62)],
+                      nearLeg: [pt(91.6, 94.5), pt(71.7, 92.8)], farLeg: [pt(90.6, 94.5), pt(72.7, 92.8)]),
+            prop: prop, scenery: scenery, period: 3.5)
+    }
+    private static let parallelBars: [[CGPoint]] = [[pt(66, 64), pt(130, 64)], [pt(72, 64), pt(72, 112)], [pt(124, 64), pt(124, 112)]]
+    // Cinta colgando del techo y la anilla bajo la mano.
+    private static let ring: [[CGPoint]] = [[pt(100, 10), pt(100, 56)],
+                                            (0...12).map { i in pt(100 + 5 * cos(CGFloat(i) * .pi / 6), 61 + 5 * sin(CGFloat(i) * .pi / 6)) }]
+    static let parallelBarDips = dip(nil, scenery: parallelBars)
+    static let parallelBarDipsWeighted = dip(.belt(8), scenery: parallelBars)
+    static let ringDips = dip(nil, scenery: ring)
+
+    /// Fondos en banco: manos en el borde, talones en el suelo. Los codos van atrás
+    /// hasta unos 90 grados con la espalda pegada al banco.
+    private static func benchDip(_ prop: FigureProp?) -> ExerciseFigure {
+        ExerciseFigure(
+            start: Pose(head: pt(98.9, 36.4), shoulder: pt(96.5, 50.2), hip: pt(101.2, 76.8),
+                        nearArm: [pt(94.8, 67.1), pt(93, 84)], farArm: [pt(93.8, 67.1), pt(92, 84)],
+                        nearLeg: [pt(123.8, 87.4), pt(132, 110)], farLeg: [pt(122.8, 87.4), pt(130, 110)]),
+            mid: Pose(head: pt(100.4, 43.2), shoulder: pt(98, 57), hip: pt(102.2, 83.7),
+                      nearArm: [pt(85.6, 68.7), pt(93, 84)], farArm: [pt(84.6, 68.7), pt(92, 84)],
+                      nearLeg: [pt(127.1, 86.5), pt(132, 110)], farLeg: [pt(126.1, 86.5), pt(130, 110)]),
+            end: Pose(head: pt(101.4, 49.7), shoulder: pt(99, 63.5), hip: pt(102.8, 90.2),
+                      nearArm: [pt(83.3, 70), pt(93, 84)], farArm: [pt(82.3, 70), pt(92, 84)],
+                      nearLeg: [pt(127.5, 86.4), pt(132, 110)], farLeg: [pt(126.5, 86.4), pt(130, 110)]),
+            prop: prop, scenery: [[pt(50, 86), pt(95, 86)], [pt(56, 86), pt(56, 112)], [pt(89, 86), pt(89, 112)]],
+            period: 3.5)
+    }
+    static let benchDips = benchDip(nil)
+    static let benchDipsWeighted = benchDip(.lapPlate)
+
+    /// Figura de un ejercicio del banco precargado, si ya tiene una.
+    static func forSeed(_ seedID: String?) -> ExerciseFigure? {
+        switch seedID {
+        case "peso-muerto-convencional": deadlift
+        case "peso-muerto-rumano-barra": romanianDeadlift
+        case "peso-muerto-rumano-mancuernas": romanianDeadliftDumbbells
+        case "peso-muerto-sumo": sumoDeadlift
+        case "zancadas-mancuernas": lungeDumbbells
+        case "zancada-inversa": reverseLunge
+        case "sentadilla-sissy": sissySquat
+        case "l-sit-colgado": hangingLSit
+        case "sentadilla-barra": backSquat
+        case "dominadas-pronas", "dominadas-supinas", "dominadas-neutras", "dominadas-asistidas-banda": pullUps
+        case "fondos-paralelas": parallelBarDips
+        case "fondos-anillas": ringDips
+        case "fondos-banco": benchDips
+        case "rueda-abdominal": abWheel
+        case "plancha": rkcPlank
+        case "plancha-lateral": sidePlank
+        case "dead-bug": deadBug
+        case "gato-camello": catCamel
+        case "curl-mancuernas-alterno": standingCurl
+        case "curl-martillo": hammerCurl
+        case "curl-concentrado": concentrationCurl
+        case "elevaciones-laterales-mancuernas": lateralRaiseSeated
+        case "pajaros-mancuernas": rearDeltSeated
+        default: nil
+        }
+    }
+
+    /// Versión con peso de un ejercicio corporal del banco: dibujo y cómo poner la carga.
+    static func weightedForSeed(_ seedID: String?) -> PresetRoutine.Weighted? {
+        switch seedID {
+        case "zancada-inversa":
+            PresetRoutine.Weighted(how: "Una mancuerna en cada mano, colgando a los lados con los brazos estirados. Si pierdes el equilibrio, quita peso.",
+                                   figure: reverseLungeWeighted)
+        case "sentadilla-sissy":
+            PresetRoutine.Weighted(how: "Abraza un disco o una mancuerna contra el pecho. Si necesitas apoyo, sujeta el peso con un brazo y agárrate con el otro. Empieza con 2,5-5 kg: la rodilla ya va muy cargada.",
+                                   figure: sissySquatWeighted)
+        case "l-sit-colgado":
+            PresetRoutine.Weighted(how: "Coge una mancuerna ligera entre los pies antes de colgarte, o usa tobilleras lastradas. Empieza con 2,5 kg: las piernas estiradas hacen mucha palanca.",
+                                   figure: hangingLSitWeighted)
+        case "dominadas-pronas", "dominadas-supinas", "dominadas-neutras":
+            PresetRoutine.Weighted(how: "Cinturón de lastre con un disco colgando entre las piernas, o una mancuerna sujeta entre los pies. Añade peso cuando hagas 3 series de 8 limpias, empezando con 2,5-5 kg.",
+                                   figure: pullUpsWeighted)
+        case "fondos-paralelas":
+            PresetRoutine.Weighted(how: "Cinturón de lastre con un disco colgando entre las piernas, o una mancuerna sujeta entre los pies. Añade peso cuando hagas 3 series de 10 limpias, empezando con 2,5-5 kg.",
+                                   figure: parallelBarDipsWeighted)
+        case "fondos-banco":
+            PresetRoutine.Weighted(how: "Pon un disco sobre los muslos, cerca de la cadera. Si pesa mucho, que alguien te lo coloque. Empieza con 5 kg cuando hagas 3 series de 15.",
+                                   figure: benchDipsWeighted)
+        default: nil
+        }
+    }
+}
+
 /// Dibuja la figura animada entre sus dos posturas.
 struct StickFigureView: View {
     let figure: ExerciseFigure
@@ -378,24 +640,64 @@ struct StickFigureView: View {
         }
 
         guard let prop = figure.prop else { return }
-        if case .plate(let k) = prop {
-            // Disco plano sobre el tronco, girado con él y apoyado por encima.
-            let a = pose.hip, b = pose.shoulder
+        let onSegment: (a: CGPoint, b: CGPoint, k: CGFloat, front: Bool)? = switch prop {
+        case .plate(let k): (pose.hip, pose.shoulder, k, false)
+        case .chestPlate(let k): (pose.hip, pose.shoulder, k, true)
+        case .lapPlate: pose.nearLeg.first.map { (pose.hip, $0, 0.55, false) }
+        default: nil
+        }
+        if let onSegment {
+            // Disco plano pegado al tronco (por la espalda o por el pecho) o encima del
+            // muslo, girado con él.
+            let (a, b, k) = (onSegment.a, onSegment.b, onSegment.k)
             let at = CGPoint(x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k)
             var layer = gc
             layer.translateBy(x: m(at).x, y: m(at).y)
             layer.rotate(by: .radians(atan2(b.y - a.y, b.x - a.x)))
-            layer.fill(Path(roundedRect: CGRect(x: -11 * s, y: -8 * s, width: 22 * s, height: 5 * s),
+            layer.fill(Path(roundedRect: CGRect(x: -11 * s, y: (onSegment.front ? 3 : -8) * s, width: 22 * s, height: 5 * s),
                             cornerRadius: 2 * s), with: .color(.brand))
             return
         }
-        let hands = figure.propOnBothHands ? [pose.nearArm.last, pose.farArm.last] : [pose.nearArm.last]
-        for hand in hands.compactMap({ $0 }) { drawHandProp(prop, at: m(hand), s: s, in: &gc) }
+        if case .belt(let radius) = prop {
+            // Cadena desde la cadera y el disco colgando debajo, entre las piernas.
+            let c = pt(pose.hip.x, pose.hip.y + 6 + radius)
+            var chain = Path()
+            chain.move(to: m(pose.hip))
+            chain.addLine(to: m(pt(c.x, c.y - radius)))
+            gc.stroke(chain, with: .color(.brand), lineWidth: 2 * s)
+            drawHandProp(.endOn(radius), at: m(c), s: s, in: &gc)
+            return
+        }
+        if case .barbellFront = prop, let l = pose.nearArm.last, let r = pose.farArm.last {
+            // Barra de 2,2 m vista de frente: discos a 38 del centro, radio 12.
+            let c = CGPoint(x: (l.x + r.x) / 2, y: (l.y + r.y) / 2)
+            var bar = Path()
+            bar.move(to: m(pt(c.x - 52, c.y)))
+            bar.addLine(to: m(pt(c.x + 52, c.y)))
+            gc.stroke(bar, with: .color(.brand), style: StrokeStyle(lineWidth: 3 * s, lineCap: .round))
+            for x in [c.x - 38, c.x + 38] {
+                let o = m(pt(x - 2.5, c.y - 12))
+                gc.fill(Path(roundedRect: CGRect(x: o.x, y: o.y, width: 5 * s, height: 24 * s),
+                             cornerRadius: 2 * s), with: .color(.brand))
+            }
+            return
+        }
+        let anchors = figure.propAtFeet ? [pose.nearLeg.last]
+            : figure.propOnBothHands ? [pose.nearArm.last, pose.farArm.last] : [pose.nearArm.last]
+        for point in anchors.compactMap({ $0 }) { drawHandProp(prop, at: m(point), s: s, in: &gc) }
     }
 
     private func drawHandProp(_ prop: FigureProp, at c: CGPoint, s: CGFloat, in gc: inout GraphicsContext) {
         switch prop {
-        case .plate: break
+        case .plate, .chestPlate, .barbellFront, .lapPlate, .belt: break
+        case .endOn(let radius):
+            // Translúcido: deja ver las piernas que tapa.
+            let r = radius * s
+            let disc = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
+            gc.fill(disc, with: .color(.brand.opacity(0.18)))
+            gc.stroke(disc, with: .color(.brand), lineWidth: 3 * s)
+            gc.fill(Path(ellipseIn: CGRect(x: c.x - 2 * s, y: c.y - 2 * s, width: 4 * s, height: 4 * s)),
+                    with: .color(.brand))
         case .wheel:
             let wr = 7 * s
             let wheel = Path(ellipseIn: CGRect(x: c.x - wr, y: c.y - wr, width: 2 * wr, height: 2 * wr))

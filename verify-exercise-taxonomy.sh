@@ -10,6 +10,7 @@ xcrun swiftc \
   TrackApp-IOS/Models/ExerciseSeed.swift \
   TrackApp-IOS/Domain/ExerciseSearch.swift \
   TrackApp-IOS/Domain/WeeklyMuscleVolume.swift \
+  TrackApp-IOS/Domain/GymPlaces.swift \
   TrackApp-IOS/Domain/TrainingPreferences.swift \
   Tests/ExerciseTaxonomyRegression.swift \
   -o "$CHECK_DIR/exercise-taxonomy-regression"

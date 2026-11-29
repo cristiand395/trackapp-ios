@@ -188,8 +188,15 @@ final class Workout {
     var maxHeartRate: Int?
     /// Tipo que marcó el reloj ("Fuerza tradicional", "HIIT"…).
     var watchActivity: String?
+    /// Resultados de la clase (AMRAP, por tiempo…) como JSON de `[ClassResult]`.
+    var classResultsData: Data?
 
     var isFromWatch: Bool { healthKitID != nil }
+
+    var classResults: [ClassResult] {
+        get { ClassResult.decode(classResultsData) }
+        set { classResultsData = ClassResult.encode(newValue) }
+    }
 
     var kind: WorkoutKind {
         get { WorkoutKind(rawValue: kindRaw) ?? .fuerza }
@@ -238,7 +245,14 @@ final class WorkoutSetEntry {
     var plannedRestSeconds: Int?
     /// Descanso real tomado después de esta serie (s): cronometrado o escrito a mano.
     var restSeconds: Int?
+    /// Método de la serie (`SetStyle`): escalera, pirámide, rest-pause, drop. nil = normal.
+    var setStyleRaw: String?
     var createdAt: Date
+
+    var setStyle: SetStyle {
+        get { setStyleRaw.flatMap(SetStyle.init(rawValue:)) ?? .normal }
+        set { setStyleRaw = newValue == .normal ? nil : newValue.rawValue }
+    }
 
     var tempo: Tempo? {
         get {

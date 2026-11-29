@@ -7,6 +7,7 @@
 //  guardado final en el historial.
 //
 
+import Charts
 import SwiftUI
 import SwiftData
 
@@ -39,6 +40,7 @@ struct PresetRoutineRow: View {
 struct PresetRoutineView: View {
     @Bindable var session: RoutineSession
     @Environment(\.modelContext) private var context
+    @Environment(AppSettings.self) private var settings
     @State private var confirmReset = false
 
     private var routine: PresetRoutine { session.routine }
@@ -106,7 +108,10 @@ struct PresetRoutineView: View {
         }
         .animation(.snappy, value: session.timer)
         .task(id: session.timer?.id) { await session.run(context: context) }
-        .task { session.loadLastWeights(context: context) }
+        .task {
+            session.loadLastWeights(context: context)
+            session.loadHistory(context: context, prefs: settings.training)
+        }
         // Pantalla encendida y audio listo mientras entrenas: si no, los pitidos no llegan.
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
@@ -256,8 +261,18 @@ private struct ExerciseCard: View {
                         .background(Color.accentTinted, in: .rect(cornerRadius: Radius.base))
                 }
 
+                if let t = session.target(exercise) {
+                    TodayTargetCard(target: t, last: session.history[exercise.id]?.last,
+                                    placeName: withWeight ? session.place?.name : nil,
+                                    nextStep: session.nextStep[exercise.id] ?? [])
+                }
+
                 Divider().overlay(Color.hairline)
                 setRow
+                if let last = logs.last, last.reps != nil, !isTimed {
+                    RIRPicker(number: logs.count, rir: Binding(get: { session.done(exercise).last?.rir },
+                                                               set: { session.setRIR(exercise, $0) }))
+                }
                 if !finished { controls }
             }
         }
@@ -297,6 +312,10 @@ private struct ExerciseCard: View {
                         if let kg = log?.weightKg {
                             Text("\(Fmt.grams(kg)) kg").font(.body(12)).foregroundStyle(Color.mutedForeground)
                         }
+                        if log != nil, !records(i).isEmpty {
+                            Image(systemName: "trophy.fill").font(.body(11)).foregroundStyle(Color.carbs)
+                                .accessibilityLabel("Récord: " + records(i).map(\.label).joined(separator: ", "))
+                        }
                     }
                     .frame(minWidth: Metrics.minHitTarget, minHeight: Metrics.minHitTarget)
                 }
@@ -309,6 +328,14 @@ private struct ExerciseCard: View {
                     .foregroundStyle(Color.protein)
             }
         }
+    }
+
+    /// Récords de la serie `i` frente al historial y a las series anteriores de hoy.
+    private func records(_ i: Int) -> [ExerciseRecords.Kind] {
+        guard i < logs.count, let reps = logs[i].reps, !session.routine.isWarmup(exercise.id) else { return [] }
+        let prior = TrainingHistory.points((session.history[exercise.id] ?? []).flatMap(\.sets))
+        let earlier = logs[..<i].compactMap { l in l.reps.map { ExerciseRecords.Point(weightKg: l.weightKg ?? 0, reps: $0) } }
+        return ExerciseRecords.records(.init(weightKg: logs[i].weightKg ?? 0, reps: reps), against: prior + earlier)
     }
 
     private func label(_ log: SetLog) -> String {
@@ -331,9 +358,9 @@ private struct ExerciseCard: View {
             VStack(spacing: 10) {
                 HStack(spacing: 10) {
                     amount
-                    stepper(Fmt.grams(kg), unit: "kg", canDecrease: kg >= 2.5,
-                            decrease: { session.pickedWeight[exercise.id] = kg - 2.5 },
-                            increase: { session.pickedWeight[exercise.id] = kg + 2.5 })
+                    stepper(Fmt.grams(kg), unit: exercise.usesWeight ? "kg por mancuerna" : "kg de lastre", canDecrease: session.canStepWeight(exercise, up: false),
+                            decrease: { session.stepWeight(exercise, up: false) },
+                            increase: { session.stepWeight(exercise, up: true) })
                 }
                 actionButton
             }
@@ -389,7 +416,7 @@ private struct ExerciseCard: View {
 
 /// Series guardadas de un ejercicio del banco (de esta rutina o de cualquier sesión),
 /// agrupadas por entreno, de la más reciente a la más antigua.
-private struct ExerciseHistorySheet: View {
+struct ExerciseHistorySheet: View {
     let title: String
     @Query private var sets: [WorkoutSetEntry]
     @Environment(\.dismiss) private var dismiss
@@ -416,6 +443,8 @@ private struct ExerciseHistorySheet: View {
                     if sets.isEmpty {
                         Text("Aún no hay series de este ejercicio. Se guardan al terminar la rutina o al registrar una sesión.")
                             .font(.body(15)).foregroundStyle(Color.mutedForeground)
+                    } else {
+                        recordsCard
                     }
                     ForEach(sessions, id: \.date) { session in
                         Card {
@@ -438,6 +467,58 @@ private struct ExerciseHistorySheet: View {
             .toolbar { Button("Cerrar") { dismiss() } }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    /// Mejor 1RM estimado de cada sesión, de la más antigua a la más reciente.
+    private var e1rmBySession: [(date: Date, value: Double)] {
+        sessions.compactMap { s in
+            let points = s.sets.filter { !$0.isWarmup }.compactMap { x -> ExerciseRecords.Point? in
+                guard let r = x.reps, let w = x.weightKg else { return nil }
+                return .init(weightKg: w, reps: r)
+            }
+            return ExerciseRecords.best1RM(points).map { (s.date, $0) }
+        }
+        .sorted { $0.date < $1.date }
+    }
+
+    @ViewBuilder private var recordsCard: some View {
+        let work = sets.filter { !$0.isWarmup }
+        let heaviest = work.compactMap(\.weightKg).max()
+        let bestE1 = e1rmBySession.max { $0.value < $1.value }
+        let bodyweightReps = work.filter { $0.weightKg == nil }.compactMap(\.reps).max()
+        if heaviest != nil || bodyweightReps != nil {
+            Card {
+                VStack(alignment: .leading, spacing: 10) {
+                    Label("Récords", systemImage: "trophy.fill").font(.body(15, weight: .semibold))
+                        .foregroundStyle(Color.carbs)
+                    HStack(alignment: .top, spacing: 18) {
+                        if let heaviest { stat("Peso máximo", "\(Fmt.grams(heaviest)) kg") }
+                        if let bestE1 { stat("1RM estimado", "\(Fmt.grams(bestE1.value.rounded())) kg") }
+                        if let bodyweightReps { stat("Reps sin peso", "\(bodyweightReps)") }
+                    }
+                    let points = e1rmBySession
+                    if points.count >= 2 {
+                        Chart(points, id: \.date) { p in
+                            LineMark(x: .value("Fecha", p.date), y: .value("1RM", p.value))
+                                .foregroundStyle(Color.brand)
+                            PointMark(x: .value("Fecha", p.date), y: .value("1RM", p.value))
+                                .foregroundStyle(Color.brand)
+                        }
+                        .chartYScale(domain: .automatic(includesZero: false))
+                        .frame(height: 140)
+                        Text("1RM estimado (Epley) de cada sesión: si sube, estás ganando fuerza aunque cambien reps y peso.")
+                            .font(.body(11)).foregroundStyle(Color.mutedForeground)
+                    }
+                }
+            }
+        }
+    }
+
+    private func stat(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).font(.display(20)).monospacedDigit().foregroundStyle(Color.appForeground)
+            Text(label).font(.body(11)).foregroundStyle(Color.mutedForeground)
+        }
     }
 
     /// "12 × 7,5 kg", "12 rep", "30 s", "30 s · 5 kg"; el calentamiento entre paréntesis.

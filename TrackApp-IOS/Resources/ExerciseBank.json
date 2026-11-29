@@ -1217,7 +1217,9 @@
   ],
   "kind": "calistenia",
   "equipment": "barraDominadas",
-  "extraEquipment": [],
+  "extraEquipment": [
+   "lastre"
+  ],
   "family": "Dominadas",
   "compound": true,
   "level": "intermedio",
@@ -1274,7 +1276,9 @@
   ],
   "kind": "calistenia",
   "equipment": "barraDominadas",
-  "extraEquipment": [],
+  "extraEquipment": [
+   "lastre"
+  ],
   "family": "Dominadas",
   "compound": true,
   "level": "intermedio",
@@ -1331,7 +1335,9 @@
   ],
   "kind": "calistenia",
   "equipment": "barraDominadas",
-  "extraEquipment": [],
+  "extraEquipment": [
+   "lastre"
+  ],
   "family": "Dominadas",
   "compound": true,
   "level": "intermedio",
@@ -2068,7 +2074,7 @@
   ],
   "instructions": [
    "Colócate con los pies a la anchura de la cadera y la barra sobre el medio del pie.",
-   "Baja la cadera y agarra la barra justo por fuera de las piernas.",
+   "Dobla las rodillas hasta que las espinillas toquen la barra, sin moverla, y agárrala justo por fuera de las piernas.",
    "Saca pecho, tensa la espalda y lleva los hombros ligeramente por delante de la barra.",
    "Empuja el suelo y extiende cadera y rodillas a la vez, con la barra pegada al cuerpo.",
    "Termina erguido sin hiperextender y baja la barra con el mismo recorrido."
@@ -2076,7 +2082,8 @@
   "tips": [
    "Nunca redondees la espalda baja.",
    "Mantén la barra rozando las piernas.",
-   "No tires con los brazos; son ganchos."
+   "No tires con los brazos; son ganchos.",
+   "Antes de cada repetición coge aire y aprieta el abdomen."
   ]
  },
  {
@@ -4251,7 +4258,9 @@
   ],
   "kind": "calistenia",
   "equipment": "pesoCorporal",
-  "extraEquipment": [],
+  "extraEquipment": [
+   "mancuernas"
+  ],
   "family": "Extensión de cuádriceps",
   "compound": false,
   "level": "intermedio",
@@ -5449,6 +5458,61 @@
    "Si no aguantas las piernas rectas, empieza con las rodillas recogidas.",
    "No encojas los hombros; deben estar hundidos y activos.",
    "Bloquea los codos durante todo el ejercicio."
+  ]
+ },
+ {
+  "seedID": "l-sit-colgado",
+  "name": "L-sit colgado",
+  "aliases": [
+   "hanging L-sit",
+   "hang L sit",
+   "hanging l sit",
+   "L-sit en barra",
+   "L colgado",
+   "escuadra colgado",
+   "escuadra en barra"
+  ],
+  "kind": "calistenia",
+  "equipment": "barraDominadas",
+  "extraEquipment": [
+   "mancuernas"
+  ],
+  "family": "L-sit",
+  "compound": true,
+  "level": "intermedio",
+  "muscles": [
+   {
+    "muscle": "rectoAbdominal",
+    "pct": 40
+   },
+   {
+    "muscle": "cuadriceps",
+    "pct": 20
+   },
+   {
+    "muscle": "antebrazo",
+    "pct": 15
+   },
+   {
+    "muscle": "dorsal",
+    "pct": 15
+   },
+   {
+    "muscle": "oblicuos",
+    "pct": 10
+   }
+  ],
+  "instructions": [
+   "Cuélgate de la barra con agarre prono a la anchura de los hombros y los brazos estirados.",
+   "Baja los hombros alejándolos de las orejas para colgar en activo, sin balancearte.",
+   "Sube las piernas estiradas y juntas hasta dejarlas paralelas al suelo.",
+   "Apunta con los pies, aprieta los cuádriceps y mete un poco la pelvis.",
+   "Aguanta el tiempo marcado respirando con calma y baja las piernas despacio."
+  ],
+  "tips": [
+   "Si no llegas con las piernas rectas, empieza con las rodillas recogidas al pecho.",
+   "Sin balanceo: si te mueves, para y vuelve a empezar.",
+   "Para añadir peso, sujeta una mancuerna ligera entre los pies."
   ]
  },
  {

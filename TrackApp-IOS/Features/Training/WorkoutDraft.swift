@@ -21,6 +21,13 @@ struct DraftSet: Identifiable, Equatable {
     var eccentricMode: EccentricMode = .normal
     /// Descanso real después de esta serie (s).
     var restSeconds: Int?
+    /// Reps en reserva al acabar la serie.
+    var rir: Int?
+    /// Método (escalera, pirámide…) y descanso previsto tras la serie.
+    var style: SetStyle = .normal
+    var plannedRest: Int?
+    /// Reps que pide el método en esta fila (pista; no se guarda hasta que las escribes).
+    var plannedReps: Int?
 }
 
 struct DraftExercise: Identifiable, Equatable {
@@ -98,6 +105,8 @@ final class WorkoutDraft: Identifiable {
     var entries: [DraftExercise]
     /// Descanso entre rondas de cada superserie (s), por `supersetID`.
     var restSeconds: [UUID: Int] = [:]
+    /// Sesión guardada que se está corrigiendo (nil = sesión nueva).
+    var editing: Workout?
 
     static let defaultSupersetRest = 90
 
@@ -203,7 +212,17 @@ final class WorkoutDraft: Identifiable {
     @discardableResult
     func save(context: ModelContext, watchMergeWindow: TimeInterval? = nil) throws -> Workout {
         let workout: Workout
-        if let watch = try Self.watchSessionToFill(near: date, kind: kind, context: context,
+        // Series que ya tenía la sesión corregida: se actualizan en su sitio (mismo id,
+        // misma fecha de alta) y las que ya no están se borran.
+        var oldRows: [UUID: WorkoutSetEntry] = [:]
+        if let editing {
+            workout = editing
+            workout.date = date
+            workout.kind = kind
+            workout.durationMin = durationMin
+            workout.notes = notes.isEmpty ? nil : notes
+            oldRows = Dictionary(editing.sets.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        } else if let watch = try Self.watchSessionToFill(near: date, kind: kind, context: context,
                                                    maxGap: watchMergeWindow) {
             // El Apple Watch ya registró esta sesión: las series van dentro de
             // ella (con su pulso y sus kcal) en vez de duplicarla.
@@ -244,17 +263,37 @@ final class WorkoutDraft: Identifiable {
         var order = 0
         func write(_ entry: DraftExercise, _ s: DraftSet) {
             guard let exercise = resolved[entry.id] else { return }
-            let row = WorkoutSetEntry(exerciseID: exercise.id, exerciseName: exercise.name,
+            let row: WorkoutSetEntry
+            if let old = oldRows.removeValue(forKey: s.id) {
+                row = old
+                row.exerciseID = exercise.id
+                row.exerciseName = exercise.name
+                row.order = order
+                row.weightKg = s.weightKg
+                row.reps = s.reps
+                row.holdSeconds = s.holdSeconds
+                row.isWarmup = s.isWarmup
+                row.tempo = s.tempo
+                row.eccentricMode = s.eccentricMode
+                row.supersetGroup = nil
+            } else {
+                row = WorkoutSetEntry(exerciseID: exercise.id, exerciseName: exercise.name,
                                       order: order, weightKg: s.weightKg, reps: s.reps,
                                       holdSeconds: s.holdSeconds, isWarmup: s.isWarmup,
                                       tempo: s.tempo, eccentricMode: s.eccentricMode)
+                // En una sesión pasada, la serie nueva lleva su fecha (el historial ordena por alta).
+                if editing != nil { row.createdAt = workout.date }
+                context.insert(row)
+            }
             row.restSeconds = s.restSeconds
+            row.rir = s.rir
+            row.setStyle = s.style
+            row.plannedRestSeconds = s.plannedRest
             if let sid = entry.supersetID {
                 row.supersetGroup = sid.uuidString
                 row.plannedRestSeconds = restSeconds[sid]
             }
             row.workout = workout
-            context.insert(row)
             order += 1
         }
         for block in blocks {
@@ -266,6 +305,7 @@ final class WorkoutDraft: Identifiable {
                 for e in group { for s in e.sets { write(e, s) } }
             }
         }
+        for gone in oldRows.values { context.delete(gone) }
         try context.save()
         return workout
     }
@@ -350,6 +390,17 @@ final class WorkoutDraft: Identifiable {
     /// Copia de una sesión guardada, con fecha de hoy ("repetir último").
     @MainActor
     static func repeating(_ workout: Workout, context: ModelContext) -> WorkoutDraft {
+        copy(of: workout, context: context, editing: false)
+    }
+
+    /// La sesión guardada tal cual (fecha, RIR, descansos y notas) para corregirla.
+    @MainActor
+    static func editing(_ workout: Workout, context: ModelContext) -> WorkoutDraft {
+        copy(of: workout, context: context, editing: true)
+    }
+
+    @MainActor
+    private static func copy(of workout: Workout, context: ModelContext, editing: Bool) -> WorkoutDraft {
         // Agrupar series por ejercicio conservando el orden.
         var groups: [(exerciseID: UUID, name: String, sets: [WorkoutSetEntry])] = []
         for s in workout.sets.sorted(by: { $0.order < $1.order }) {
@@ -374,15 +425,30 @@ final class WorkoutDraft: Identifiable {
                 involvement: bank?.involvement ?? [],
                 equipment: bank?.equipment ?? .otro,
                 bankID: bank?.id,
-                sets: g.sets.map { DraftSet(reps: $0.reps, weightKg: $0.weightKg,
-                                            holdSeconds: $0.holdSeconds, isWarmup: $0.isWarmup,
-                                            tempo: $0.tempo, eccentricMode: $0.eccentricMode) },
+                sets: g.sets.map { s in
+                    var d = DraftSet(reps: s.reps, weightKg: s.weightKg,
+                                     holdSeconds: s.holdSeconds, isWarmup: s.isWarmup,
+                                     tempo: s.tempo, eccentricMode: s.eccentricMode,
+                                     style: s.setStyle,
+                                     plannedRest: s.supersetGroup == nil ? s.plannedRestSeconds : nil)
+                    if editing {
+                        // Mismo id que la fila guardada: al guardar se actualiza en su sitio.
+                        d.id = s.id
+                        d.rir = s.rir
+                        d.restSeconds = s.restSeconds
+                    }
+                    return d
+                },
                 supersetID: sid)
         }
-        let draft = WorkoutDraft(name: workout.name, kind: workout.kind, date: .now,
+        let draft = WorkoutDraft(name: workout.name, kind: workout.kind, date: editing ? workout.date : .now,
                                  durationMin: workout.durationMin, intensity: workout.intensity,
                                  areas: workout.areas, entries: entries)
         draft.restSeconds = rest
+        if editing {
+            draft.notes = workout.notes ?? ""
+            draft.editing = workout
+        }
         return draft
     }
 }

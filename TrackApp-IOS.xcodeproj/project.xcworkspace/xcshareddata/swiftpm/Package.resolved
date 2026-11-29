@@ -1,6 +1,15 @@
 {
-  "originHash" : "5f3436049b395fcbc71828c07d82e81a46af698ebe0b146cdc52345a5a60558d",
+  "originHash" : "45afd698dcf097e1de5db85b7279bc52bd2ebf75c8f0a23fb66caf17cefa192e",
   "pins" : [
+    {
+      "identity" : "musclemap",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/melihcolpan/MuscleMap",
+      "state" : {
+        "revision" : "3aa662bd5147463b20d523f95d74e1a12c7c8b2e",
+        "version" : "1.9.0"
+      }
+    },
     {
       "identity" : "supabase-swift",
       "kind" : "remoteSourceControl",

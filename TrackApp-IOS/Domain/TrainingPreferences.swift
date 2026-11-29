@@ -43,10 +43,40 @@ struct TrainingPreferences: Codable, Equatable {
     var restTimer = true
     var restSeconds = 90
     var plateCalculator = true
-    var barKg: Double = 20
-    var platesKg: [Double] = [25, 20, 15, 10, 5, 2.5, 1.25]
+    // Sitios y material
+    var places: [GymPlace] = [GymPlace.home(), GymPlace.gym()]
+    var activePlaceID: UUID?
+    // Descarga
+    /// Lunes de la última semana de descarga aceptada.
+    var deloadWeekStart: Date?
+    /// Semana en que se descartó la propuesta de descarga.
+    var deloadDismissedWeek: Date?
 
     init() {}
+
+    /// Sitio donde entrenas ahora (el primero si no has elegido).
+    var activePlace: GymPlace? { places.first { $0.id == activePlaceID } ?? places.first }
+
+    /// Barra y discos de la calculadora: los del sitio activo.
+    var barKg: Double { activePlace?.barKg ?? 20 }
+    var platesKg: [Double] { activePlace?.platesKg ?? [] }
+
+    /// Rango de reps por defecto para la progresión (el primero elegido, o 8-12).
+    var defaultRepRange: ClosedRange<Int> {
+        switch repRanges.first ?? .r8to12 {
+        case .r4to6: 4...6
+        case .r6to8: 6...8
+        case .r8to12: 8...12
+        case .r12to15: 12...15
+        case .r15plus: 15...20
+        }
+    }
+
+    /// Antes de los sitios, la barra y los discos vivían aquí: pasan al gimnasio.
+    private struct LegacyPlates: Decodable {
+        var barKg: Double?
+        var platesKg: [Double]?
+    }
 
     // Decodificación tolerante: un campo nuevo o desconocido no borra el resto.
     init(from decoder: Decoder) throws {
@@ -77,8 +107,16 @@ struct TrainingPreferences: Codable, Equatable {
         restTimer = v(.restTimer, d.restTimer)
         restSeconds = v(.restSeconds, d.restSeconds)
         plateCalculator = v(.plateCalculator, d.plateCalculator)
-        barKg = v(.barKg, d.barKg)
-        platesKg = v(.platesKg, d.platesKg)
+        if let saved = try? c.decodeIfPresent([GymPlace].self, forKey: .places), !saved.isEmpty {
+            places = saved
+        } else {
+            let legacy = try? LegacyPlates(from: decoder)
+            places = [GymPlace.home(), GymPlace.gym(barKg: legacy?.barKg ?? 20,
+                                                    platesKg: legacy?.platesKg ?? [25, 20, 15, 10, 5, 2.5, 1.25])]
+        }
+        activePlaceID = (try? c.decodeIfPresent(UUID.self, forKey: .activePlaceID)) ?? nil
+        deloadWeekStart = (try? c.decodeIfPresent(Date.self, forKey: .deloadWeekStart)) ?? nil
+        deloadDismissedWeek = (try? c.decodeIfPresent(Date.self, forKey: .deloadDismissedWeek)) ?? nil
     }
 
     /// Músculos a evitar: los excluidos más los que cargan una zona lesionada.
