@@ -38,6 +38,9 @@ final class FoodDraft: Identifiable {
     var steps = ""
     /// Unidades del guardado de origen (rebanada, almendra…) para elegir cantidad.
     var portions: [FoodPortion] = []
+    /// Ficha del producto (código de barras o etiqueta leída) para el favorito.
+    var brand = ""
+    var ingredients = ""
 
     init(name: String = "", items: [FoodBreakdownItem] = [], source: FoodSource = .manual,
          savedBase: [FoodBreakdownItem]? = nil, savedKind: SavedMealKind? = nil,
@@ -194,6 +197,14 @@ final class FoodDraft: Identifiable {
         let draft = FoodDraft(name: product.name, items: FoodMath.scaleBreakdown(base, factor: Double(grams) / 100),
                               source: .barcode, savedBase: base, savedKind: .supplement)
         draft.grams = grams
+        draft.brand = product.brand ?? ""
+        draft.ingredients = product.ingredients ?? ""
+        // Prueba sin lácteos: la convención es «(lácteo)» en el nombre.
+        if product.containsMilk ?? DairyCheck.containsMilk(draft.ingredients),
+           !draft.name.localizedCaseInsensitiveContains("lácteo") {
+            draft.name += " (lácteo)"
+            draft.analysisNote = "Lleva leche como ingrediente: rompe la prueba sin lácteos."
+        }
         return draft
     }
 

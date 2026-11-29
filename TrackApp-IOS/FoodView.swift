@@ -38,6 +38,10 @@ struct FoodView: View {
     @State private var textInput = ""
     @State private var photoItem: PhotosPickerItem?
     @State private var photoImage: UIImage?
+    /// Segunda foto del envase (ingredientes) para «Leer etiqueta».
+    @State private var extraLabelImage: UIImage?
+    /// La próxima foto elegida va a `extraLabelImage`, no a `photoImage`.
+    @State private var pickingExtraPhoto = false
     @State private var showPhotoSource = false
     @State private var showCamera = false
     @State private var showLibrary = false
@@ -195,7 +199,9 @@ struct FoodView: View {
             if let product = await OpenFoodFactsClient.product(barcode: code) {
                 draft = FoodDraft.fromProduct(product)
             } else {
-                errorMessage = "No encontré ese producto (código \(code)). Puedes describirlo en Nueva o elegirlo en Guardados."
+                errorMessage = "No encontré ese producto (código \(code)). Haz foto de la tabla nutricional y de los ingredientes y pulsa «Leer etiqueta»."
+                pickingExtraPhoto = false
+                showPhotoSource = true
             }
             isLookingUp = false
         }
@@ -226,7 +232,7 @@ struct FoodView: View {
                         .frame(maxWidth: .infinity, maxHeight: 220)
                         .clipShape(RoundedRectangle(cornerRadius: Radius.base))
                     Button {
-                        self.photoImage = nil; self.photoItem = nil
+                        self.photoImage = nil; self.photoItem = nil; self.extraLabelImage = nil
                     } label: {
                         Image(systemName: "xmark")
                             .font(.body(13, weight: .bold))
@@ -277,12 +283,32 @@ struct FoodView: View {
             .disabled(isAnalyzing)
 
             if photoImage != nil {
-                Button(action: analyzeLabelPhoto) {
-                    Label(isAnalyzing ? "Leyendo…" : "Leer tabla nutricional", systemImage: "tablecells")
+                HStack(spacing: 10) {
+                    Button(action: analyzeLabelPhoto) {
+                        Label(isAnalyzing ? "Leyendo…" : "Leer etiqueta", systemImage: "tablecells")
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
+                    if let extraLabelImage {
+                        Image(uiImage: extraLabelImage)
+                            .resizable().scaledToFill()
+                            .frame(width: 44, height: 44)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .overlay(alignment: .topTrailing) {
+                                Button { self.extraLabelImage = nil } label: {
+                                    Image(systemName: "xmark.circle.fill").foregroundStyle(.white, .black.opacity(0.6))
+                                }
+                                .accessibilityLabel("Quitar foto de ingredientes")
+                                .offset(x: 6, y: -6)
+                            }
+                    } else {
+                        Button { pickingExtraPhoto = true; showPhotoSource = true } label: {
+                            Label("Ingredientes", systemImage: "plus")
+                        }
+                        .buttonStyle(SecondaryButtonStyle())
+                    }
                 }
-                .buttonStyle(SecondaryButtonStyle())
                 .disabled(isAnalyzing)
-                Text("Usa «tabla nutricional» si fotografiaste la etiqueta del envase: copia los valores exactos en vez de estimarlos.")
+                Text("Si fotografiaste el envase, «Leer etiqueta» copia la tabla exacta, la marca y los ingredientes, y marca «(lácteo)» si lleva leche. Añade una segunda foto si los ingredientes están en otra cara.")
                     .font(.body(11))
                     .foregroundStyle(Color.mutedForeground)
             }
@@ -292,14 +318,14 @@ struct FoodView: View {
                 Button("Hacer foto") { showCamera = true }
             }
             Button("Elegir de la galería") { showLibrary = true }
-            Button("Cancelar", role: .cancel) {}
+            Button("Cancelar", role: .cancel) { pickingExtraPhoto = false }
         }
         .photosPicker(isPresented: $showLibrary, selection: $photoItem, matching: .images)
         .onChange(of: photoItem) { _, newItem in
             Task { await loadPhoto(newItem) }
         }
         .fullScreenCover(isPresented: $showCamera) {
-            CameraPicker { image in photoImage = image }
+            CameraPicker { image in setPhoto(image) }
                 .ignoresSafeArea()
         }
     }
@@ -346,19 +372,25 @@ struct FoodView: View {
         guard let img = photoImage, let data = img.uploadJPEG(quality: 0.9) else {
             errorMessage = "Selecciona una foto"; return
         }
+        let images = [data] + [extraLabelImage?.uploadJPEG(quality: 0.9)].compactMap { $0 }
         guard let gemini = GeminiClient.fromKeychain() else {
             handle(GeminiError.missingKey); return
         }
         isAnalyzing = true
         Task {
             do {
-                let label = try await gemini.analyzeLabel(imageData: data, mimeType: "image/jpeg")
+                let label = try await gemini.analyzeLabel(images: images, mimeType: "image/jpeg")
                 let product = FoodProduct(
                     name: label.name,
                     kcal100: label.kcal100, protein100: label.protein100,
                     carbs100: label.carbs100, fat100: label.fat100,
                     fiber100: label.fiber100,
-                    servingGrams: label.servingG)
+                    servingGrams: label.servingG,
+                    ingredients: label.ingredients.isEmpty ? nil : label.ingredients,
+                    brand: label.brand.isEmpty ? nil : label.brand,
+                    // Sin ingredientes en la foto no se sabe: mejor no afirmar nada.
+                    containsMilk: label.ingredients.isEmpty ? nil
+                        : label.containsMilk || DairyCheck.containsMilk(label.ingredients))
                 draft = FoodDraft.fromProduct(product)
             } catch { handle(error) }
             isAnalyzing = false
@@ -381,8 +413,13 @@ struct FoodView: View {
     private func loadPhoto(_ item: PhotosPickerItem?) async {
         guard let item else { return }
         if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) {
-            photoImage = img
+            setPhoto(img)
         }
+    }
+
+    private func setPhoto(_ img: UIImage) {
+        if pickingExtraPhoto { extraLabelImage = img } else { photoImage = img }
+        pickingExtraPhoto = false
     }
 
     /// Fecha pedida desde Hoy (día elegido en la tira semanal). Con borrador
@@ -396,7 +433,7 @@ struct FoodView: View {
     }
 
     private func resetInputs() {
-        textInput = ""; photoImage = nil; photoItem = nil; pickedDateTime = false
+        textInput = ""; photoImage = nil; extraLabelImage = nil; photoItem = nil; pickedDateTime = false
     }
 }
 

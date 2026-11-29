@@ -18,6 +18,9 @@ struct FoodProduct: Sendable {
     var fiber100: Double
     var servingGrams: Double?
     var ingredients: String? = nil
+    var brand: String? = nil
+    /// Lo que diga la etiqueta leída por foto; nil = deducirlo de los ingredientes.
+    var containsMilk: Bool? = nil
 }
 
 enum OpenFoodFactsClient {
@@ -64,7 +67,8 @@ enum OpenFoodFactsClient {
                 servingGrams: parseGrams(p.serving_size),
                 ingredients: [p.ingredients_text_es, p.ingredients_text]
                     .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
-                    .first { !$0.isEmpty }
+                    .first { !$0.isEmpty },
+                brand: p.brands?.split(separator: ",").first.map { $0.trimmingCharacters(in: .whitespaces) }
             )
         } catch {
             return nil

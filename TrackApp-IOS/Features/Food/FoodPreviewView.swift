@@ -697,7 +697,9 @@ struct FoodPreviewView: View {
                 return false
             }
             let baseTotals = FoodMath.computeTotals(base)
+            let meal: SavedMeal
             if let existing {
+                meal = existing
                 existing.kcal = baseTotals.kcal
                 existing.proteinG = baseTotals.proteinG
                 existing.carbsG = baseTotals.carbsG
@@ -705,10 +707,14 @@ struct FoodPreviewView: View {
                 existing.fiberG = baseTotals.fiberG
                 existing.breakdown = [ref]
             } else {
-                context.insert(SavedMeal(name: name, kind: .supplement, kcal: baseTotals.kcal,
-                                         proteinG: baseTotals.proteinG, carbsG: baseTotals.carbsG,
-                                         fatG: baseTotals.fatG, fiberG: baseTotals.fiberG, breakdown: [ref]))
+                meal = SavedMeal(name: name, kind: .supplement, kcal: baseTotals.kcal,
+                                 proteinG: baseTotals.proteinG, carbsG: baseTotals.carbsG,
+                                 fatG: baseTotals.fatG, fiberG: baseTotals.fiberG, breakdown: [ref])
+                context.insert(meal)
             }
+            // Ficha del envase: no se pisa con vacío lo que ya tenga.
+            if !draft.brand.isEmpty { meal.brand = draft.brand }
+            if !draft.ingredients.isEmpty { meal.ingredients = draft.ingredients }
             return true
         }
 

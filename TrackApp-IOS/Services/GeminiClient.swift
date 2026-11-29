@@ -269,15 +269,20 @@ struct GeminiClient {
         let fat100: Double
         let fiber100: Double
         let servingG: Double?
+        let brand: String
+        /// Lista de ingredientes tal como viene en el envase ("" si no sale en las fotos).
+        let ingredients: String
+        /// Leche como ingrediente (no trazas), según la etiqueta.
+        let containsMilk: Bool
     }
 
     /// Lee una tabla nutricional fotografiada y devuelve sus valores EXACTOS
     /// (no estimados). Lanza error claro si la foto no es una tabla.
-    func analyzeLabel(imageData: Data, mimeType: String) async throws -> NutritionLabel {
+    func analyzeLabel(images: [Data], mimeType: String) async throws -> NutritionLabel {
         let prompt = """
-        You are reading a NUTRITION FACTS table (tabla nutricional) from a photo. Extract the printed values EXACTLY — do NOT estimate or invent anything.
+        You are reading a food package from one or two photos: the NUTRITION FACTS table (tabla nutricional) and, if shown, the ingredient list and the front. Extract the printed values EXACTLY — do NOT estimate or invent anything.
         Return ONLY valid JSON:
-        {"name":"nombre corto del producto en español (máx 40 caracteres)","kcal_100g":0,"protein_100g":0,"carbs_100g":0,"fat_100g":0,"fiber_100g":0,"serving_g":null}
+        {"name":"nombre corto del producto en español (máx 40 caracteres), sin la marca","brand":"marca si se ve, si no \"\"","kcal_100g":0,"protein_100g":0,"carbs_100g":0,"fat_100g":0,"fiber_100g":0,"serving_g":null,"ingredients":"","contains_milk":false}
 
         Rules:
         - Prefer the per-100g (or per-100ml) column if present; copy its values exactly.
@@ -286,13 +291,15 @@ struct GeminiClient {
         - protein/carbs/fat: TOTAL values ("hidratos de carbono" totales, "grasas" totales — not just sugars/saturated).
         - fiber_100g: "fibra alimentaria" if printed; 0 if the label doesn't list it.
         - serving_g: serving size in grams or ml if printed ("ración de 30 g" → 30), else null.
-        - If the photo is NOT a nutrition table, return exactly {"error":"not_a_label"}.
+        - ingredients: copy the ingredient list exactly as printed (Spanish if available), including the "puede contener" line; "" if no photo shows it.
+        - contains_milk: true only if milk or a milk derivative (leche, nata, mantequilla, queso, yogur, suero, lactosa, caseína…) is an INGREDIENT. Traces ("puede contener leche") and plant drinks ("leche de coco") are false.
+        - If no photo shows a nutrition table, return exactly {"error":"not_a_label"}.
         """
         let body: [String: Any] = [
-            "contents": [["parts": [
-                ["inlineData": ["mimeType": mimeType, "data": imageData.base64EncodedString()]],
-                ["text": prompt]
-            ]]],
+            "contents": [["parts":
+                images.prefix(2).map { ["inlineData": ["mimeType": mimeType, "data": $0.base64EncodedString()]] as [String: Any] }
+                + [["text": prompt]]
+            ]],
             // Resolución alta para leer la letra pequeña de la tabla.
             "generationConfig": [
                 "responseMimeType": "application/json",
@@ -311,6 +318,9 @@ struct GeminiClient {
             let fat_100g: Double?
             let fiber_100g: Double?
             let serving_g: Double?
+            let brand: String?
+            let ingredients: String?
+            let contains_milk: Bool?
             let error: String?
         }
         guard let raw = try? JSONDecoder().decode(Raw.self, from: jsonData) else {
@@ -328,7 +338,10 @@ struct GeminiClient {
             carbs100: max(0, raw.carbs_100g ?? 0),
             fat100: max(0, raw.fat_100g ?? 0),
             fiber100: max(0, raw.fiber_100g ?? 0),
-            servingG: raw.serving_g.flatMap { $0 > 0 ? $0 : nil }
+            servingG: raw.serving_g.flatMap { $0 > 0 ? $0 : nil },
+            brand: raw.brand?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
+            ingredients: raw.ingredients?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
+            containsMilk: raw.contains_milk ?? false
         )
     }
 
