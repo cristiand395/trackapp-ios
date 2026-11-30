@@ -129,7 +129,7 @@ struct BlockLogPage: View {
             guard let id = e.bankID else { continue }
             history[id] = TrainingHistory.sessions(exerciseID: id, context: context, before: draft.editing?.date)
             // Ejercicio recién añadido (series vacías): se monta con el objetivo de hoy.
-            if autofill, let current = draft.entry(e.id), isBlank(current), let t = target(current) {
+            if autofill, draft.kind != .marcas, let current = draft.entry(e.id), isBlank(current), let t = target(current) {
                 apply(t, to: current)
             }
         }
@@ -242,7 +242,7 @@ struct BlockLogPage: View {
         chipsRow(e)
         if showTechnique { techniqueList(e) }
         // Corrigiendo un entreno pasado no hay «objetivo de hoy».
-        let t = draft.editing == nil ? target(e) : nil
+        let t = draft.editing == nil && draft.kind != .marcas ? target(e) : nil
         if let t {
             let seed = bank.first { $0.id == e.bankID }?.seedID
             TodayTargetCard(target: t, last: e.bankID.flatMap { history[$0]?.last },

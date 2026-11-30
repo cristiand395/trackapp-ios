@@ -21,6 +21,8 @@ struct WorkoutPreviewSheet: View {
     @State private var errorMessage: String?
     @State private var notice: String?
     @State private var picker: PickerMode?
+    /// Ejercicio que se cambia por otro del banco (conserva sus series).
+    @State private var replacing: DraftExercise?
     @State private var path: [UUID] = []
 
     enum PickerMode: String, Identifiable {
@@ -99,6 +101,27 @@ struct WorkoutPreviewSheet: View {
             }
             .navigationDestination(for: UUID.self) { blockID in
                 ExerciseLogPager(draft: draft, startID: blockID)
+            }
+            .sheet(item: $replacing) { old in
+                ExercisePickerSheet { picked in
+                    if let new = picked.first {
+                        draft.mutateEntry(old.id) { e in
+                            e.name = new.name
+                            e.kind = new.kind
+                            e.involvement = new.involvement
+                            e.equipment = new.equipment
+                            e.bankID = new.bankID
+                            e.aliases = new.aliases
+                            e.family = new.family
+                            e.isCompound = new.isCompound
+                            e.instructions = new.instructions
+                            e.tips = new.tips
+                            e.suggestions = []
+                            e.learnAlias = nil
+                        }
+                    }
+                    replacing = nil
+                }
             }
             .sheet(item: $picker) { mode in
                 ExercisePickerSheet(superset: mode == .superset) { picked in
@@ -291,6 +314,7 @@ struct WorkoutPreviewSheet: View {
         } else if i > 0 {
             Button("Superserie con el anterior", systemImage: "link") { draft.joinWithPrevious(block) }
         }
+        Button("Cambiar ejercicio", systemImage: "arrow.left.arrow.right") { replacing = e }
         if i > 0 { Button("Subir", systemImage: "arrow.up") { draft.move(block, by: -1) } }
         if i < all.count - 1 { Button("Bajar", systemImage: "arrow.down") { draft.move(block, by: 1) } }
         Divider()
@@ -393,6 +417,21 @@ struct ExercisePickerSheet: View {
                                   systemImage: onlyHere ? "mappin.and.ellipse" : "square.grid.2x2")
                         }
                         .buttonStyle(ChipButtonStyle(selected: onlyHere))
+                        // El sitio activo esconde ejercicios que sí existen (p. ej. la barra en Casa).
+                        if onlyHere, !search.trimmingCharacters(in: .whitespaces).isEmpty {
+                            let hidden = GymExercise.search(search, in: exercises)
+                                .filter { !place.allows($0.equipment, extra: $0.extraEquipment) }
+                            if !hidden.isEmpty {
+                                Button { onlyHere = false } label: {
+                                    Label("Fuera de \(place.name): " + hidden.prefix(2).map(\.name).joined(separator: ", ")
+                                          + (hidden.count > 2 ? " y \(hidden.count - 2) más" : ""),
+                                          systemImage: "eye")
+                                        .font(.body(13)).multilineTextAlignment(.leading)
+                                }
+                                .buttonStyle(.plain)
+                                .foregroundStyle(Color.brandText)
+                            }
+                        }
                     }
 
                     if !filtered.isEmpty {

@@ -29,6 +29,8 @@ enum ExerciseProgression {
     struct Session: Equatable {
         var date: Date
         var sets: [SetRecord]
+        /// Toma de marcas: vale para récords y 1RM, no para calcular el objetivo.
+        var isTest = false
     }
 
     /// Rango de reps (o de segundos en isométricos) y series previstas.

@@ -18,8 +18,10 @@ import WatchConnectivity
 final class WatchLink: NSObject {
     static let shared = WatchLink()
 
+    /// Qué falta para que el reloj reciba las rutinas; nil = todo listo.
+    private(set) var watchProblem: String? = "Conectando con el reloj…"
     /// Reloj emparejado y con TrackApp instalada.
-    private(set) var watchReady = false
+    var watchReady: Bool { watchProblem == nil }
 
     @ObservationIgnored private var context: ModelContext?
     @ObservationIgnored private var settings: AppSettings?
@@ -63,7 +65,10 @@ final class WatchLink: NSObject {
 
     private func refreshState() {
         let s = WCSession.default
-        watchReady = s.activationState == .activated && s.isPaired && s.isWatchAppInstalled
+        watchProblem = s.activationState != .activated ? "Conectando con el reloj…"
+            : !s.isPaired ? "El iPhone no ve ningún reloj emparejado"
+            : !s.isWatchAppInstalled ? "El iPhone no ve TrackApp en el reloj"
+            : nil
     }
 
     private func sendNow() {

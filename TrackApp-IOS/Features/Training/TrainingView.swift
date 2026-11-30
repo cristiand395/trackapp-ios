@@ -108,6 +108,7 @@ struct TrainingView: View {
             .padding(.vertical, 20)
         }
         .screenBackground()
+        .onAppear { WatchLink.shared.publish() } // estado del reloj al día y rutinas reenviadas
         // "Nuevo entreno", y "Repetir" o "Corregir" desde el detalle de una sesión del historial.
         .sheet(item: $draft) { d in
             WorkoutPreviewSheet(draft: d, onSaved: { draft = nil }, onDiscard: { draft = nil })
@@ -141,7 +142,7 @@ struct TrainingView: View {
                     .background(Color.brand.opacity(0.12), in: .rect(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Hoy en el reloj: \(r.name)").font(.body(15, weight: .semibold)).foregroundStyle(Color.appForeground)
-                    Text(WatchLink.shared.watchReady ? r.summary : "Esperando al reloj · \(r.summary)")
+                    Text(WatchLink.shared.watchProblem.map { "\($0) · \(r.summary)" } ?? r.summary)
                         .font(.body(12)).foregroundStyle(Color.mutedForeground).lineLimit(2)
                 }
                 Spacer()
@@ -257,6 +258,7 @@ struct TrainingView: View {
         case .calistenia: "figure.play"
         case .movilidad: "figure.flexibility"
         case .mixto: "square.grid.2x2"
+        case .marcas: "trophy.fill"
         }
     }
 

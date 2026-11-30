@@ -45,6 +45,17 @@ struct RoutineListView: View {
                     NavigationLink(value: r.id) { RoutineRow(routine: r) }
                         .listRowBackground(Color.fitPlatter.clipShape(.rect(cornerRadius: 14)))
                 }
+                if let last = store.lastSession {
+                    NavigationLink { SessionSummaryView(result: last) } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Última sesión").font(.system(size: 15, weight: .semibold, design: .rounded))
+                            Text("\(last.name) · \(last.start.formatted(.dateTime.day().month(.abbreviated))) · \(last.sets.filter { !$0.isWarmup }.count) series")
+                                .font(.system(size: 12)).foregroundStyle(Color.fitSecondary).lineLimit(2)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                    .listRowBackground(Color.fitPlatter.clipShape(.rect(cornerRadius: 14)))
+                }
                 if store.pendingTransfers > 0 {
                     Label("\(store.pendingTransfers) sesión\(store.pendingTransfers == 1 ? "" : "es") esperando al iPhone",
                           systemImage: "iphone.and.arrow.forward")
@@ -126,6 +137,33 @@ struct RoutineDetailView: View {
     }
 }
 
+/// Lo que se hizo en una sesión: cada ejercicio con sus series.
+struct SessionSummaryView: View {
+    let result: WatchSessionResult
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("\(result.durationMin) min\(result.activeKcal.map { " · \($0) kcal" } ?? "")")
+                    .font(.metric(16)).foregroundStyle(Color.fitTimer)
+                ForEach(Array(result.byExercise.enumerated()), id: \.offset) { _, x in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(x.name).font(.system(size: 15, weight: .semibold)).lineLimit(2)
+                        ForEach(Array(x.sets.enumerated()), id: \.offset) { _, s in
+                            Text(RunText.setLine(s))
+                                .font(.system(size: 13)).foregroundStyle(s.isWarmup ? Color.fitSecondary : .white)
+                        }
+                    }
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.fitPlatter, in: .rect(cornerRadius: 12))
+                }
+            }
+        }
+        .navigationTitle(result.name)
+    }
+}
+
 /// Textos compartidos de las pantallas del reloj.
 enum RunText {
     static func clock(_ seconds: Int) -> String {
@@ -136,6 +174,13 @@ enum RunText {
 
     static func kg(_ v: Double) -> String {
         v.rounded() == v ? String(Int(v)) : String(format: "%.1f", v).replacingOccurrences(of: ".", with: ",")
+    }
+
+    /// «110 kg × 3 · RIR 1», «Cal. 20 kg × 12», «45 s».
+    static func setLine(_ s: WatchSessionResult.SetResult) -> String {
+        let main = s.holdSeconds.map { "\($0) s" } ?? "\(s.reps ?? 0) reps"
+        let load = s.weightKg.map { "\(kg($0)) kg × " + (s.holdSeconds.map { "\($0) s" } ?? "\(s.reps ?? 0)") } ?? main
+        return (s.isWarmup ? "Cal. " : "") + load + (s.rir.map { " · RIR \($0)" } ?? "")
     }
 
     /// «+2», «−2,5», «=».

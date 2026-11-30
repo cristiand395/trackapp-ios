@@ -128,7 +128,7 @@ final class RoutineSession {
         case .reps(let r): range = r
         case .seconds(let r): range = r
         }
-        return ExerciseProgression.next(history: sessions,
+        return ExerciseProgression.next(history: sessions.filter { !$0.isTest },
                                         rule: .init(repMin: range.lowerBound, repMax: range.upperBound, sets: ex.sets),
                                         grid: usesWeight(ex) ? grid(ex) : nil, increment: 2.5, deloadWeek: deloadWeek)
     }

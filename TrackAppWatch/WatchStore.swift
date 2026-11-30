@@ -22,10 +22,13 @@ final class WatchStore: NSObject {
     private(set) var pendingTransfers = 0
     /// Series de una sesión que no se llegó a guardar (la app se cerró a mitad).
     private(set) var leftover: WatchSessionResult?
+    /// La última sesión guardada en el reloj, para verla después de terminar.
+    private(set) var lastSession: WatchSessionResult?
 
     private static let cacheKey = "watch.routines"
     private static let restKey = "watch.defaultRest"
     private static let inProgressKey = "watch.inProgress"
+    private static let lastSessionKey = "watch.lastSession"
 
     override private init() {
         super.init()
@@ -33,6 +36,8 @@ final class WatchStore: NSObject {
         defaultRest = UserDefaults.standard.object(forKey: Self.restKey) as? Int ?? 90
         leftover = WatchMessage.decode(WatchSessionResult.self,
                                        from: UserDefaults.standard.data(forKey: Self.inProgressKey))
+        lastSession = WatchMessage.decode(WatchSessionResult.self,
+                                          from: UserDefaults.standard.data(forKey: Self.lastSessionKey))
     }
 
     /// Copia de la sesión en curso tras cada serie; nil al guardarla o descartarla.
@@ -56,6 +61,8 @@ final class WatchStore: NSObject {
     func send(_ result: WatchSessionResult) {
         guard let data = WatchMessage.encode(result) else { return }
         WCSession.default.transferUserInfo([WatchMessage.resultKey: data])
+        lastSession = result
+        UserDefaults.standard.set(data, forKey: Self.lastSessionKey)
         pendingTransfers = WCSession.default.outstandingUserInfoTransfers.count
     }
 

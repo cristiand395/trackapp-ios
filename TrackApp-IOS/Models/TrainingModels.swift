@@ -13,6 +13,8 @@ import SwiftData
 /// Tipo de sesión.
 enum WorkoutKind: String, Codable, CaseIterable, Identifiable {
     case fuerza, calistenia, movilidad, mixto
+    /// Sacar el RM (series de 1-3 reps al 70-100 %): cuenta para récords, no para la progresión.
+    case marcas
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -20,6 +22,7 @@ enum WorkoutKind: String, Codable, CaseIterable, Identifiable {
         case .calistenia: "Calistenia"
         case .movilidad: "Movilidad"
         case .mixto: "Mixto"
+        case .marcas: "Toma de marcas"
         }
     }
 }

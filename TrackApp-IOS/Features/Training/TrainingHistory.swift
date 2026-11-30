@@ -20,13 +20,14 @@ enum TrainingHistory {
             predicate: #Predicate { $0.exerciseID == exerciseID && !$0.isWarmup },
             sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
         d.fetchLimit = limit
-        var groups: [PersistentIdentifier: (date: Date, sets: [WorkoutSetEntry])] = [:]
+        var groups: [PersistentIdentifier: (date: Date, test: Bool, sets: [WorkoutSetEntry])] = [:]
         for row in (try? context.fetch(d)) ?? [] {
             guard let w = row.workout, before.map({ w.date < $0 }) ?? true else { continue }
-            groups[w.persistentModelID, default: (w.date, [])].sets.append(row)
+            groups[w.persistentModelID, default: (w.date, w.kind == .marcas, [])].sets.append(row)
         }
         return groups.values.sorted { $0.date < $1.date }.map { g in
-            ExerciseProgression.Session(date: g.date, sets: g.sets.sorted { $0.order < $1.order }.map(record))
+            ExerciseProgression.Session(date: g.date, sets: g.sets.sorted { $0.order < $1.order }.map(record),
+                                        isTest: g.test)
         }
     }
 
@@ -37,7 +38,7 @@ enum TrainingHistory {
         let holds = sessions.last.map { s in s.sets.allSatisfy { ($0.reps ?? 0) == 0 && $0.holdSeconds != nil } } ?? false
         let range = holds ? 20...60 : prefs.defaultRepRange
         return ExerciseProgression.next(
-            history: sessions,
+            history: sessions.filter { !$0.isTest },
             rule: .init(repMin: range.lowerBound, repMax: range.upperBound, sets: sets ?? prefs.setsPerExercise),
             grid: grid, increment: increment,
             deloadWeek: DeloadAdvisor.isDeloadWeek(.now, deloadWeekStart: prefs.deloadWeekStart))
