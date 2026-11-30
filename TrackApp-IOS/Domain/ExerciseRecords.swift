@@ -2,7 +2,7 @@
 //  ExerciseRecords.swift
 //  TrackApp-IOS
 //
-//  1RM estimado (Epley) y récords de una serie frente a todo lo anterior de ese
+//  1RM estimado (Lombardi, como WodBuster) y récords de una serie frente a todo lo anterior de ese
 //  ejercicio: peso máximo, más reps con ese peso o más, mejor 1RM estimado y mejor
 //  serie (peso × reps). Las mancuernas se comparan por mancuerna, como se apuntan.
 //  Puro.
@@ -37,10 +37,26 @@ enum ExerciseRecords {
         }
     }
 
-    /// 1RM estimado de Epley. Solo de 1 a 12 reps: más allá la estimación no vale.
+    /// 1RM estimado (ver RepMax). Solo de 1 a 12 reps: más allá la estimación no vale.
     static func e1rm(weightKg: Double, reps: Int) -> Double? {
-        guard weightKg > 0, (1...12).contains(reps) else { return nil }
-        return reps == 1 ? weightKg : weightKg * (1 + Double(reps) / 30)
+        guard (1...12).contains(reps) else { return nil }
+        return RepMax.oneRM(weightKg: weightKg, reps: reps)
+    }
+
+    /// RM de referencia para calcular los pesos por porcentaje: el de la última
+    /// toma de marcas; si nunca hubo una, el mejor de las últimas 8 semanas (un
+    /// día suave no debe bajarlo, como no baja en WodBuster si no apuntas marca).
+    static func referenceRM(_ sessions: [ExerciseProgression.Session], now: Date = .now)
+        -> (kg: Double, date: Date, fromTest: Bool)? {
+        func best(_ s: ExerciseProgression.Session) -> Double? {
+            s.sets.compactMap { set in set.reps.flatMap { e1rm(weightKg: set.weightKg ?? 0, reps: $0) } }.max()
+        }
+        if let test = sessions.last(where: { $0.isTest && best($0) != nil }), let kg = best(test) {
+            return (kg, test.date, true)
+        }
+        let since = now.addingTimeInterval(-56 * 86_400)
+        let recent = sessions.filter { $0.date >= since }.compactMap { s in best(s).map { (kg: $0, date: s.date) } }
+        return recent.max { $0.kg < $1.kg }.map { ($0.kg, $0.date, false) }
     }
 
     static func best1RM(_ points: [Point]) -> Double? {

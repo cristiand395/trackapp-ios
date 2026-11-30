@@ -18,6 +18,7 @@ struct RunView: View {
     @State private var tab = 1
     @State private var saving = false
     @State private var confirmDiscard = false
+    @State private var showRM = false
     /// La corona mueve el número marcado en cuanto sale la serie, sin tocar antes.
     @FocusState private var crownFocused: Bool
 
@@ -40,6 +41,15 @@ struct RunView: View {
             await workout.start()
         }
         .task(id: model.phase) { await autoEndRest() }
+        .sheet(isPresented: $showRM) {
+            if let item = model.current?.item, let rm = item.plan?.oneRM {
+                RepMaxList(name: item.name, oneRM: rm, grid: item.plan?.grid) { kg in
+                    model.setWeight(kg)
+                    showRM = false
+                    tab = 1
+                }
+            }
+        }
         // Si la app se cierra a mitad, las series no se pierden (ver WatchStore.leftover).
         .onChange(of: model.results) { _, _ in
             store.saveInProgress(model.result(start: workout.startDate ?? .now, end: .now, healthKitID: nil,
@@ -80,9 +90,14 @@ struct RunView: View {
                 }
             }
             if isWorking {
-                FitCircleButton(icon: "forward.end.fill", label: "Saltar bloque", tint: .fitExercise) {
-                    model.skipBlock()
-                    tab = 1
+                HStack(spacing: 14) {
+                    FitCircleButton(icon: "forward.end.fill", label: "Saltar bloque", tint: .fitExercise) {
+                        model.skipBlock()
+                        tab = 1
+                    }
+                    if model.current?.item.plan?.oneRM != nil {
+                        FitCircleButton(icon: "percent", label: "% RM", tint: .fitStand) { showRM = true }
+                    }
                 }
             }
         }
@@ -136,7 +151,8 @@ struct RunView: View {
                               delta: model.repsDelta.map { Double($0) },
                               selected: !model.editingWeight) { model.editingWeight = false; crownFocused = true }
                     if let w = model.weight {
-                        valueChip(RunText.kg(w), unit: "KG", delta: model.weightDelta,
+                        let pct = c.item.plan?.oneRM.map { " · \(RepMax.percent(of: w, oneRM: $0)) %" } ?? ""
+                        valueChip(RunText.kg(w), unit: "KG" + pct, delta: model.weightDelta,
                                   selected: model.editingWeight) { model.editingWeight = true; crownFocused = true }
                     }
                 }
@@ -345,6 +361,32 @@ struct RunView: View {
         store.saveInProgress(nil)
         WKInterfaceDevice.current().play(.success)
         onClose()
+    }
+}
+
+/// Pesos por % del RM del ejercicio en curso; tocar uno lo pone en la serie.
+private struct RepMaxList: View {
+    let name: String
+    let oneRM: Double
+    let grid: [Double]?
+    let onPick: (Double) -> Void
+
+    var body: some View {
+        List {
+            Text("1RM \(RunText.kg(oneRM)) kg").font(.metric(20)).foregroundStyle(Color.fitStand)
+                .listRowBackground(Color.clear)
+            ForEach(RepMax.percents, id: \.self) { pct in
+                let kg = RepMax.nearest(oneRM * Double(pct) / 100, grid: grid)
+                Button { onPick(kg) } label: {
+                    HStack {
+                        Text("\(pct) %").font(.system(size: 16, weight: .semibold, design: .rounded))
+                        Spacer()
+                        Text("\(RunText.kg(kg)) kg").font(.metric(16)).foregroundStyle(Color.fitExercise)
+                    }
+                }
+            }
+        }
+        .navigationTitle(name)
     }
 }
 

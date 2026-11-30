@@ -19,6 +19,7 @@ xcrun swiftc \
   TrackApp-IOS/Domain/SkillLadder.swift \
   TrackApp-IOS/Domain/ClassResult.swift \
   Shared/SavedRoutine.swift \
+  Shared/RepMax.swift \
   TrackAppWatch/RunModel.swift \
   Tests/TrainingEngineRegression.swift \
   -o "$CHECK_DIR/training-engine-regression"

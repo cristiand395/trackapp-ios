@@ -108,7 +108,8 @@ final class WatchLink: NSObject {
                 grid: (grid?.count ?? 0) <= 400 ? grid : nil,
                 step: ex.incrementKg,
                 hint: hint(t.kind),
-                lastBest: top.map { .init(kg: $0.weightKg, reps: $0.reps, holdSeconds: $0.holdSeconds) })
+                lastBest: top.map { .init(kg: $0.weightKg, reps: $0.reps, holdSeconds: $0.holdSeconds) },
+                oneRM: ExerciseRecords.referenceRM(sessions)?.kg)
         }
         return r
     }

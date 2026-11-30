@@ -128,7 +128,7 @@ struct TrainingEngineRegression {
                 "rest-pause: manda la serie principal")
 
         // MARK: Récords
-        require(abs((ExerciseRecords.e1rm(weightKg: 100, reps: 5) ?? 0) - 116.667) < 0.01, "Epley 100×5")
+        require(abs((ExerciseRecords.e1rm(weightKg: 100, reps: 5) ?? 0) - 117.46) < 0.01, "Lombardi 100×5")
         require(ExerciseRecords.e1rm(weightKg: 100, reps: 15) == nil, "más de 12 reps: sin estimación")
         typealias Pt = ExerciseRecords.Point
         require(ExerciseRecords.records(Pt(weightKg: 10, reps: 10), against: []).isEmpty, "primera vez: sin récords")
@@ -390,6 +390,26 @@ struct TrainingEngineRegression {
         var twice = res
         twice.sets.append(.init(exerciseID: goblet.exerciseID, name: goblet.name, reps: 5))
         require(twice.byExercise.count == 4, "el mismo ejercicio fuera de la superserie va aparte")
+
+        // MARK: Pesos por % del RM (mismos números que WodBuster)
+        func near(_ a: Double?, _ b: Double) -> Bool { a.map { abs($0 - b) < 0.01 } ?? false }
+        require(near(RepMax.oneRM(weightKg: 80, reps: 5), 93.97) && near(RepMax.oneRM(weightKg: 70, reps: 8), 86.18)
+                && near(RepMax.oneRM(weightKg: 45, reps: 40), 65.08), "1RM como WodBuster (80×5, 70×8, 45×40)")
+        require(near(RepMax.weight(reps: 3, oneRM: 90), 80.64) && near(RepMax.weight(reps: 20, oneRM: 90), 66.70),
+                "3RM y 20RM desde 90 kg")
+        require(RepMax.nearest(76.5, grid: [70, 72.5, 75, 77.5, 80]) == 77.5 && RepMax.nearest(76.4, grid: nil) == 76.5,
+                "peso montable más cercano")
+        require(RepMax.percent(of: 76.5, oneRM: 90) == 85, "76,5 de 90 = 85 %")
+        let rmNow = t0.addingTimeInterval(100 * day)
+        func s(_ d: Double, _ sets: [(Double, Int)], test: Bool = false) -> P.Session {
+            .init(date: t0.addingTimeInterval(d * day), sets: sets.map { .init(weightKg: $0.0, reps: $0.1) }, isTest: test)
+        }
+        let rmHist = [s(50, [(80, 5)], test: true), s(90, [(90, 1)]), s(95, [(60, 10)])]
+        require(ExerciseRecords.referenceRM(rmHist, now: rmNow)?.fromTest == true
+                && near(ExerciseRecords.referenceRM(rmHist, now: rmNow)?.kg, 93.97), "con toma de marcas: la última toma")
+        let rmFree = [s(10, [(100, 1)]), s(80, [(90, 1)]), s(95, [(60, 10)])]
+        require(near(ExerciseRecords.referenceRM(rmFree, now: rmNow)?.kg, 90), "sin toma: el mejor de 8 semanas, no el día suave")
+        require(ExerciseRecords.referenceRM([s(10, [(100, 1)])], now: rmNow) == nil, "nada reciente: sin RM")
 
         print("OK: \(checks) comprobaciones del motor de entreno")
     }

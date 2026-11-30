@@ -90,6 +90,8 @@ struct BlockLogPage: View {
     /// Historial de cada ejercicio del bloque (por id del banco), para objetivo y récords.
     @State private var history: [UUID: [ExerciseProgression.Session]] = [:]
     @State private var substituting: DraftExercise?
+    /// Tabla de pesos por % del RM del ejercicio.
+    @State private var rmSheet: DraftExercise?
 
     private var group: [DraftExercise] { block.entryIDs.compactMap(draft.entry) }
     private var rounds: Int { group.map(\.sets.count).max() ?? 0 }
@@ -119,6 +121,13 @@ struct BlockLogPage: View {
             }
             .presentationDetents([.medium, .large])
         }
+        .sheet(item: $rmSheet) { e in
+            if let rm = referenceRM(e) {
+                RepMaxSheet(name: e.name, oneRM: rm.kg, date: rm.date, fromTest: rm.fromTest, grid: grid(e)) { kg in
+                    useWeight(kg, in: e)
+                }
+            }
+        }
         .task(id: block.id) { loadHistory(autofill: true) }
     }
 
@@ -137,6 +146,25 @@ struct BlockLogPage: View {
 
     private func isBlank(_ e: DraftExercise) -> Bool {
         e.sets.allSatisfy { $0.reps == nil && $0.weightKg == nil && $0.holdSeconds == nil }
+    }
+
+    private func referenceRM(_ e: DraftExercise) -> (kg: Double, date: Date, fromTest: Bool)? {
+        e.bankID.flatMap { history[$0] }.flatMap { ExerciseRecords.referenceRM($0) }
+    }
+
+    /// Pone el peso elegido en la primera serie de trabajo vacía, o añade una.
+    private func useWeight(_ kg: Double, in e: DraftExercise) {
+        draft.mutateEntry(e.id) { entry in
+            let empty: (DraftSet) -> Bool = { !$0.isWarmup && $0.reps == nil && $0.holdSeconds == nil }
+            if let i = entry.sets.firstIndex(where: { $0.id == selectedSet && empty($0) })
+                ?? entry.sets.firstIndex(where: { empty($0) && $0.weightKg == nil }) {
+                entry.sets[i].weightKg = kg
+                selectedSet = entry.sets[i].id
+            } else {
+                entry.sets.append(DraftSet(weightKg: kg))
+                selectedSet = entry.sets.last?.id
+            }
+        }
     }
 
     private func grid(_ e: DraftExercise) -> [Double]? {
@@ -304,6 +332,10 @@ struct BlockLogPage: View {
                 .buttonStyle(ChipButtonStyle(selected: methodLabel(e) != "Método"))
                 if e.bankID != nil {
                     Button { substituting = e } label: { Label("Sustituir", systemImage: "arrow.left.arrow.right") }
+                        .buttonStyle(ChipButtonStyle())
+                }
+                if let rm = referenceRM(e) {
+                    Button { rmSheet = e } label: { Label("RM \(Fmt.decimal(rm.kg)) kg", systemImage: "percent") }
                         .buttonStyle(ChipButtonStyle())
                 }
                 if settings.training.restTimer {

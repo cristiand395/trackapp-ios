@@ -221,6 +221,13 @@ final class RunModel {
         weightIndex = Double(nearest(target ?? 0))
     }
 
+    /// Pone un peso concreto (p. ej. el 85 % del RM) en la serie en curso.
+    func setWeight(_ kg: Double) {
+        guard !weightOptions.isEmpty else { return }
+        weightIndex = Double(nearest(kg))
+        editingWeight = true
+    }
+
     private func nearest(_ kg: Double) -> Int {
         weightOptions.indices.min { abs(weightOptions[$0] - kg) < abs(weightOptions[$1] - kg) } ?? 0
     }

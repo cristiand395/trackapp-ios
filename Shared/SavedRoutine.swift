@@ -55,6 +55,8 @@ nonisolated struct SavedRoutine: Codable, Identifiable, Equatable, Sendable {
         var hint: String?
         /// Mejor serie de la última vez que se hizo.
         var lastBest: Best?
+        /// RM de referencia para los porcentajes (ver RepMax).
+        var oneRM: Double?
 
         /// La serie con más peso (a igual peso, más reps o segundos).
         struct Best: Codable, Equatable, Sendable {
