@@ -41,10 +41,23 @@ struct GymPlace: Codable, Equatable, Hashable, Identifiable {
 
     var hasDiscDumbbells: Bool { dumbbellHandleKg != nil }
 
+    /// Lo que se puede llevar en una sola mano (paseo del granjero a una mano): una
+    /// mancuerna con todos los discos repartidos a los dos lados, las fijas, las
+    /// kettlebells o un disco suelto cogido por el borde.
+    var singleHandWeights: [Double] {
+        var out = kettlebellsKg + platesKg
+        if let handle = dumbbellHandleKg {
+            let disc = dumbbellDiscKg ?? 2.5
+            let steps = disc > 0 ? max(0, (dumbbellDiscCount ?? 0) / 2) : 0
+            out += (0...steps).map { LoadGrid.round(handle + 2 * disc * Double($0)) }
+        } else {
+            out += dumbbellsKg
+        }
+        return Array(Set(out.map(LoadGrid.round))).sorted()
+    }
+
     /// Pesos por mancuerna que se pueden montar: los fijos o, con barra y discos, la
     /// barra más un disco a cada lado por escalón, con las dos mancuernas iguales.
-    /// shortcut: no cuenta cargar todos los discos en una sola mancuerna (ejercicios
-    /// a una mano); añadirlo si se queda corto.
     var dumbbellWeights: [Double] {
         guard let handle = dumbbellHandleKg else { return dumbbellsKg }
         let disc = dumbbellDiscKg ?? 2.5

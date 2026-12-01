@@ -66,6 +66,8 @@ struct PresetRoutine: Identifiable {
         var sideName = "lado"
         /// Se apunta el peso de cada serie (kg por mancuerna).
         var usesWeight = false
+        /// Se lleva en una sola mano: vale cualquier peso que quepa en una mano (ver GymPlace.singleHandWeights).
+        var oneHand = false
         /// Opción por si molesta la espalda: no se anuncia como "siguiente".
         var isAlternative = false
         let cues: [String]
@@ -73,6 +75,8 @@ struct PresetRoutine: Identifiable {
         var swap: String? = nil
         /// Opción de añadir peso a un ejercicio corporal.
         var weighted: Weighted? = nil
+        /// La versión con peso viene activada al abrir la rutina.
+        var startWeighted = false
         let figure: ExerciseFigure
         let bank: BankRef
     }
@@ -137,6 +141,8 @@ extension PresetRoutine {
                                 "Vuelve tirando con el abdomen, no con la cadera."],
                          why: "De los ejercicios con más activación de recto abdominal y oblicuos.",
                          swap: "Si la lumbar molesta: plancha RKC o dead bug.",
+                         weighted: Weighted(how: "Mete 1 o 2 discos de 2,5 kg en una mochila bien ajustada (o usa un chaleco lastrado). Empieza con 2,5 kg; si la zona lumbar se arquea, quita peso o acorta el recorrido.", figure: .abWheel),
+                         startWeighted: true,
                          figure: .abWheel,
                          bank: BankRef(name: "Rueda abdominal")),
                 Exercise(name: "Plancha RKC (alternativa)", dose: "3 × 10-20 s", target: .seconds(10...20),
@@ -157,41 +163,22 @@ extension PresetRoutine {
                          figure: .deadBug,
                          bank: BankRef(name: "Dead bug (bicho muerto)")),
             ]),
-            Block(title: "B · Superset", note: "3 rondas seguidas, unos 7 minutos.", exercises: [
+            Block(title: "B · Antiflexión lateral", note: "Unos 4 minutos.", exercises: [
                 Exercise(name: "Plancha lateral", dose: "3 × 20-40 s por lado", target: .seconds(20...40),
                          sets: 3, restSeconds: 15, perSide: true,
                          cues: ["Codo bajo el hombro y cuerpo en línea recta.",
                                 "Sube la cadera y no dejes que caiga.",
                                 "Respira normal durante el aguante."],
                          why: "Oblicuos y cuadrado lumbar con poca compresión.",
-                         weighted: Weighted(how: "Ya en la plancha, apoya un disco de 2,5-5 kg o la mancuerna sobre la cadera de arriba y sujétalo con la mano libre. Cambia el peso de lado al girarte.", figure: .sidePlankWeighted),
+                         weighted: Weighted(how: "Ponte primero en la plancha. Con la mano libre, apoya la mancuerna (o un disco de 2,5-5 kg) sobre la cadera de arriba y sujétala ahí. Al cambiar de lado, cambia el peso de mano.", figure: .sidePlankWeighted),
+                         startWeighted: true,
                          figure: .sidePlank,
                          bank: BankRef(name: "Plancha lateral")),
-                Exercise(name: "Bird dog con pausa", dose: "3 × 6 por lado, 8-10 s de pausa", target: .reps(6...6),
-                         sets: 3, restSeconds: 45, perSide: true,
-                         cues: ["Mismo gesto del calentamiento.",
-                                "Aguanta arriba apretando el puño y empujando el talón."],
-                         why: "Parte del «big 3» de McGill para estabilidad.",
-                         weighted: birdDogWeighted,
-                         figure: .birdDog,
-                         bank: BankRef(name: "Bird dog", muscles: m((.erectores, 45), (.gluteoMayor, 35), (.oblicuos, 20)))),
             ]),
-            Block(title: "C · Recto abdominal", note: "Unos 3 minutos.", exercises: [
-                Exercise(name: "Curl-up de McGill", dose: "3 × 5 repeticiones · 10 s arriba cada una",
-                         target: .reps(5...5), sets: 3, restSeconds: 20,
-                         cues: ["Boca arriba. Una rodilla doblada y la otra pierna estirada.",
-                                "Manos con las palmas abajo bajo la zona lumbar: mantienen su curva.",
-                                "Despega cabeza y hombros solo 2-3 cm, en bloque, sin meter la barbilla.",
-                                "Aguanta 10 s arriba respirando y baja: eso es una repetición.",
-                                "Cambia la pierna doblada en cada serie."],
-                         why: "Un mini-encogimiento: trabaja el recto abdominal sin despegar ni doblar la zona lumbar.",
-                         figure: .curlUp,
-                         bank: BankRef(name: "Curl-up de McGill", muscles: m((.rectoAbdominal, 80), (.oblicuos, 20)))),
-            ]),
-            Block(title: "D · Antiflexión lateral", note: "Unos 4 minutos.", exercises: [
+            Block(title: "C · Carga en una mano", note: "Unos 5 minutos.", exercises: [
                 Exercise(name: "Suitcase carry", dose: "3 × 30-40 s por lado", target: .seconds(30...40),
-                         sets: 3, restSeconds: 30, perSide: true, usesWeight: true,
-                         cues: ["Peso pesado en una sola mano: disco de 20 kg por el borde o la mancuerna de 10 kg.",
+                         sets: 3, restSeconds: 30, perSide: true, usesWeight: true, oneHand: true,
+                         cues: ["Peso pesado en una sola mano: la mancuerna con todos los discos o un disco de 20 kg cogido por el borde.",
                                 "Camina erguido sin inclinarte hacia ningún lado.",
                                 "Si no tienes espacio, marcha en el sitio."],
                          why: "Oblicuos y cuadrado lumbar contra la flexión lateral.",

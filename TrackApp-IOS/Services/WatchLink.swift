@@ -47,7 +47,13 @@ final class WatchLink: NSObject {
         // Cada entreno guardado cambia el objetivo de hoy: se reenvía.
         if saveObserver == nil {
             saveObserver = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil,
-                                                                  queue: .main) { [weak self] _ in
+                                                                  queue: .main) { [weak self] note in
+                // Solo si cambian entrenos o ejercicios: recalcular los objetivos pesa en el hilo principal.
+                let keys: [ModelContext.NotificationKey] = [.insertedIdentifiers, .updatedIdentifiers, .deletedIdentifiers]
+                let ids = keys.flatMap { note.userInfo?[$0.rawValue] as? [PersistentIdentifier] ?? [] }
+                // Sin detalle de qué cambió (no debería pasar): se reenvía por si acaso.
+                guard ids.isEmpty || ids.contains(where: { ["Workout", "WorkoutSetEntry", "GymExercise"].contains($0.entityName) })
+                else { return }
                 MainActor.assumeIsolated { self?.publish() }
             }
         }

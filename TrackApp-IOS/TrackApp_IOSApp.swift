@@ -112,7 +112,8 @@ struct AppRoot: View {
                 guard let secs = settings.syncInterval.seconds else { return }
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(secs))
-                    guard scenePhase == .active else { continue }
+                    // Pantalla de rutina con cronómetro (la mantiene encendida): sin trabajo pesado que lo pare.
+                    guard scenePhase == .active, !UIApplication.shared.isIdleTimerDisabled else { continue }
                     await CloudSync.shared.pullFromClaude(context: modelContext)
                     await health.refresh()
                     await foodTotals.refreshToday()

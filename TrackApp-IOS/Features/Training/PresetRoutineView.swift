@@ -264,7 +264,8 @@ private struct ExerciseCard: View {
                 if let t = session.target(exercise) {
                     TodayTargetCard(target: t, last: session.history[exercise.id]?.last,
                                     placeName: withWeight ? session.place?.name : nil,
-                                    nextStep: session.nextStep[exercise.id] ?? [])
+                                    nextStep: session.nextStep[exercise.id] ?? [],
+                                    onHistory: { showHistory = true })
                 }
 
                 Divider().overlay(Color.hairline)

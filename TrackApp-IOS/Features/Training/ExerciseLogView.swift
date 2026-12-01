@@ -92,6 +92,7 @@ struct BlockLogPage: View {
     @State private var substituting: DraftExercise?
     /// Tabla de pesos por % del RM del ejercicio.
     @State private var rmSheet: DraftExercise?
+    @State private var historyFor: DraftExercise?
 
     private var group: [DraftExercise] { block.entryIDs.compactMap(draft.entry) }
     private var rounds: Int { group.map(\.sets.count).max() ?? 0 }
@@ -121,6 +122,7 @@ struct BlockLogPage: View {
             }
             .presentationDetents([.medium, .large])
         }
+        .sheet(item: $historyFor) { e in ExerciseHistorySheet(exerciseName: e.name, title: e.name) }
         .sheet(item: $rmSheet) { e in
             if let rm = referenceRM(e) {
                 RepMaxSheet(name: e.name, oneRM: rm.kg, date: rm.date, fromTest: rm.fromTest, grid: grid(e)) { kg in
@@ -278,7 +280,8 @@ struct BlockLogPage: View {
                             nextStep: t.kind == .harder
                                 ? TrainingHistory.nextStep(seedID: seed, bank: bank, place: settings.training.activePlace) : [],
                             onApply: { apply(t, to: e) },
-                            onSwitch: { ex in substitute(e.id, with: ex) })
+                            onSwitch: { ex in substitute(e.id, with: ex) },
+                            onHistory: { historyFor = e })
         }
 
         VStack(alignment: .leading, spacing: 12) {

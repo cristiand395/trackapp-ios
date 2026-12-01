@@ -274,6 +274,8 @@ struct TrainingEngineRegression {
         require(discHome.dumbbellWeights == [0.5, 5.5, 10.5], "barra de 0,5 y 8 discos de 2,5: 0,5, 5,5 y 10,5")
         require(LoadGrid.weights(equipment: .mancuernas, exerciseID: nil, isBodyweight: false, at: discHome) == [0.5, 5.5, 10.5],
                 "la rejilla usa las mancuernas de discos")
+        require(discHome.singleHandWeights == [0.5, 2.5, 5.5, 10.5, 15.5, 20, 20.5],
+                "a una mano: la mancuerna con los 8 discos (20,5) o un disco suelto de 20")
         discHome.dumbbellDiscCount = 6
         require(discHome.dumbbellWeights == [0.5, 5.5], "6 discos: solo un escalón con las dos iguales")
         let discStep = P.next(history: [session(0, [(5.5, 12), (5.5, 12), (5.5, 12)])], rule: rule,

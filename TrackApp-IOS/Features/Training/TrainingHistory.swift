@@ -91,7 +91,7 @@ enum TrainingHistory {
     }
 }
 
-/// «Última vez» + objetivo de hoy con su motivo y el botón para rellenar las series.
+/// La sesión anterior (tocar abre el historial) y el objetivo de hoy en una línea.
 struct TodayTargetCard: View {
     let target: ExerciseProgression.Target
     let last: ExerciseProgression.Session?
@@ -101,29 +101,38 @@ struct TodayTargetCard: View {
     var onApply: (() -> Void)?
     /// Cambia el ejercicio de la sesión por la variante elegida.
     var onSwitch: ((GymExercise) -> Void)?
+    /// Abre el historial del ejercicio.
+    var onHistory: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let last {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: "clock.arrow.circlepath").foregroundStyle(Color.mutedForeground)
-                    Text("Última vez (\(Fmt.shortDate(last.date))): ").foregroundStyle(Color.mutedForeground)
-                        + Text(TrainingHistory.summary(last.sets)).foregroundStyle(Color.appForeground)
+                Button { onHistory?() } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Image(systemName: "clock.arrow.circlepath").foregroundStyle(Color.mutedForeground)
+                        (Text("Anterior (\(Fmt.shortDate(last.date))): ").foregroundStyle(Color.mutedForeground)
+                            + Text(TrainingHistory.summary(last.sets)).foregroundStyle(Color.appForeground))
+                            .multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                        if onHistory != nil {
+                            Image(systemName: "chevron.right").font(.body(12, weight: .semibold))
+                                .foregroundStyle(Color.mutedForeground)
+                        }
+                    }
+                    .font(.body(14))
+                    .fixedSize(horizontal: false, vertical: true)
                 }
-                .font(.body(14))
-                .fixedSize(horizontal: false, vertical: true)
+                .buttonStyle(.plain)
+                .disabled(onHistory == nil)
             }
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: icon).font(.body(18, weight: .semibold)).foregroundStyle(tint)
-                    .frame(width: 26)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(headline).font(.body(17, weight: .semibold)).foregroundStyle(Color.appForeground)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(target.reason).font(.body(13)).foregroundStyle(Color.mutedForeground)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: icon).font(.body(16, weight: .semibold)).foregroundStyle(tint)
+                    .frame(width: 22)
+                Text(headline).font(.body(16, weight: .semibold)).foregroundStyle(Color.appForeground)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
+            .accessibilityHint(target.reason)
             if target.kind == .harder, !nextStep.isEmpty {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: "stairs").foregroundStyle(Color.destructive)

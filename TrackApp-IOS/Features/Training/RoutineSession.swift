@@ -51,6 +51,10 @@ final class RoutineSession {
     private var sideSeconds: [Int] = []
 
     static let prepareSeconds = 5
+    /// Menos que esto al pulsar «Terminar» en un aguante es un toque sin querer.
+    static let minHoldSeconds = 5
+    /// Retraso máximo (s) que la fase siguiente recupera empezando donde acabó la anterior.
+    static let maxCatchUp: TimeInterval = 3
 
     enum Phase: Equatable {
         case prepare(String)
@@ -73,7 +77,10 @@ final class RoutineSession {
         }
     }
 
-    init(routine: PresetRoutine) { self.routine = routine }
+    init(routine: PresetRoutine) {
+        self.routine = routine
+        weightedOn = Set(routine.exercises.filter(\.startWeighted).map(\.id))
+    }
 
     var hasLogs: Bool { logs.values.contains { !$0.isEmpty } }
 
@@ -97,7 +104,10 @@ final class RoutineSession {
             // Lo de la serie anterior; si no, lo que hiciste en esa serie la última vez.
             let previous = history[ex.id]?.last?.sets.compactMap(\.reps).dropFirst(done(ex).count).first
             return last?.reps ?? previous ?? r.lowerBound
-        case .seconds(let r): return last?.seconds ?? target(ex)?.holdSeconds ?? r.lowerBound
+        case .seconds(let r):
+            // Una serie corta (parada sin querer) no marca la duración de la siguiente.
+            if let s = last?.seconds, s >= r.lowerBound { return s }
+            return target(ex)?.holdSeconds ?? r.lowerBound
         }
     }
 
@@ -115,9 +125,10 @@ final class RoutineSession {
 
     /// Pesos que se pueden montar en el sitio para ese ejercicio.
     func grid(_ ex: PresetRoutine.Exercise) -> [Double]? {
+        if ex.oneHand, let place { return place.singleHandWeights }
         // `usesWeight` = kg por mancuerna, aunque el ejercicio del banco diga otro equipo.
-        LoadGrid.weights(equipment: ex.usesWeight ? .mancuernas : ex.bank.equipment, exerciseID: nil,
-                         isBodyweight: !ex.usesWeight && ex.weighted != nil, at: place)
+        return LoadGrid.weights(equipment: ex.usesWeight ? .mancuernas : ex.bank.equipment, exerciseID: nil,
+                                isBodyweight: !ex.usesWeight && ex.weighted != nil, at: place)
     }
 
     /// Objetivo de hoy (nil en el calentamiento o sin historial cargado).
@@ -206,6 +217,12 @@ final class RoutineSession {
         guard let t = timer else { return }
         let elapsed = Int(Date.now.timeIntervalSince(t.start).rounded())
         if case .work = t.phase {
+            // Parar en los primeros segundos es un toque sin querer: no se apunta la serie.
+            guard elapsed >= Self.minHoldSeconds else {
+                timer = nil
+                sideSeconds = []
+                return
+            }
             advance(from: t, elapsed: min(elapsed, t.total), context: context)
         } else {
             advance(from: t, elapsed: t.total, context: context)
@@ -234,7 +251,11 @@ final class RoutineSession {
         }
         guard await sleep(until: t.end), timer?.id == t.id else { return }
         Beeper.done()
-        advance(from: t, elapsed: t.total, context: context)
+        // Si el hilo principal se retrasó un momento, la fase siguiente empieza donde
+        // acabó esta: el retraso no se acumula ni deja el reloj parado. Tras un rato
+        // fuera de la app (bloqueo, otra app) empieza ahora, para no dar series por hechas.
+        let late = Date.now.timeIntervalSince(t.end)
+        advance(from: t, elapsed: t.total, start: late < Self.maxCatchUp ? t.end : .now, context: context)
     }
 
     private func sleep(until date: Date) async -> Bool {
@@ -243,25 +264,25 @@ final class RoutineSession {
         return !Task.isCancelled
     }
 
-    private func advance(from t: PhaseTimer, elapsed: Int, context: ModelContext) {
+    private func advance(from t: PhaseTimer, elapsed: Int, start: Date = .now, context: ModelContext) {
         switch t.phase {
         case .prepare(let id):
             guard let ex = routine.exercise(id) else { timer = nil; return }
-            timer = PhaseTimer(.work(id, side: 1), seconds: value(ex))
+            timer = PhaseTimer(.work(id, side: 1), seconds: value(ex), from: start)
         case .work(let id, let side):
             guard let ex = routine.exercise(id) else { timer = nil; return }
             sideSeconds.append(elapsed)
             if ex.perSide && side == 1 {
-                timer = PhaseTimer(.switchSide(id), seconds: Self.prepareSeconds)
+                timer = PhaseTimer(.switchSide(id), seconds: Self.prepareSeconds, from: start)
             } else {
                 // Por lado se apunta el peor de los dos: lo que aguantaste en ambos.
                 append(ex, SetLog(seconds: sideSeconds.min() ?? elapsed, weightKg: usesWeight(ex) ? weight(ex) : nil))
                 sideSeconds = []
-                afterSet(ex, context: context)
+                afterSet(ex, start: start, context: context)
             }
         case .switchSide(let id):
             guard let ex = routine.exercise(id) else { timer = nil; return }
-            timer = PhaseTimer(.work(id, side: 2), seconds: value(ex))
+            timer = PhaseTimer(.work(id, side: 2), seconds: value(ex), from: start)
         case .rest:
             timer = nil
         }
@@ -272,7 +293,7 @@ final class RoutineSession {
         picked[ex.id] = nil
     }
 
-    private func afterSet(_ ex: PresetRoutine.Exercise, context: ModelContext) {
+    private func afterSet(_ ex: PresetRoutine.Exercise, start: Date = .now, context: ModelContext) {
         let count = done(ex).count
         if count >= ex.sets && ex.id == routine.exercises.last?.id {
             timer = nil
@@ -282,7 +303,7 @@ final class RoutineSession {
         guard ex.restSeconds > 0 else { timer = nil; return }
         let next = count < ex.sets ? "Serie \(count + 1) de \(ex.sets)"
             : routine.next(after: ex.id)?.name ?? "Terminar"
-        timer = PhaseTimer(.rest(next: next), seconds: ex.restSeconds)
+        timer = PhaseTimer(.rest(next: next), seconds: ex.restSeconds, from: start)
     }
 
     // MARK: - Guardado
