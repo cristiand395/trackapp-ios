@@ -100,6 +100,8 @@ final class RoutineSession {
         if let v = picked[ex.id] { return v }
         let last = done(ex).last
         switch ex.target {
+        case .reps where ex.ladder:
+            return SetMethods.ladderPattern[done(ex).count % SetMethods.ladderPattern.count]
         case .reps(let r):
             // Lo de la serie anterior; si no, lo que hiciste en esa serie la última vez.
             let previous = history[ex.id]?.last?.sets.compactMap(\.reps).dropFirst(done(ex).count).first
@@ -139,9 +141,15 @@ final class RoutineSession {
         case .reps(let r): range = r
         case .seconds(let r): range = r
         }
-        return ExerciseProgression.next(history: sessions.filter { !$0.isTest },
-                                        rule: .init(repMin: range.lowerBound, repMax: range.upperBound, sets: ex.sets),
-                                        grid: usesWeight(ex) ? grid(ex) : nil, increment: 2.5, deloadWeek: deloadWeek)
+        var t = ExerciseProgression.next(history: sessions.filter { !$0.isTest },
+                                         rule: .init(repMin: range.lowerBound, repMax: range.upperBound, sets: ex.sets),
+                                         grid: usesWeight(ex) ? grid(ex) : nil, increment: 2.5, deloadWeek: deloadWeek)
+        // Primera escalera tras series normales: el peso de esas series, montado en escalera.
+        if ex.ladder, t.method != .escalera {
+            t.method = .escalera
+            t.sets = ex.sets / SetMethods.ladderPattern.count
+        }
+        return t
     }
 
     /// Sube o baja el peso al siguiente que se puede montar en el sitio.
@@ -301,9 +309,13 @@ final class RoutineSession {
             return
         }
         guard ex.restSeconds > 0 else { timer = nil; return }
-        let next = count < ex.sets ? "Serie \(count + 1) de \(ex.sets)"
-            : routine.next(after: ex.id)?.name ?? "Terminar"
-        timer = PhaseTimer(.rest(next: next), seconds: ex.restSeconds, from: start)
+        let pattern = SetMethods.ladderPattern
+        let next = count >= ex.sets ? routine.next(after: ex.id)?.name ?? "Terminar"
+            : ex.ladder ? "Escalera \(count / pattern.count + 1): \(pattern[count % pattern.count]) reps"
+            : "Serie \(count + 1) de \(ex.sets)"
+        // Escalera: 15 s entre tramos y 2,5 min al acabar cada escalera.
+        let rest = ex.ladder && count % pattern.count == 0 && count < ex.sets ? 150 : ex.restSeconds
+        timer = PhaseTimer(.rest(next: next), seconds: rest, from: start)
     }
 
     // MARK: - Guardado
@@ -326,7 +338,7 @@ final class RoutineSession {
                 var entry = DraftExercise(bank: bank)
                 let warmup = routine.isWarmup(ex.id)
                 entry.sets = sets.map { DraftSet(reps: $0.reps, weightKg: $0.weightKg, holdSeconds: $0.seconds,
-                                                 isWarmup: warmup, rir: $0.rir) }
+                                                 isWarmup: warmup, rir: $0.rir, style: ex.ladder ? .escalera : .normal) }
                 draft.entries.append(entry)
             }
             let workSets = draft.entries.flatMap(\.sets).filter { !$0.isWarmup }.count

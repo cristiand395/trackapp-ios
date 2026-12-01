@@ -68,6 +68,8 @@ struct PresetRoutine: Identifiable {
         var usesWeight = false
         /// Se lleva en una sola mano: vale cualquier peso que quepa en una mano (ver GymPlace.singleHandWeights).
         var oneHand = false
+        /// Escalera 3-4-5-6-7 (SetMethods.ladder): `sets` = tramos; 15 s entre tramos y 150 s entre escaleras.
+        var ladder = false
         /// Opción por si molesta la espalda: no se anuncia como "siguiente".
         var isAlternative = false
         let cues: [String]
@@ -217,21 +219,25 @@ extension PresetRoutine {
                          figure: .standingCurl,
                          bank: BankRef(name: "Curl de bíceps alterno con mancuernas")),
             ]),
-            Block(title: "A · Curl de pie", note: "Unos 6 minutos.", exercises: [
-                Exercise(name: "Curl de pie contra la pared", dose: "3 × 8-12", target: .reps(8...12),
-                         sets: 3, restSeconds: 90, usesWeight: true,
-                         cues: ["Espalda, glúteos y cabeza pegados a la pared: sin balanceo ni carga en la lumbar.",
-                                "Gira la muñeca al subir: el meñique acaba más alto que el pulgar.",
-                                "Baja en 3 segundos hasta estirar el codo del todo.",
-                                "Para a 1-2 repeticiones del fallo."],
-                         why: "El bíceps dobla el codo y gira la muñeca: con el giro trabaja entero. Llegar cerca del fallo importa más que el peso.",
+            Block(title: "A · Curl de pie en escalera", note: "Unos 7 minutos: 2 escaleras de 3-4-5-6-7.", exercises: [
+                // Rango 10-12: el peso con el que salen 10-12 como máximo (~70 % del 1RM), el del método.
+                Exercise(name: "Curl de pie contra la pared", dose: "2 escaleras: 3-4-5-6-7 reps",
+                         target: .reps(10...12),
+                         sets: 2 * SetMethods.ladderPattern.count, restSeconds: 15, usesWeight: true, ladder: true,
+                         cues: ["Peso con el que harías 10-12 repeticiones como máximo.",
+                                "3 reps, 15 s de descanso, 4 reps, 15 s… hasta 7. Luego 2,5 min y otra escalera igual.",
+                                "Espalda, glúteos y cabeza pegados a la pared: sin balanceo ni carga en la lumbar.",
+                                "Gira la muñeca al subir y baja en 2-3 segundos hasta estirar el codo."],
+                         why: "El mismo estímulo que 3 × 10 cerca del fallo en menos tiempo: los descansos cortos te acercan al fallo en los últimos tramos (Stragier et al. 2019).",
                          figure: .standingCurl,
                          bank: BankRef(name: "Curl de bíceps alterno con mancuernas")),
             ]),
-            Block(title: "B · Curl concentrado", note: "Unos 6 minutos. Mientras un brazo trabaja, el otro descansa.", exercises: [
-                Exercise(name: "Curl concentrado sentado", dose: "3 × 10-15 por brazo", target: .reps(10...15),
-                         sets: 3, restSeconds: 30, perSide: true, sideName: "brazo", usesWeight: true,
-                         cues: ["Sentado en una silla, piernas abiertas y codo apoyado en la cara interna del muslo.",
+            Block(title: "B · Curl concentrado", note: "Unos 4 minutos. Mientras un brazo trabaja, el otro descansa.", exercises: [
+                // 2 series tras la escalera: mismo músculo, ya cansado; lo que aporta es el tramo estirado.
+                Exercise(name: "Curl concentrado sentado", dose: "2 × 10-15 por brazo", target: .reps(10...15),
+                         sets: 2, restSeconds: 30, perSide: true, sideName: "brazo", usesWeight: true,
+                         cues: ["Más ligero que si fuera el primero: vienes de la escalera. Llega igual a 1-2 reps del fallo.",
+                                "Sentado en una silla, piernas abiertas y codo apoyado en la cara interna del muslo.",
                                 "Baja hasta estirar el brazo del todo: el tramo estirado es el que más hace crecer.",
                                 "Sube sin mover el codo y aprieta un segundo arriba.",
                                 "En la última serie, al no poder más, sigue con medias repeticiones en la mitad de abajo."],

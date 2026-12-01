@@ -297,17 +297,35 @@ private struct ExerciseCard: View {
 
     /// Un círculo por serie con lo que hiciste debajo. Tocar la última hecha la deshace.
     private var setRow: some View {
-        HStack(spacing: 14) {
-            ForEach(0..<exercise.sets, id: \.self) { i in
+        HStack(alignment: .top, spacing: 14) {
+            // Escalera (10 tramos): en dos filas de 5, una por escalera.
+            if exercise.sets > 5 {
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(Metrics.minHitTarget), spacing: 12), count: 5),
+                          alignment: .leading, spacing: 8) {
+                    ForEach(0..<exercise.sets, id: \.self) { setCircle($0) }
+                }
+            } else {
+                ForEach(0..<exercise.sets, id: \.self) { setCircle($0) }
+            }
+            Spacer(minLength: 0)
+            if finished {
+                Label("Listo", systemImage: "checkmark").font(.body(14, weight: .semibold))
+                    .foregroundStyle(Color.protein)
+            }
+        }
+    }
+
+    private func setCircle(_ i: Int) -> some View {
                 let log = i < logs.count ? logs[i] : nil
-                Button {
+                let pending = exercise.ladder ? "\(SetMethods.ladderPattern[i % SetMethods.ladderPattern.count]) reps" : "Serie \(i + 1)"
+                return Button {
                     if i == logs.count - 1 { session.undoLast(exercise) }
                 } label: {
                     VStack(spacing: 2) {
                         Image(systemName: log == nil ? "circle" : "checkmark.circle.fill")
                             .font(.body(24))
                             .foregroundStyle(log == nil ? Color.mutedForeground : Color.protein)
-                        Text(log.map(label) ?? "Serie \(i + 1)")
+                        Text(log.map(label) ?? pending)
                             .font(.body(12, weight: log == nil ? .regular : .semibold))
                             .foregroundStyle(log == nil ? Color.mutedForeground : Color.appForeground)
                         if let kg = log?.weightKg {
@@ -322,13 +340,6 @@ private struct ExerciseCard: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(log.map { "Serie \(i + 1): \(label($0)). Toca para deshacer" } ?? "Serie \(i + 1), pendiente")
-            }
-            Spacer(minLength: 0)
-            if finished {
-                Label("Listo", systemImage: "checkmark").font(.body(14, weight: .semibold))
-                    .foregroundStyle(Color.protein)
-            }
-        }
     }
 
     /// Récords de la serie `i` frente al historial y a las series anteriores de hoy.
