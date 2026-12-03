@@ -42,6 +42,9 @@ struct PresetRoutine: Identifiable {
         /// Cómo poner el peso, paso a paso.
         let how: String
         let figure: ExerciseFigure
+        /// Tope con sentido para este ejercicio. Un peso mayor en el historial es de otro
+        /// ejercicio apuntado aquí por error y no se usa para proponer carga.
+        var maxKg: Double = 60
     }
 
     /// Ejercicio del banco donde se guardan las series. Si no existe se crea con estos músculos.
@@ -107,7 +110,7 @@ private func m(_ pairs: (Muscle, Int)...) -> [MuscleShare] {
 
 private let birdDogWeighted = PresetRoutine.Weighted(
     how: "Sujeta una mancuerna ligera (2,5 kg) en la mano que estiras. Si la cadera gira o la espalda se arquea, quita peso.",
-    figure: .birdDogWeighted)
+    figure: .birdDogWeighted, maxKg: 5.5)
 
 extension PresetRoutine {
     static let coreHome = PresetRoutine(
@@ -143,7 +146,7 @@ extension PresetRoutine {
                                 "Vuelve tirando con el abdomen, no con la cadera."],
                          why: "De los ejercicios con más activación de recto abdominal y oblicuos.",
                          swap: "Si la lumbar molesta: plancha RKC o dead bug.",
-                         weighted: Weighted(how: "Mete 1 o 2 discos de 2,5 kg en una mochila bien ajustada (o usa un chaleco lastrado). Empieza con 2,5 kg; si la zona lumbar se arquea, quita peso o acorta el recorrido.", figure: .abWheel),
+                         weighted: Weighted(how: "Mete 1 o 2 discos de 2,5 kg en una mochila bien ajustada (o usa un chaleco lastrado). Empieza con 2,5 kg; si la zona lumbar se arquea, quita peso o acorta el recorrido.", figure: .abWheel, maxKg: 20),
                          startWeighted: true,
                          figure: .abWheel,
                          bank: BankRef(name: "Rueda abdominal")),
@@ -153,7 +156,7 @@ extension PresetRoutine {
                                 "Aprieta glúteos, abdomen y cuádriceps al máximo.",
                                 "Tira de los codos hacia los pies sin moverlos."],
                          why: "Activa mucho más que la plancha normal.",
-                         weighted: Weighted(how: "Ponte primero de rodillas y apoya un disco de 2,5-5 kg en la parte alta de la espalda, entre los omóplatos, nunca en la zona lumbar. Luego estira las piernas. Si tienes ayuda, que te lo coloquen.", figure: .rkcPlankWeighted),
+                         weighted: Weighted(how: "Ponte primero de rodillas y apoya un disco de 2,5-5 kg en la parte alta de la espalda, entre los omóplatos, nunca en la zona lumbar. Luego estira las piernas. Si tienes ayuda, que te lo coloquen.", figure: .rkcPlankWeighted, maxKg: 25),
                          figure: .rkcPlank,
                          bank: BankRef(name: "Plancha")),
                 Exercise(name: "Dead bug (alternativa)", dose: "3 × 6 por lado", target: .reps(6...6),
@@ -161,7 +164,7 @@ extension PresetRoutine {
                          cues: ["Boca arriba, brazos al techo y rodillas a 90°.",
                                 "Baja brazo y pierna contraria sin despegar la lumbar del suelo."],
                          why: "Antiextensión sin carga axial: la opción segura con dolor lumbar.",
-                         weighted: Weighted(how: "Sujeta una mancuerna de 2,5-5 kg en la mano que baja. Si la zona lumbar se despega del suelo, quita peso.", figure: .deadBugWeighted),
+                         weighted: Weighted(how: "Sujeta una mancuerna de 2,5-5 kg en la mano que baja. Si la zona lumbar se despega del suelo, quita peso.", figure: .deadBugWeighted, maxKg: 10.5),
                          figure: .deadBug,
                          bank: BankRef(name: "Dead bug (bicho muerto)")),
             ]),
@@ -172,7 +175,7 @@ extension PresetRoutine {
                                 "Sube la cadera y no dejes que caiga.",
                                 "Respira normal durante el aguante."],
                          why: "Oblicuos y cuadrado lumbar con poca compresión.",
-                         weighted: Weighted(how: "Ponte primero en la plancha. Con la mano libre, apoya la mancuerna (o un disco de 2,5-5 kg) sobre la cadera de arriba y sujétala ahí. Al cambiar de lado, cambia el peso de mano.", figure: .sidePlankWeighted),
+                         weighted: Weighted(how: "Ponte primero en la plancha. Con la mano libre, apoya la mancuerna (o un disco de 2,5-5 kg) sobre la cadera de arriba y sujétala ahí. Al cambiar de lado, cambia el peso de mano.", figure: .sidePlankWeighted, maxKg: 20.5),
                          startWeighted: true,
                          figure: .sidePlank,
                          bank: BankRef(name: "Plancha lateral")),
@@ -280,7 +283,7 @@ extension PresetRoutine {
         blocks: [
             Block(title: "Calentamiento", note: "1-2 minutos.", isWarmup: true, exercises: [
                 Exercise(name: "Elevación lateral ligera", dose: "1 × 15, muy ligero", target: .reps(12...15), usesWeight: true,
-                         cues: ["Solo la barra de la mancuerna o un disco por lado.",
+                         cues: ["Un disco de 2,5 kg en cada mano, o solo la barra de la mancuerna.",
                                 "Antes, 10 círculos amplios con cada brazo."],
                          why: "Calienta el hombro antes de cargarlo.",
                          figure: .lateralRaiseSeated,

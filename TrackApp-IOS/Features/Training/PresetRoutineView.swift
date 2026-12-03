@@ -473,12 +473,12 @@ struct ExerciseHistorySheet: View {
                 .padding(.horizontal, Metrics.hPadding)
                 .padding(.vertical, 16)
             }
-            .screenBackground()
+            .background(Color.appBackground)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Cerrar") { dismiss() } }
         }
-        .presentationDetents([.medium, .large])
+        .halfSheet()
     }
 
     /// Mejor 1RM estimado de cada sesión, de la más antigua a la más reciente.

@@ -20,7 +20,11 @@ counts() {   # tabla filas, una por línea
 }
 
 echo "▸ Compilando para el simulador…"
-xcrun simctl boot "$SIM" 2>/dev/null || true
+# Si el simulador lo enciende este script, lo apaga al salir (calienta el Mac).
+BOOTED=""
+xcrun simctl boot "$SIM" 2>/dev/null && BOOTED=1 || true
+power_off() { if [[ -n "$BOOTED" ]]; then xcrun simctl shutdown "$SIM" 2>/dev/null || true; fi }
+trap power_off EXIT
 OUT="$(xcodebuild -project TrackApp-IOS.xcodeproj -scheme TrackApp-IOS \
   -destination "platform=iOS Simulator,id=$SIM" build 2>&1 || true)"
 echo "$OUT" | grep -q "BUILD SUCCEEDED" || { echo "$OUT" | grep -E "error:" | head -5; echo "✗ La compilación falló"; exit 1; }
@@ -40,6 +44,7 @@ restore() {
   rm -rf "$STORE_DIR"/*(N) "$STORE_DIR"/.*(N)
   find "$SAVED" -mindepth 1 -maxdepth 1 -exec mv {} "$STORE_DIR/" \;
   rm -rf "$SAVED" "$WORK"
+  power_off
 }
 trap restore EXIT
 

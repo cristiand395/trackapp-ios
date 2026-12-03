@@ -105,7 +105,7 @@ final class RoutineSession {
         case .reps(let r):
             // Lo de la serie anterior; si no, lo que hiciste en esa serie la última vez.
             let previous = history[ex.id]?.last?.sets.compactMap(\.reps).dropFirst(done(ex).count).first
-            return last?.reps ?? previous ?? r.lowerBound
+            return last?.reps ?? max(previous ?? r.lowerBound, r.lowerBound)
         case .seconds(let r):
             // Una serie corta (parada sin querer) no marca la duración de la siguiente.
             if let s = last?.seconds, s >= r.lowerBound { return s }
@@ -121,8 +121,14 @@ final class RoutineSession {
         for ex in routine.exercises where !routine.isWarmup(ex.id) {
             guard let bank = try? WorkoutDraft.exactName(ex.bank.name, context: context) else { continue }
             history[ex.id] = TrainingHistory.sessions(exerciseID: bank.id, context: context)
+                .filter { s in s.sets.allSatisfy { ($0.weightKg ?? 0) <= maxKg(ex) } }
             nextStep[ex.id] = TrainingHistory.nextStep(seedID: bank.seedID, bank: all, place: place)
         }
+    }
+
+    /// Tope de carga de la versión con peso (los ejercicios con mancuerna no tienen).
+    private func maxKg(_ ex: PresetRoutine.Exercise) -> Double {
+        ex.usesWeight ? .infinity : ex.weighted?.maxKg ?? .infinity
     }
 
     /// Pesos que se pueden montar en el sitio para ese ejercicio.
@@ -130,7 +136,8 @@ final class RoutineSession {
         if ex.oneHand, let place { return place.singleHandWeights }
         // `usesWeight` = kg por mancuerna, aunque el ejercicio del banco diga otro equipo.
         return LoadGrid.weights(equipment: ex.usesWeight ? .mancuernas : ex.bank.equipment, exerciseID: nil,
-                                isBodyweight: !ex.usesWeight && ex.weighted != nil, at: place)
+                                isBodyweight: !ex.usesWeight && ex.weighted != nil, at: place)?
+            .filter { $0 <= maxKg(ex) }
     }
 
     /// Objetivo de hoy (nil en el calentamiento o sin historial cargado).
@@ -148,6 +155,16 @@ final class RoutineSession {
         if ex.ladder, t.method != .escalera {
             t.method = .escalera
             t.sets = ex.sets / SetMethods.ladderPattern.count
+        }
+        // La tarjeta dice lo mismo que el interruptor «Con peso».
+        if ex.weighted != nil, !ex.usesWeight {
+            if !usesWeight(ex) {
+                t.weightKg = nil
+                t.lightWeightKg = nil
+                t.heavySets = nil
+            } else if t.weightKg == nil {
+                t.weightKg = startWeight(ex)
+            }
         }
         return t
     }
@@ -180,8 +197,13 @@ final class RoutineSession {
         if let picked = pickedWeight[ex.id] { return picked }
         let t = usesWeight(ex) ? target(ex) : nil
         if let t, t.heavySets != nil, let w = t.weight(forSet: done(ex).count) { return w }
-        return done(ex).last?.weightKg ?? t?.weightKg ?? lastWeights[ex.bank.name]
-            ?? grid(ex)?.first ?? 5
+        return done(ex).last?.weightKg ?? t?.weightKg ?? startWeight(ex)
+    }
+
+    /// Sin objetivo con peso: el último que usaste o el más ligero con sentido, desde 2,5 kg
+    /// (la barra vacía de la mancuerna pesa 0,5).
+    private func startWeight(_ ex: PresetRoutine.Exercise) -> Double {
+        lastWeights[ex.bank.name] ?? grid(ex)?.first { $0 >= 2.5 } ?? 5
     }
 
     /// Carga el último peso usado en cada ejercicio, para empezar donde lo dejaste.
@@ -192,7 +214,9 @@ final class RoutineSession {
             predicate: #Predicate { names.contains($0.exerciseName) && $0.weightKg != nil && !$0.isWarmup },
             sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
         descriptor.fetchLimit = 200
-        for set in (try? context.fetch(descriptor)) ?? [] where lastWeights[set.exerciseName] == nil {
+        let caps = Dictionary(routine.exercises.map { ($0.bank.name, maxKg($0)) }, uniquingKeysWith: max)
+        for set in (try? context.fetch(descriptor)) ?? []
+        where lastWeights[set.exerciseName] == nil && (set.weightKg ?? 0) <= caps[set.exerciseName] ?? .infinity {
             lastWeights[set.exerciseName] = set.weightKg
         }
     }

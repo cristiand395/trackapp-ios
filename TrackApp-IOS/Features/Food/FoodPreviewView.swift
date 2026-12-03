@@ -791,7 +791,7 @@ struct SavedIngredientPicker: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
             }
         }
-        .presentationDetents([.medium, .large])
+        .halfSheet()
     }
 
     private func row(_ meal: SavedMeal) -> some View {

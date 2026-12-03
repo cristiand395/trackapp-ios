@@ -124,7 +124,7 @@ struct SleepDetailSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .halfSheet()
         .presentationDragIndicator(.visible)
     }
 }

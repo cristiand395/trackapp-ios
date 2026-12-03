@@ -58,7 +58,7 @@ struct RecommendationDetail: View {
                 }
             }
         }
-        .presentationDetents(row == .tdee ? [.large] : [.medium, .large])
+        .halfSheet(row == .tdee ? [.large] : [.medium, .large])
     }
 
     private func block(_ label: String, _ text: String) -> some View {

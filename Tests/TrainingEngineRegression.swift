@@ -271,13 +271,15 @@ struct TrainingEngineRegression {
         discHome.dumbbellHandleKg = 0.5
         discHome.dumbbellDiscKg = 2.5
         discHome.dumbbellDiscCount = 8
-        require(discHome.dumbbellWeights == [0.5, 5.5, 10.5], "barra de 0,5 y 8 discos de 2,5: 0,5, 5,5 y 10,5")
-        require(LoadGrid.weights(equipment: .mancuernas, exerciseID: nil, isBodyweight: false, at: discHome) == [0.5, 5.5, 10.5],
+        require(discHome.dumbbellWeights == [0.5, 2.5, 5.5, 10.5], "barra de 0,5 y 8 discos de 2,5, o un disco en cada mano")
+        require(LoadGrid.weights(equipment: .mancuernas, exerciseID: nil, isBodyweight: false, at: discHome) == [0.5, 2.5, 5.5, 10.5],
                 "la rejilla usa las mancuernas de discos")
         require(discHome.singleHandWeights == [0.5, 2.5, 5.5, 10.5, 15.5, 20, 20.5],
                 "a una mano: la mancuerna con los 8 discos (20,5) o un disco suelto de 20")
+        let lastre = LoadGrid.weights(equipment: .pesoCorporal, exerciseID: nil, isBodyweight: true, at: discHome) ?? []
+        require(Array(lastre.prefix(6)) == [0.5, 2.5, 5, 5.5, 7.5, 10], "lastre: discos sumados o una mancuerna, no pasos de 0,5 kg")
         discHome.dumbbellDiscCount = 6
-        require(discHome.dumbbellWeights == [0.5, 5.5], "6 discos: solo un escalón con las dos iguales")
+        require(discHome.dumbbellWeights == [0.5, 2.5, 5.5], "6 discos: solo un escalón con las dos iguales")
         let discStep = P.next(history: [session(0, [(5.5, 12), (5.5, 12), (5.5, 12)])], rule: rule,
                               grid: [0.5, 5.5, 10.5], increment: 2.5)
         require(discStep.kind == .addHeavySet && discStep.weightKg == 10.5, "tope con 5,5: serie a serie a 10,5")

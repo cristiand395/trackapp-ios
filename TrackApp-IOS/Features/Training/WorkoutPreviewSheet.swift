@@ -502,7 +502,7 @@ struct ExercisePickerSheet: View {
                 }
             }
         }
-        .presentationDetents(superset ? [.large] : [.medium, .large])
+        .halfSheet(superset ? [.large] : [.medium, .large])
         .duplicatePrompt($duplicate, onUse: { ex, prompt in
             ex.learnAlias(prompt.typed)
             try? context.save()

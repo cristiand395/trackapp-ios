@@ -56,13 +56,14 @@ struct GymPlace: Codable, Equatable, Hashable, Identifiable {
         return Array(Set(out.map(LoadGrid.round))).sorted()
     }
 
-    /// Pesos por mancuerna que se pueden montar: los fijos o, con barra y discos, la
-    /// barra más un disco a cada lado por escalón, con las dos mancuernas iguales.
+    /// Pesos por mano que se pueden montar: los fijos o, con barra y discos, la barra más
+    /// un disco a cada lado por escalón (las dos iguales) y un disco suelto en cada mano.
     var dumbbellWeights: [Double] {
         guard let handle = dumbbellHandleKg else { return dumbbellsKg }
         let disc = dumbbellDiscKg ?? 2.5
         let steps = disc > 0 ? max(0, (dumbbellDiscCount ?? 0) / 4) : 0
-        return (0...steps).map { LoadGrid.round(handle + 2 * disc * Double($0)) }
+        let loose = (dumbbellDiscCount ?? 0) >= 2 ? [disc] : []
+        return Array(Set((0...steps).map { LoadGrid.round(handle + 2 * disc * Double($0)) } + loose)).sorted()
     }
 
     /// Casa: el material que tiene el usuario (mancuernas de discos de 2,5 kg hasta 10 kg por mano).
@@ -105,7 +106,11 @@ enum LoadGrid {
                         at place: GymPlace?) -> [Double]? {
         guard let place else { return nil }
         if let id = exerciseID, let m = place.machine(for: id) { return m.weights }
-        if isBodyweight { return place.platesKg.isEmpty ? nil : singleLoads(place.platesKg + place.dumbbellWeights) }
+        // Lastre: discos sumados o una sola mancuerna (no varias, que no hay).
+        if isBodyweight {
+            guard !place.platesKg.isEmpty else { return nil }
+            return Array(Set(singleLoads(place.platesKg) + place.dumbbellWeights.filter { $0 > 0 })).sorted()
+        }
         let grid: [Double]?
         switch equipment {
         case .mancuernas: grid = place.dumbbellWeights

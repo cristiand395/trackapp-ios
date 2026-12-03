@@ -41,4 +41,10 @@ extension View {
     func screenBackground() -> some View {
         background(AppGradientBackground().ignoresSafeArea())
     }
+
+    /// Hoja que se abre a media altura. El fondo va en la presentación: desde iOS 27.2
+    /// la hoja tiene márgenes laterales y el fondo del contenido no llega a los bordes.
+    func halfSheet(_ detents: Set<PresentationDetent> = [.medium, .large]) -> some View {
+        presentationDetents(detents).presentationBackground(Color.appBackground)
+    }
 }

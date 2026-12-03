@@ -114,13 +114,13 @@ struct BlockLogPage: View {
         .scrollDismissesKeyboard(.interactively)
         .sheet(item: $editingSet) { ed in
             SetOptionsSheet(draft: draft, entryID: ed.entryID, setID: ed.setID, number: ed.number)
-                .presentationDetents([.medium, .large])
+                .halfSheet()
         }
         .sheet(item: $substituting) { e in
             SubstituteSheet(entry: e, bank: bank, place: settings.training.activePlace) { ex in
                 substitute(e.id, with: ex)
             }
-            .presentationDetents([.medium, .large])
+            .halfSheet()
         }
         .sheet(item: $historyFor) { e in ExerciseHistorySheet(exerciseName: e.name, title: e.name) }
         .sheet(item: $rmSheet) { e in

@@ -606,7 +606,7 @@ private struct PlaceEditor: View {
         Stepper("Discos en total: \(place.dumbbellDiscCount ?? 0)",
                 value: Binding(get: { place.dumbbellDiscCount ?? 0 }, set: { place.dumbbellDiscCount = $0 }),
                 in: 0...40, step: 2)
-        Text("Con las dos iguales y un disco a cada lado: " + place.dumbbellWeights.map(PlateCalculator.kg).joined(separator: " · ") + " kg por mancuerna. Apunta siempre el total: barra más discos.")
+        Text("Un disco suelto en cada mano, o las dos iguales con discos a los lados: " + place.dumbbellWeights.map(PlateCalculator.kg).joined(separator: " · ") + " kg por mancuerna. Apunta siempre el total: barra más discos.")
             .font(.body(13)).foregroundStyle(Color.appForeground)
             .fixedSize(horizontal: false, vertical: true)
     }
