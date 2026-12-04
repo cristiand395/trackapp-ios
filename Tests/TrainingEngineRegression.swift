@@ -415,6 +415,29 @@ struct TrainingEngineRegression {
         require(near(ExerciseRecords.referenceRM(rmFree, now: rmNow)?.kg, 90), "sin toma: el mejor de 8 semanas, no el día suave")
         require(ExerciseRecords.referenceRM([s(10, [(100, 1)])], now: rmNow) == nil, "nada reciente: sin RM")
 
+        // MARK: Rutina a medias guardada en disco
+        let suite = "routine-backup-test"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var half = RoutineBackup(logs: ["Press": [SetLog(reps: 12, weightKg: 5.5, rir: 2), SetLog(reps: 10, weightKg: 5.5)],
+                                        "Plancha": [SetLog(seconds: 30)], "Curl": []],
+                                 pickedWeight: ["Press": 5.5], weightedOn: ["Plancha"],
+                                 startedAt: t0, lastSetAt: t0.addingTimeInterval(1200))
+        half.save("hombros", to: defaults)
+        let back = RoutineBackup.load("hombros", exercises: ["Press", "Plancha", "Curl"], from: defaults)
+        require(back?.logs["Press"] == half.logs["Press"] && back?.logs["Plancha"] == half.logs["Plancha"]
+                && back?.startedAt == t0 && back?.weightedOn == ["Plancha"], "la rutina a medias vuelve igual")
+        require(RoutineBackup.load("core", exercises: ["Press"], from: defaults) == nil, "cada rutina tiene su copia")
+        require(RoutineBackup.load("hombros", exercises: ["Press"], from: defaults)?.logs.keys.sorted() == ["Press"],
+                "un ejercicio que ya no está en la rutina no vuelve")
+        require(RoutineBackup.load("hombros", exercises: ["Otro"], from: defaults) == nil, "sin ejercicios conocidos, nada a medias")
+        half.logs = [:]
+        half.save("hombros", to: defaults)
+        require(defaults.data(forKey: "routine.inProgress.hombros") == nil, "al reiniciar o guardar se borra la copia")
+        require(RoutineBackup.minutes(start: t0, lastSet: t0.addingTimeInterval(1200), now: t0.addingTimeInterval(1260)) == 21
+                && RoutineBackup.minutes(start: t0, lastSet: t0.addingTimeInterval(1200), now: t0.addingTimeInterval(86_400)) == 20,
+                "recuperada al día siguiente: dura hasta la última serie")
+
         print("OK: \(checks) comprobaciones del motor de entreno")
     }
 }

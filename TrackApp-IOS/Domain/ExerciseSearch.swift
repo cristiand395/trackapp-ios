@@ -44,7 +44,7 @@ enum ExerciseSearch {
             var best: Hit<ID>?
             let texts = [(entry.name, false)] + entry.aliases.map { ($0, true) }
             for (text, isAlias) in texts {
-                var s = score(q, Normalized(text))
+                var s = score(q, normalized(text))
                 guard s > 0 else { continue }
                 if !isAlias { s += 20 }   // a igualdad, el nombre canónico gana
                 if best == nil || s > best!.score {
@@ -55,13 +55,23 @@ enum ExerciseSearch {
         }
         // Si hay coincidencias completas, las parciales solo son ruido.
         if hits.contains(where: { $0.score >= Score.allTokens }) {
-            hits.removeAll { $0.score < Score.substring }
+            hits.removeAll { $0.score < Score.substring - 50 }   // 50 = lo más que resta la longitud
         }
         let names = Dictionary(entries.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
         return hits.sorted {
             $0.score != $1.score ? $0.score > $1.score
                 : (names[$0.id] ?? "").localizedCompare(names[$1.id] ?? "") == .orderedAscending
         }
+    }
+
+    /// Nombres y alias ya normalizados: son siempre los mismos y se comparan en cada tecla.
+    private static var cache: [String: Normalized] = [:]
+
+    private static func normalized(_ text: String) -> Normalized {
+        if let hit = cache[text] { return hit }
+        let n = Normalized(text)
+        cache[text] = n
+        return n
     }
 
     // MARK: - Puntuación
@@ -95,8 +105,9 @@ enum ExerciseSearch {
             let inOrder = isInOrder(qTokens, cTokens)
             return Score.allTokens + Int(avg * 300) + (inOrder ? 20 : 0) - min(60, extra * 10)
         }
-        if q.compact.count >= 3, c.compact.contains(q.compact) {
-            return Score.substring - min(50, c.compact.count - q.compact.count)
+        let joined = Normalized.singular(q.compact)   // "pullups" está en "neutral grip pull-up"
+        if joined.count >= 3, c.compact.contains(joined) {
+            return Score.substring - min(50, c.compact.count - joined.count)
         }
         // Coincidencia parcial: al menos la mitad de las palabras (y 1 de 2 o más).
         if qTokens.count >= 2, Double(matched.count) >= Double(qTokens.count) / 2 {
@@ -112,8 +123,11 @@ enum ExerciseSearch {
         if allowPrefix, q.count >= 2, c.hasPrefix(q) { return 0.9 }
         let limit = typoLimit(q.count)
         guard limit > 0 else { return 0 }
-        let d = distance(q, c)
-        if d <= limit { return 0.8 - Double(d - 1) * 0.15 }
+        // La diferencia de largo ya es el mínimo de errores: evita calcular la distancia.
+        if abs(q.utf8.count - c.utf8.count) <= limit {
+            let d = distance(q, c)
+            if d <= limit { return 0.8 - Double(d - 1) * 0.15 }
+        }
         // Mientras se escribe: comparar con el inicio del candidato del mismo largo.
         if allowPrefix, c.count > q.count {
             let dp = distance(q, String(c.prefix(q.count)))
@@ -133,7 +147,7 @@ enum ExerciseSearch {
 
     /// Distancia de Damerau-Levenshtein (versión OSA: trasposiciones adyacentes).
     static func distance(_ a: String, _ b: String) -> Int {
-        let a = Array(a), b = Array(b)
+        let a = Array(a.utf8), b = Array(b.utf8)   // texto ya sin tildes
         if a.isEmpty { return b.count }
         if b.isEmpty { return a.count }
         var prev2 = [Int](repeating: 0, count: b.count + 1)
@@ -193,6 +207,7 @@ enum ExerciseSearch {
 
         /// Singular aproximado: "flexiones" → "flexion", "mancuernas" → "mancuerna".
         nonisolated static func singular(_ w: String) -> String {
+            if w.count == 3, w.hasSuffix("s") { return String(w.dropLast()) }   // "ups" = "up"
             guard w.count > 3 else { return w }
             if w.hasSuffix("ones") || w.hasSuffix("res") || w.hasSuffix("les") || w.hasSuffix("ces") {
                 return w.hasSuffix("ces") ? String(w.dropLast(3)) + "z" : String(w.dropLast(2))

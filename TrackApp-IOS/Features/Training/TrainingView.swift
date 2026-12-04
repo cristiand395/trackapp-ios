@@ -29,6 +29,8 @@ struct TrainingView: View {
                 PlacePickerChip()
                 DeloadCard(workouts: workouts)
 
+                PendingWorkoutRows { draft = $0 }
+
                 // Entreno libre: eliges los ejercicios del banco y apuntas las series.
                 Button { draft = WorkoutDraft(name: "Entreno", kind: .fuerza) } label: {
                     Label("Nuevo entreno", systemImage: "plus")

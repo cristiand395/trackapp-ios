@@ -245,6 +245,8 @@ private struct ExerciseCard: View {
                     }
                 }
 
+                if let shares = session.muscles[exercise.id], !shares.isEmpty { ExerciseMuscleMap(shares: shares) }
+
                 Text(exercise.why).font(.body(14)).foregroundStyle(Color.mutedForeground)
                     .fixedSize(horizontal: false, vertical: true)
                 if let swap = exercise.swap {

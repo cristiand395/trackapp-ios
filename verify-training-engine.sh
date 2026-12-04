@@ -18,6 +18,7 @@ xcrun swiftc \
   TrackApp-IOS/Domain/WeeklyMuscleVolume.swift \
   TrackApp-IOS/Domain/SkillLadder.swift \
   TrackApp-IOS/Domain/ClassResult.swift \
+  TrackApp-IOS/Domain/RoutineBackup.swift \
   Shared/SavedRoutine.swift \
   Shared/RepMax.swift \
   TrackAppWatch/RunModel.swift \

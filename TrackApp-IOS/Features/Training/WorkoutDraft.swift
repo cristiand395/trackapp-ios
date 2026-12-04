@@ -11,7 +11,8 @@ import Foundation
 import Observation
 import SwiftData
 
-struct DraftSet: Identifiable, Equatable {
+/// Se copia a disco con el entreno sin guardar (PendingWorkouts): campos nuevos, opcionales.
+struct DraftSet: Identifiable, Equatable, Codable {
     var id = UUID()
     var reps: Int?
     var weightKg: Double?
@@ -30,7 +31,7 @@ struct DraftSet: Identifiable, Equatable {
     var plannedReps: Int?
 }
 
-struct DraftExercise: Identifiable, Equatable {
+struct DraftExercise: Identifiable, Equatable, Codable {
     var id = UUID()
     var name: String
     var kind: ExerciseKind
@@ -98,7 +99,7 @@ extension DraftExercise {
 
 @Observable
 final class WorkoutDraft: Identifiable {
-    let id = UUID()
+    let id: UUID
     var name: String
     var kind: WorkoutKind
     var date: Date
@@ -233,9 +234,10 @@ final class WorkoutDraft: Identifiable {
         }
     }
 
-    init(name: String = "Entreno", kind: WorkoutKind = .fuerza, date: Date = .now,
+    init(id: UUID = UUID(), name: String = "Entreno", kind: WorkoutKind = .fuerza, date: Date = .now,
          durationMin: Int? = nil, intensity: String? = nil, areas: [String] = [],
          entries: [DraftExercise] = []) {
+        self.id = id
         self.name = name
         self.kind = kind
         self.date = date
@@ -243,6 +245,38 @@ final class WorkoutDraft: Identifiable {
         self.intensity = intensity
         self.areas = areas
         self.entries = entries
+    }
+
+    /// Copia en disco de la sesión sin guardar (ver PendingWorkouts).
+    struct Backup: Codable, Equatable, Identifiable {
+        var id: UUID
+        var name: String
+        var kind: WorkoutKind
+        var date: Date
+        var durationMin: Int?
+        var intensity: String?
+        var areas: [String]
+        var notes: String
+        var entries: [DraftExercise]
+        var restSeconds: [UUID: Int]
+        var routineID: UUID?
+
+        var setsDone: Int {
+            entries.flatMap(\.sets).filter { ($0.reps ?? 0) > 0 || ($0.holdSeconds ?? 0) > 0 }.count
+        }
+    }
+
+    var backup: Backup {
+        Backup(id: id, name: name, kind: kind, date: date, durationMin: durationMin, intensity: intensity,
+               areas: areas, notes: notes, entries: entries, restSeconds: restSeconds, routineID: routineID)
+    }
+
+    convenience init(_ b: Backup) {
+        self.init(id: b.id, name: b.name, kind: b.kind, date: b.date, durationMin: b.durationMin,
+                  intensity: b.intensity, areas: b.areas, entries: b.entries)
+        notes = b.notes
+        restSeconds = b.restSeconds
+        routineID = b.routineID
     }
 
     var canSave: Bool {

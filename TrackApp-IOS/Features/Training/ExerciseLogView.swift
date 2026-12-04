@@ -85,6 +85,7 @@ struct BlockLogPage: View {
     @Environment(AppSettings.self) private var settings
     @Environment(\.modelContext) private var context
     @State private var showTechnique = false
+    @State private var showMuscles = false
     @State private var selectedSet: UUID?
     @State private var editingSet: SetTable.Editing?
     /// Historial de cada ejercicio del bloque (por id del banco), para objetivo y récords.
@@ -270,6 +271,7 @@ struct BlockLogPage: View {
         exerciseHeader(e, slot: nil)
         if e.bankID == nil, !e.suggestions.isEmpty { suggestionRow(e) }
         chipsRow(e)
+        if showMuscles { muscleCard(e) }
         if showTechnique { techniqueList(e) }
         // Corrigiendo un entreno pasado no hay «objetivo de hoy».
         let t = draft.editing == nil && draft.kind != .marcas ? target(e) : nil
@@ -319,6 +321,7 @@ struct BlockLogPage: View {
     private func chipsRow(_ e: DraftExercise) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
+                if !e.involvement.isEmpty { musclesChip }
                 if !techniqueSteps(e).isEmpty {
                     Button { withAnimation { showTechnique.toggle() } } label: {
                         Label("Técnica", systemImage: "sparkles")
@@ -349,14 +352,20 @@ struct BlockLogPage: View {
                         if let target { draft.mutateSet(e.id, target) { $0.restSeconds = secs } }
                     }
                 }
-                if !e.involvement.isEmpty {
-                    Text(e.involvement.prefix(3).map { "\($0.muscle.label) \($0.pct)%" }.joined(separator: " · "))
-                        .font(.body(13)).foregroundStyle(Color.mutedForeground)
-                        .padding(.horizontal, 6)
-                }
             }
         }
         .scrollClipDisabled()
+    }
+
+    private var musclesChip: some View {
+        Button { withAnimation { showMuscles.toggle() } } label: {
+            Label("Músculos", systemImage: "figure.arms.open")
+        }
+        .buttonStyle(ChipButtonStyle(selected: showMuscles))
+    }
+
+    private func muscleCard(_ e: DraftExercise) -> some View {
+        Card(padding: 16) { ExerciseMuscleMap(shares: e.involvement) }
     }
 
     private func methodLabel(_ e: DraftExercise) -> String {
@@ -410,7 +419,9 @@ struct BlockLogPage: View {
                     Text(e.name).font(.display(22)).foregroundStyle(Color.appForeground)
                 }
                 if e.bankID == nil, !e.suggestions.isEmpty { suggestionRow(e) }
+                if showMuscles, !e.involvement.isEmpty { muscleCard(e) }
             }
+            if group.contains(where: { !$0.involvement.isEmpty }) { musclesChip }
         }
 
         restControl

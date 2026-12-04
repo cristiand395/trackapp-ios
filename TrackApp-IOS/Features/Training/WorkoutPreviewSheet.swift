@@ -24,6 +24,8 @@ struct WorkoutPreviewSheet: View {
     /// Ejercicio que se cambia por otro del banco (conserva sus series).
     @State private var replacing: DraftExercise?
     @State private var path: [UUID] = []
+    /// Guardada o descartada: un cambio de última hora no la vuelve a dejar pendiente.
+    @State private var closed = false
 
     enum PickerMode: String, Identifiable {
         case single, superset
@@ -77,7 +79,7 @@ struct WorkoutPreviewSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar", action: onDiscard) }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancelar", action: discard) }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         Picker("Tipo", selection: $draft.kind) {
@@ -93,7 +95,7 @@ struct WorkoutPreviewSheet: View {
                         }
                         Divider()
                         Button(draft.isRoutine ? "Descartar cambios" : draft.editing == nil ? "Descartar sesión" : "Descartar cambios",
-                               systemImage: "trash", role: .destructive, action: onDiscard)
+                               systemImage: "trash", role: .destructive, action: discard)
                     } label: {
                         Image(systemName: "ellipsis")
                     }
@@ -134,6 +136,19 @@ struct WorkoutPreviewSheet: View {
                 }
             }
         }
+        .onChange(of: draft.backup) { _, backup in
+            if !closed, !draft.isRoutine, draft.editing == nil { PendingWorkouts.shared.keep(backup) }
+        }
+    }
+
+    private func close() {
+        closed = true
+        PendingWorkouts.shared.remove(draft.id)
+    }
+
+    private func discard() {
+        close()
+        onDiscard()
     }
 
     private var title: String {
@@ -342,7 +357,7 @@ struct WorkoutPreviewSheet: View {
             r.id = UUID()
             r.name = draft.autoName
             RoutineStore.shared.setOneOff(r)
-            onDiscard()
+            discard()
         } catch {
             errorMessage = "No se pudo mandar al reloj: \(String(error.localizedDescription.prefix(180)))"
         }
@@ -367,6 +382,7 @@ struct WorkoutPreviewSheet: View {
     private func save() {
         do {
             try draft.save(context: context)
+            close()
             onSaved()
         } catch {
             errorMessage = "No se pudo guardar: \(String(error.localizedDescription.prefix(180)))"
@@ -390,13 +406,9 @@ struct ExercisePickerSheet: View {
     @State private var errorMessage: String?
     @State private var duplicate: DuplicatePrompt?
     @State private var selected: [DraftExercise] = []
-    /// Solo lo que se puede hacer con el material del sitio activo.
-    @State private var onlyHere = true
 
     var body: some View {
-        let place = settings.training.activePlace
         let filtered = GymExercise.search(search, in: exercises)   // una vez por render
-            .filter { ex in !onlyHere || place?.allows(ex.equipment, extra: ex.extraEquipment) ?? true }
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -407,37 +419,16 @@ struct ExercisePickerSheet: View {
                             .foregroundStyle(selected.isEmpty ? Color.mutedForeground : Color.brandText)
                     }
                     TextField("Buscar o escribir nuevo…", text: $search)
+                        .autocorrectionDisabled()   // el corrector rompe los nombres en inglés
                         .font(.body(15))
                         .padding(12)
                         .background(Color.card, in: .rect(cornerRadius: Radius.base))
                         .overlay(RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.hairline))
-                    if let place {
-                        Button { onlyHere.toggle() } label: {
-                            Label(onlyHere ? "Solo lo que hay en \(place.name)" : "Todo el banco",
-                                  systemImage: onlyHere ? "mappin.and.ellipse" : "square.grid.2x2")
-                        }
-                        .buttonStyle(ChipButtonStyle(selected: onlyHere))
-                        // El sitio activo esconde ejercicios que sí existen (p. ej. la barra en Casa).
-                        if onlyHere, !search.trimmingCharacters(in: .whitespaces).isEmpty {
-                            let hidden = GymExercise.search(search, in: exercises)
-                                .filter { !place.allows($0.equipment, extra: $0.extraEquipment) }
-                            if !hidden.isEmpty {
-                                Button { onlyHere = false } label: {
-                                    Label("Fuera de \(place.name): " + hidden.prefix(2).map(\.name).joined(separator: ", ")
-                                          + (hidden.count > 2 ? " y \(hidden.count - 2) más" : ""),
-                                          systemImage: "eye")
-                                        .font(.body(13)).multilineTextAlignment(.leading)
-                                }
-                                .buttonStyle(.plain)
-                                .foregroundStyle(Color.brandText)
-                            }
-                        }
-                    }
 
                     if !filtered.isEmpty {
                         Card(padding: 0) {
-                            VStack(spacing: 0) {
-                                ForEach(Array(filtered.prefix(20).enumerated()), id: \.element.id) { index, ex in
+                            LazyVStack(spacing: 0) {
+                                ForEach(Array(filtered.enumerated()), id: \.element.id) { index, ex in
                                     if index > 0 { Divider().overlay(Color.hairline).padding(.leading, 16) }
                                     Button {
                                         choose(DraftExercise(bank: ex))

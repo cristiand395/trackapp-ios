@@ -264,7 +264,9 @@
    "machine chest press",
    "máquina de pecho",
    "press plano en máquina",
-   "press de pecho sentado"
+   "press de pecho sentado",
+   "chest press machine",
+   "press de pecho"
   ],
   "kind": "pesas",
   "equipment": "maquina",
@@ -314,7 +316,10 @@
    "dumbbell fly",
    "dumbbell flyes",
    "flys con mancuernas",
-   "cristos con mancuernas"
+   "cristos con mancuernas",
+   "chest fly",
+   "aperturas de pecho",
+   "aperturas"
   ],
   "kind": "pesas",
   "equipment": "mancuernas",
@@ -405,7 +410,9 @@
    "cable crossover",
    "high to low cable fly",
    "cruces altos",
-   "aperturas en polea alta"
+   "aperturas en polea alta",
+   "cable fly",
+   "aperturas en polea"
   ],
   "kind": "pesas",
   "equipment": "polea",
@@ -589,7 +596,10 @@
    "push ups",
    "push-up",
    "flexiones de pecho",
-   "flexiones de brazos"
+   "flexiones de brazos",
+   "lagartija",
+   "flexión",
+   "press up"
   ],
   "kind": "calistenia",
   "equipment": "pesoCorporal",
@@ -741,7 +751,10 @@
    "fondos de pecho",
    "parallel bar dips",
    "chest dips",
-   "fondos en barras paralelas"
+   "fondos en barras paralelas",
+   "dip",
+   "paralelas",
+   "fondos de tríceps en paralelas"
   ],
   "kind": "calistenia",
   "equipment": "paralelas",
@@ -972,7 +985,9 @@
    "rope pushdown",
    "triceps rope pushdown",
    "extensión con cuerda",
-   "pushdown con cuerda"
+   "pushdown con cuerda",
+   "tríceps con cuerda",
+   "jalón de tríceps"
   ],
   "kind": "pesas",
   "equipment": "polea",
@@ -1048,7 +1063,8 @@
    "overhead dumbbell triceps extension",
    "copa con mancuerna",
    "tríceps trasnuca con mancuerna",
-   "extensión trasnuca"
+   "extensión trasnuca",
+   "overhead triceps extension"
   ],
   "kind": "pesas",
   "equipment": "mancuernas",
@@ -1213,7 +1229,12 @@
    "dominadas agarre ancho",
    "jalones en barra fija",
    "wide grip pull-up",
-   "pullups"
+   "pullups",
+   "dominada",
+   "dominadas estrictas",
+   "strict pull-up",
+   "barra fija",
+   "pull-up prono"
   ],
   "kind": "calistenia",
   "equipment": "barraDominadas",
@@ -1272,7 +1293,11 @@
    "dominadas supinas",
    "dominadas agarre supino",
    "dominadas con palmas hacia ti",
-   "dominadas para bíceps"
+   "dominadas para bíceps",
+   "pull-up supino",
+   "underhand pull-up",
+   "reverse grip pull-up",
+   "dominadas invertidas"
   ],
   "kind": "calistenia",
   "equipment": "barraDominadas",
@@ -1331,7 +1356,10 @@
    "dominadas con agarre martillo",
    "hammer grip pull-up",
    "dominadas con agarre en v",
-   "v-bar pull-up"
+   "v-bar pull-up",
+   "pull-up neutro",
+   "parallel grip pull-up",
+   "dominadas martillo"
   ],
   "kind": "calistenia",
   "equipment": "barraDominadas",
@@ -1389,7 +1417,10 @@
    "gravitron",
    "dominadas con contrapeso",
    "assisted chin-up",
-   "máquina de asistencia para dominadas"
+   "máquina de asistencia para dominadas",
+   "assisted pull-up",
+   "pull-up asistido en máquina",
+   "dominadas asistidas"
   ],
   "kind": "pesas",
   "equipment": "maquina",
@@ -1445,7 +1476,10 @@
    "dominadas con liga",
    "dominadas con banda elástica",
    "dominadas asistidas con goma",
-   "banded pull-up"
+   "banded pull-up",
+   "pull-up con banda",
+   "pull-up asistido con goma",
+   "dominadas con banda"
   ],
   "kind": "calistenia",
   "equipment": "barraDominadas",
@@ -1661,7 +1695,9 @@
    "bent-over row",
    "remo pendlay",
    "remo con barra olímpica",
-   "remo 90 grados"
+   "remo 90 grados",
+   "bent over barbell row",
+   "pendlay row"
   ],
   "kind": "pesas",
   "equipment": "barraDiscos",
@@ -1717,7 +1753,10 @@
    "remo a una mano",
    "remo serrucho",
    "single arm row",
-   "remo con mancuerna en banco"
+   "remo con mancuerna en banco",
+   "dumbbell row",
+   "db row",
+   "remo con mancuerna"
   ],
   "kind": "pesas",
   "equipment": "mancuernas",
@@ -1771,7 +1810,10 @@
    "remo gironda",
    "remo en polea con triángulo",
    "cable row",
-   "remo bajo"
+   "remo bajo",
+   "remo en polea",
+   "remo sentado",
+   "low row"
   ],
   "kind": "pesas",
   "equipment": "polea",
@@ -2038,7 +2080,9 @@
    "peso muerto",
    "levantamiento de peso muerto",
    "peso muerto con barra",
-   "muerto convencional"
+   "muerto convencional",
+   "deadlifts",
+   "barbell deadlift"
   ],
   "kind": "pesas",
   "equipment": "barraDiscos",
@@ -2096,7 +2140,10 @@
    "extensiones de espalda",
    "banco romano",
    "hiperextensiones en banco",
-   "extensión lumbar a 45 grados"
+   "extensión lumbar a 45 grados",
+   "hiperextensión",
+   "back extensions",
+   "extensión de espalda"
   ],
   "kind": "calistenia",
   "equipment": "banco",
@@ -2187,7 +2234,10 @@
    "shrugs con mancuernas",
    "encogimiento de hombros con mancuernas",
    "elevación de hombros con mancuernas",
-   "trapecios con mancuernas"
+   "trapecios con mancuernas",
+   "shrugs",
+   "shrug",
+   "encogimientos de hombros"
   ],
   "kind": "pesas",
   "equipment": "mancuernas",
@@ -2494,7 +2544,10 @@
    "farmer carry",
    "caminata del granjero",
    "acarreo con mancuernas",
-   "paseo con peso"
+   "paseo con peso",
+   "farmer carries",
+   "farmer's carry",
+   "paseo de granjero"
   ],
   "kind": "pesas",
   "equipment": "mancuernas",
@@ -2554,7 +2607,9 @@
    "OHP",
    "press de hombros con barra",
    "military press",
-   "press estricto"
+   "press estricto",
+   "strict press",
+   "shoulder press con barra"
   ],
   "kind": "pesas",
   "equipment": "barraDiscos",
@@ -2606,7 +2661,10 @@
    "seated dumbbell shoulder press",
    "dumbbell overhead press",
    "press sentado con mancuernas",
-   "press de deltoides con mancuernas"
+   "press de deltoides con mancuernas",
+   "shoulder press",
+   "dumbbell shoulder press",
+   "press de hombro"
   ],
   "kind": "pesas",
   "equipment": "mancuernas",
@@ -2911,7 +2969,9 @@
    "bent-over reverse fly",
    "vuelos posteriores",
    "aperturas invertidas con mancuernas",
-   "elevaciones posteriores"
+   "elevaciones posteriores",
+   "rear delt raise",
+   "deltoide posterior con mancuernas"
   ],
   "kind": "pesas",
   "equipment": "mancuernas",
@@ -3162,7 +3222,9 @@
    "flexiones en vertical",
    "flexiones de pino",
    "wall handstand push-up",
-   "lagartijas en parada de manos"
+   "lagartijas en parada de manos",
+   "handstand push ups",
+   "pino con flexión"
   ],
   "kind": "calistenia",
   "equipment": "pesoCorporal",
@@ -3270,7 +3332,9 @@
    "curl de pie con barra",
    "curl con barra recta",
    "curl de bíceps de pie",
-   "standing barbell curl"
+   "standing barbell curl",
+   "curl de bíceps",
+   "biceps curl"
   ],
   "kind": "pesas",
   "equipment": "barraDiscos",
@@ -3503,7 +3567,8 @@
    "curl en banco Scott",
    "curl en pupitre",
    "curl en atril",
-   "curl predicador con barra EZ"
+   "curl predicador con barra EZ",
+   "banco Scott"
   ],
   "kind": "pesas",
   "equipment": "barraEZ",
@@ -3695,7 +3760,12 @@
    "squat con barra",
    "sentadilla tradicional",
    "sentadilla high bar",
-   "sentadilla low bar"
+   "sentadilla low bar",
+   "sentadilla",
+   "sentadillas",
+   "squat",
+   "squats",
+   "barbell squat"
   ],
   "kind": "pesas",
   "equipment": "barraDiscos",
@@ -3841,7 +3911,10 @@
    "sentadilla búlgara",
    "sentadilla dividida con pie elevado",
    "rear foot elevated split squat",
-   "RFESS"
+   "RFESS",
+   "búlgaras",
+   "split squat",
+   "bulgarian squat"
   ],
   "kind": "pesas",
   "equipment": "mancuernas",
@@ -4069,7 +4142,12 @@
    "desplantes con mancuernas",
    "zancada frontal con mancuernas",
    "walking lunges",
-   "zancadas caminando"
+   "zancadas caminando",
+   "zancadas",
+   "lunges",
+   "lunge",
+   "estocadas",
+   "desplantes"
   ],
   "kind": "pesas",
   "equipment": "mancuernas",
@@ -4167,7 +4245,9 @@
    "subida al banco",
    "subidas al cajón",
    "subida a escalón",
-   "step-up al cajón"
+   "step-up al cajón",
+   "step ups",
+   "subidas al banco"
   ],
   "kind": "pesas",
   "equipment": "mancuernas",
@@ -4216,7 +4296,9 @@
    "extensión de piernas",
    "sillón de cuádriceps",
    "máquina de extensiones",
-   "extensión de rodilla en máquina"
+   "extensión de rodilla en máquina",
+   "leg extensions",
+   "cuádriceps en máquina"
   ],
   "kind": "pesas",
   "equipment": "maquina",
@@ -4305,7 +4387,11 @@
    "curl de isquios acostado",
    "femoral tumbado",
    "leg curl tumbado",
-   "curl de piernas boca abajo"
+   "curl de piernas boca abajo",
+   "leg curl",
+   "hamstring curl",
+   "curl femoral",
+   "femoral en máquina"
   ],
   "kind": "pesas",
   "equipment": "maquina",
@@ -4382,7 +4468,9 @@
    "PMR",
    "peso muerto rumano",
    "rumano con barra",
-   "peso muerto con piernas semirrígidas"
+   "peso muerto con piernas semirrígidas",
+   "stiff leg deadlift",
+   "peso muerto piernas rígidas"
   ],
   "kind": "pesas",
   "equipment": "barraDiscos",
@@ -4622,7 +4710,9 @@
    "empuje de cadera",
    "empuje de cadera con barra",
    "elevación de cadera con barra",
-   "levantamiento de cadera con barra"
+   "levantamiento de cadera con barra",
+   "hip thrusts",
+   "puente de cadera con barra"
   ],
   "kind": "pesas",
   "equipment": "barraDiscos",
@@ -4766,7 +4856,9 @@
    "abductores en máquina",
    "máquina abductora",
    "abductor",
-   "aperturas de cadera en máquina"
+   "aperturas de cadera en máquina",
+   "abductores",
+   "hip abduction"
   ],
   "kind": "pesas",
   "equipment": "maquina",
@@ -4805,7 +4897,9 @@
    "aductores en máquina",
    "máquina aductora",
    "adductor",
-   "cierre de piernas en máquina"
+   "cierre de piernas en máquina",
+   "aductores",
+   "hip adduction"
   ],
   "kind": "pesas",
   "equipment": "maquina",
@@ -4840,7 +4934,10 @@
    "swing ruso",
    "russian swing",
    "swing con pesa rusa",
-   "balanceo con kettlebell"
+   "balanceo con kettlebell",
+   "swing",
+   "kettlebell swings",
+   "swings"
   ],
   "kind": "pesas",
   "equipment": "kettlebell",
@@ -4896,7 +4993,11 @@
    "gemelos de pie en máquina",
    "pantorrillas de pie",
    "pantorrilla parado",
-   "elevación de talones de pie"
+   "elevación de talones de pie",
+   "gemelos",
+   "pantorrillas",
+   "elevación de talones",
+   "calf raises"
   ],
   "kind": "pesas",
   "equipment": "maquina",
@@ -5038,7 +5139,9 @@
    "plancha sobre antebrazos",
    "front plank",
    "puente ventral",
-   "plancha isométrica"
+   "plancha isométrica",
+   "planchas abdominales",
+   "planks"
   ],
   "kind": "calistenia",
   "equipment": "pesoCorporal",
@@ -5139,7 +5242,10 @@
    "abdominal corto",
    "sit-up corto",
    "crunches",
-   "encogimiento en suelo"
+   "encogimiento en suelo",
+   "sit-up",
+   "sit-ups",
+   "abdominal"
   ],
   "kind": "calistenia",
   "equipment": "pesoCorporal",
@@ -5220,7 +5326,9 @@
    "levantamiento de piernas colgado",
    "elevación de piernas en barra fija",
    "leg raise colgado",
-   "piernas rectas colgado"
+   "piernas rectas colgado",
+   "hanging leg raises",
+   "elevaciones de piernas colgado"
   ],
   "kind": "calistenia",
   "equipment": "barraDominadas",
@@ -5272,7 +5380,9 @@
    "encogimiento de rodillas en barra",
    "knee raise",
    "elevaciones de rodillas en barra",
-   "recogimiento de piernas colgado"
+   "recogimiento de piernas colgado",
+   "hanging knee raises",
+   "rodillas al pecho en barra"
   ],
   "kind": "calistenia",
   "equipment": "barraDominadas",
@@ -5365,7 +5475,9 @@
    "ab wheel rollout",
    "rollout",
    "rueda de abdominales",
-   "rodillo de abdominales"
+   "rodillo de abdominales",
+   "rueda ab",
+   "ab rollout"
   ],
   "kind": "calistenia",
   "equipment": "ruedaAbdominal",
@@ -5853,7 +5965,8 @@
    "escaladores de montaña",
    "alpinista",
    "trepadores",
-   "rodillas al pecho en plancha"
+   "rodillas al pecho en plancha",
+   "mountain climber"
   ],
   "kind": "calistenia",
   "equipment": "pesoCorporal",

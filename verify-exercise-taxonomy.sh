@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 CHECK_DIR="$(mktemp -d)"
 trap 'rm -rf "$CHECK_DIR"' EXIT
 
-xcrun swiftc \
+xcrun swiftc -O \
   TrackApp-IOS/Models/ExerciseTaxonomy.swift \
   TrackApp-IOS/Models/ExerciseSeed.swift \
   TrackApp-IOS/Domain/ExerciseSearch.swift \

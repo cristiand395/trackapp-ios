@@ -122,6 +122,12 @@ struct ExerciseTaxonomyRegression {
             ("remo con mancuerna", "remo-mancuerna-una-mano"),
             ("face pul", "face-pull"),
             ("peso muerto", "peso-muerto-convencional"),
+            ("chin ups", "dominadas-supinas"),
+            ("squat", "sentadilla-barra"),
+            ("lunges", "zancadas-mancuernas"),
+            ("gemelos", "gemelos-de-pie"),
+            ("shoulder press", "press-hombro-mancuernas"),
+            ("biceps curl", "curl-barra"),
         ]
         for (q, expected) in expectations {
             let got = top(q, 1)
@@ -130,6 +136,20 @@ struct ExerciseTaxonomyRegression {
         require(Set(top("dominadas", 3)).isSubset(of: ["dominadas-pronas", "dominadas-supinas", "dominadas-neutras",
                                                        "dominadas-asistidas-maquina", "dominadas-asistidas-banda"]),
                 "«dominadas» devuelve primero la familia de dominadas (\(top("dominadas", 3)))")
+        // Los cinco tipos de dominada salen con cualquiera de sus nombres.
+        let pullUps: Set = ["dominadas-pronas", "dominadas-supinas", "dominadas-neutras",
+                            "dominadas-asistidas-maquina", "dominadas-asistidas-banda"]
+        for q in ["dominada", "dominadas", "pull up", "pull ups", "pull-ups", "pullups", "Pull-Up"] {
+            let found = ExerciseSearch.rank(q, in: entries).map(\.id)
+            require(found.first == "dominadas-pronas", "«\(q)» da primero las pronas (\(found.prefix(3)))")
+            require(pullUps.isSubset(of: found), "«\(q)» encuentra las cinco dominadas (faltan \(pullUps.subtracting(found)))")
+        }
+        // Todo el banco se encuentra por su nombre y por cada alias.
+        for e in bank {
+            for term in [e.name] + e.aliases {
+                require(top(term, 3).contains(e.seedID), "«\(term)» encuentra \(e.seedID) (dio \(top(term, 3)))")
+            }
+        }
         require(Set(top("peso muerto rumano", 2)) == ["peso-muerto-rumano-barra", "peso-muerto-rumano-mancuernas"],
                 "rumano: las 2 variantes arriba")
         require(Set(top("elevaciones laterales", 2)) == ["elevaciones-laterales-mancuernas", "elevaciones-laterales-polea"],

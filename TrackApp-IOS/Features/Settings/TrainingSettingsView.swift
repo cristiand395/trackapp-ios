@@ -408,12 +408,13 @@ private struct QueueEditor: View {
             : GymExercise.search(query, in: bank)
         EditorScreen(title: "Ejercicios en cola") {
             TextField("Buscar ejercicio", text: $query)
+                .autocorrectionDisabled()   // el corrector rompe los nombres en inglés
                 .font(.body(16))
                 .padding(12)
                 .background(Color.card, in: .rect(cornerRadius: Radius.base))
             Note(text: "Se incluirán en tu próximo entreno recomendado.")
             ListCard {
-                ForEach(shown.prefix(60)) { ex in
+                ForEach(shown) { ex in
                     CheckRow(title: ex.name, checked: selection.contains(ex.id)) {
                         if let i = selection.firstIndex(of: ex.id) { selection.remove(at: i) } else { selection.append(ex.id) }
                     }

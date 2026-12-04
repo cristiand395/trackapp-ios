@@ -4,7 +4,8 @@
 //
 //  Sesión en curso de una rutina predefinida: series hechas (reps o segundos),
 //  cronómetro de trabajo, cambio de lado y descanso con pitidos, y el guardado
-//  final como Workout. Vive en TrainingView para no perderse al salir de la pantalla.
+//  final como Workout. Vive en TrainingView para no perderse al salir de la pantalla
+//  y se copia a disco con cada serie (RoutineBackup) por si la app se cierra.
 //
 
 import AVFoundation
@@ -13,18 +14,11 @@ import Observation
 import SwiftData
 import UIKit
 
-struct SetLog: Equatable {
-    var reps: Int?
-    var seconds: Int?
-    var weightKg: Double?
-    /// Reps en reserva que dijiste tras la serie.
-    var rir: Int?
-}
-
 @Observable
 final class RoutineSession {
     let routine: PresetRoutine
-    private(set) var logs: [String: [SetLog]] = [:]
+    /// Cualquier cambio (serie hecha, deshecha, RIR, reinicio) actualiza la copia en disco.
+    private(set) var logs: [String: [SetLog]] = [:] { didSet { backUp() } }
     /// Valor elegido en el selector de cada ejercicio (reps o segundos).
     var picked: [String: Int] = [:]
     /// Peso elegido (kg por mancuerna) en los ejercicios con peso.
@@ -35,12 +29,15 @@ final class RoutineSession {
     var weightedOn: Set<String> = []
     private(set) var timer: PhaseTimer?
     private(set) var startedAt: Date?
+    private var lastSetAt: Date?
     private(set) var isSaving = false
     /// Texto del aviso al terminar (guardado o error).
     var finishMessage: String?
 
     /// Historial de cada ejercicio de la rutina (por id del ejercicio), para el objetivo de hoy.
     private(set) var history: [String: [ExerciseProgression.Session]] = [:]
+    /// Músculos de cada ejercicio: los del banco o, si aún no está en él, los de la rutina.
+    private(set) var muscles: [String: [MuscleShare]] = [:]
     /// Variantes del escalón siguiente de cada ejercicio (escaleras de habilidad).
     private(set) var nextStep: [String: [GymExercise]] = [:]
     /// Sitio donde entrenas (su material redondea los pesos) y si es semana de descarga.
@@ -80,6 +77,17 @@ final class RoutineSession {
     init(routine: PresetRoutine) {
         self.routine = routine
         weightedOn = Set(routine.exercises.filter(\.startWeighted).map(\.id))
+        guard let saved = RoutineBackup.load(routine.id, exercises: routine.exercises.map(\.id)) else { return }
+        logs = saved.logs
+        pickedWeight = saved.pickedWeight
+        weightedOn = saved.weightedOn
+        startedAt = saved.startedAt
+        lastSetAt = saved.lastSetAt
+    }
+
+    private func backUp() {
+        RoutineBackup(logs: logs, pickedWeight: pickedWeight, weightedOn: weightedOn,
+                      startedAt: startedAt, lastSetAt: lastSetAt).save(routine.id)
     }
 
     var hasLogs: Bool { logs.values.contains { !$0.isEmpty } }
@@ -118,8 +126,10 @@ final class RoutineSession {
         place = prefs.activePlace
         deloadWeek = DeloadAdvisor.isDeloadWeek(.now, deloadWeekStart: prefs.deloadWeekStart)
         let all = (try? context.fetch(FetchDescriptor<GymExercise>())) ?? []
-        for ex in routine.exercises where !routine.isWarmup(ex.id) {
-            guard let bank = try? WorkoutDraft.exactName(ex.bank.name, context: context) else { continue }
+        for ex in routine.exercises {
+            let bank = try? WorkoutDraft.exactName(ex.bank.name, context: context)
+            muscles[ex.id] = bank.map(\.involvement).flatMap { $0.isEmpty ? nil : $0 } ?? ex.bank.muscles
+            guard !routine.isWarmup(ex.id), let bank else { continue }
             history[ex.id] = TrainingHistory.sessions(exerciseID: bank.id, context: context)
                 .filter { s in s.sets.allSatisfy { ($0.weightKg ?? 0) <= maxKg(ex) } }
             nextStep[ex.id] = TrainingHistory.nextStep(seedID: bank.seedID, bank: all, place: place)
@@ -267,6 +277,7 @@ final class RoutineSession {
         pickedWeight = [:]
         timer = nil
         startedAt = nil
+        lastSetAt = nil
         sideSeconds = []
     }
 
@@ -321,6 +332,7 @@ final class RoutineSession {
     }
 
     private func append(_ ex: PresetRoutine.Exercise, _ log: SetLog) {
+        lastSetAt = .now
         logs[ex.id, default: []].append(log)
         picked[ex.id] = nil
     }
@@ -351,7 +363,7 @@ final class RoutineSession {
         isSaving = true
         defer { isSaving = false }
         let start = startedAt ?? .now
-        let minutes = max(1, Int(Date.now.timeIntervalSince(start) / 60))
+        let minutes = RoutineBackup.minutes(start: start, lastSet: lastSetAt)
         // Trae antes el entreno del reloj si ya llegó, para rellenarlo en vez de duplicar.
         await WatchWorkoutImporter.sync(context: context)
         do {

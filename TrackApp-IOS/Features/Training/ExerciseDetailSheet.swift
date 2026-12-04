@@ -105,17 +105,7 @@ struct ExerciseDetailSheet: View {
 
     private var muscles: some View {
         section("Músculos") {
-            ForEach(exercise.involvement, id: \.muscle) { share in
-                HStack(spacing: 10) {
-                    Text(share.muscle.label).font(.body(15))
-                        .foregroundStyle(Color.appForeground)
-                        .frame(width: 130, alignment: .leading)
-                    AppProgressBar(fraction: Double(share.pct) / 100, height: 8)
-                    Text("\(share.pct)%").font(.body(14, weight: .semibold)).monospacedDigit()
-                        .foregroundStyle(Color.brandText)
-                        .frame(width: 40, alignment: .trailing)
-                }
-            }
+            ExerciseMuscleMap(shares: exercise.involvement)
         }
     }
 

@@ -2,8 +2,8 @@
 //  ExerciseBankView.swift
 //  TrackApp-IOS
 //
-//  Banco de ejercicios: precargado + propios. Búsqueda por nombre O cualquier alias,
-//  filtro por grupo muscular y equipo, creación con IA y edición completa.
+//  Banco de ejercicios: precargado + propios. Búsqueda por nombre O cualquier alias
+//  en todo el banco, sin filtros, creación con IA y edición completa.
 //
 
 import SwiftUI
@@ -20,20 +20,6 @@ struct ExerciseBankView: View {
     @State private var detail: GymExercise?
     @State private var pendingDelete: GymExercise?
     @State private var duplicate: DuplicatePrompt?
-    @State private var groupFilter: MuscleGroup?
-    @State private var equipmentFilter: Equipment?
-    @State private var onlyHere = false
-    @Environment(AppSettings.self) private var settings
-
-    private var filtered: [GymExercise] {
-        let place = settings.training.activePlace
-        return GymExercise.search(search, in: exercises).filter { ex in
-            (!onlyHere || place?.allows(ex.equipment, extra: ex.extraEquipment) ?? true)
-                && (groupFilter == nil || ex.primaryMuscles.contains { $0.group == groupFilter })
-                && (equipmentFilter == nil || ex.equipment == equipmentFilter
-                    || ex.extraEquipment.contains { $0 == equipmentFilter })
-        }
-    }
 
     private var isSearching: Bool { !search.trimmingCharacters(in: .whitespaces).isEmpty }
 
@@ -47,19 +33,15 @@ struct ExerciseBankView: View {
         return out
     }
 
-    private var usedEquipment: [Equipment] {
-        let used = Set(exercises.map(\.equipment))
-        return Equipment.allCases.filter(used.contains)
-    }
-
     var body: some View {
-        let filtered = self.filtered   // la búsqueda difusa, una vez por render
+        let filtered = GymExercise.search(search, in: exercises)   // la búsqueda difusa, una vez por render
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("\(exercises.count) ejercicios. Busca por cualquier nombre (español, inglés, el de tu gym): los alias cuentan.")
                     .font(.body(12)).foregroundStyle(Color.mutedForeground)
 
                 TextField("Buscar o escribir uno nuevo…", text: $search)
+                    .autocorrectionDisabled()   // el corrector rompe los nombres en inglés
                     .font(.body(15))
                     .padding(12)
                     .background(Color.card, in: .rect(cornerRadius: Radius.base))
@@ -84,15 +66,14 @@ struct ExerciseBankView: View {
                         .font(.body(13)).foregroundStyle(Color.mutedForeground)
                         .padding(.top, 8)
                 } else {
-                    filterChips
                     if filtered.isEmpty {
-                        Text("Sin resultados con estos filtros.")
+                        Text("Sin resultados.")
                             .font(.body(13)).foregroundStyle(Color.mutedForeground)
                     }
                     if isSearching {
                         Card(padding: 0) {
                             LazyVStack(spacing: 0) {
-                                ForEach(Array(filtered.prefix(40).enumerated()), id: \.element.id) { index, ex in
+                                ForEach(Array(filtered.enumerated()), id: \.element.id) { index, ex in
                                     if index > 0 { Divider().overlay(Color.hairline).padding(.leading, 16) }
                                     row(ex)
                                 }
@@ -157,39 +138,6 @@ struct ExerciseBankView: View {
                 pendingDelete = nil
             }
             Button("Cancelar", role: .cancel) { pendingDelete = nil }
-        }
-    }
-
-    private var filterChips: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    Button("Todos") { groupFilter = nil }
-                        .buttonStyle(ChipButtonStyle(selected: groupFilter == nil))
-                    ForEach(MuscleGroup.allCases) { g in
-                        Button(g.label) { groupFilter = groupFilter == g ? nil : g }
-                            .buttonStyle(ChipButtonStyle(selected: groupFilter == g))
-                    }
-                }
-            }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    if let place = settings.training.activePlace {
-                        Button { onlyHere.toggle() } label: {
-                            Label("Solo \(place.name)", systemImage: "mappin.and.ellipse")
-                        }
-                        .buttonStyle(ChipButtonStyle(selected: onlyHere))
-                    }
-                    Button("Cualquier equipo") { equipmentFilter = nil }
-                        .buttonStyle(ChipButtonStyle(selected: equipmentFilter == nil))
-                    ForEach(usedEquipment) { e in
-                        Button { equipmentFilter = equipmentFilter == e ? nil : e } label: {
-                            Label(e.label, systemImage: e.icon)
-                        }
-                        .buttonStyle(ChipButtonStyle(selected: equipmentFilter == e))
-                    }
-                }
-            }
         }
     }
 
