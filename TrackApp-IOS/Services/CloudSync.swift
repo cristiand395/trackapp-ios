@@ -99,14 +99,24 @@ final class CloudSync {
         if full { sent = [:] }
         var problems: [String] = []
         do {
-            try await pullFoodLogs(context)
+            _ = try await pullFoodLogs(context)
         } catch {
             problems.append("Traer comidas: \(error.localizedDescription)")
         }
         do {
-            try await pullSavedFoods(context)
+            _ = try await pullSavedFoods(context)
         } catch {
             problems.append("Traer guardados: \(error.localizedDescription)")
+        }
+        do {
+            _ = try await pullTraining(context)
+        } catch {
+            problems.append("Traer entrenos: \(error.localizedDescription)")
+        }
+        do {
+            _ = try await pullCare(context)
+        } catch {
+            problems.append("Traer suplementos, piel y analíticas: \(error.localizedDescription)")
         }
         do {
             problems += try await pushSwiftData(context)
@@ -123,19 +133,24 @@ final class CloudSync {
         UserDefaults.standard.set(lastSyncAt, forKey: Keys.lastAt)
     }
 
-    /// Solo trae lo que Claude escribió (comidas y guardados), sin subir nada ni
-    /// leer Salud: es rápido y sirve para el pull-to-refresh y el refresco
-    /// periódico. No espera a una `sync` en curso (que puede tardar con Salud).
+    /// Trae lo que Claude escribió (comidas, guardados, entrenos, suplementos, piel y analíticas): sirve para el
+    /// pull-to-refresh y el refresco periódico. Si llegó algo, sincroniza en el
+    /// acto: mientras la fila siga en `origin = 'claude'`, cada refresco la
+    /// volvería a aplicar y pisaría lo que se edite aquí.
     func pullFromClaude(context: ModelContext) async {
         guard client?.auth.currentUser != nil, !isPulling else { return }
         isPulling = true
-        defer { isPulling = false }
+        var pulled = 0
         do {
-            try await pullFoodLogs(context)
-            try await pullSavedFoods(context)
+            pulled += try await pullFoodLogs(context)
+            pulled += try await pullSavedFoods(context)
+            pulled += try await pullTraining(context)
+            pulled += try await pullCare(context)
         } catch {
             lastError = "Traer de Supabase: \(error.localizedDescription)"
         }
+        isPulling = false
+        if pulled > 0 { await sync(context: context) }
     }
     private var isPulling = false
 
@@ -164,8 +179,9 @@ final class CloudSync {
     /// `origin = 'claude'` lo que se escribe sin sesión de usuario, y apunta en
     /// `deleted_rows` lo que se borra igual. Se aplica aquí antes de subir; al
     /// subirse de nuevo desde la app, la fila pasa a `origin = 'app'` y no vuelve a bajar.
-    private func pullFoodLogs(_ context: ModelContext) async throws {
-        guard let client else { return }
+    /// Devuelve cuántas filas trajo (escritas más borradas).
+    private func pullFoodLogs(_ context: ModelContext) async throws -> Int {
+        guard let client else { return 0 }
         struct Remote: Decodable {
             let id: UUID, logged_at: Date, description: String, kcal: Int
             let protein_g: Double, carbs_g: Double, fat_g: Double, fiber_g: Double
@@ -213,14 +229,15 @@ final class CloudSync {
                 .eq("table_name", value: "food_logs").in("row_id", values: gone.map(\.row_id.uuidString))
                 .execute()
         }
+        return remote.count + gone.count
     }
 
     /// Alimentos guardados que Claude escribió o borró en `saved_foods` (mismo
     /// mecanismo que las comidas). Se busca por id y, si no, por nombre (único en
     /// los dos lados): así un producto que Claude añade con un nombre ya guardado
-    /// actualiza ese guardado en vez de chocar.
-    private func pullSavedFoods(_ context: ModelContext) async throws {
-        guard let client else { return }
+    /// actualiza ese guardado en vez de chocar. Devuelve cuántas filas trajo.
+    private func pullSavedFoods(_ context: ModelContext) async throws -> Int {
+        guard let client else { return 0 }
         struct Remote: Decodable {
             let id: UUID, name: String, kind: String, kcal: Int
             let protein_g: Double, carbs_g: Double, fat_g: Double, fiber_g: Double
@@ -281,6 +298,403 @@ final class CloudSync {
                 .eq("table_name", value: "saved_foods").in("row_id", values: gone.map(\.row_id.uuidString))
                 .execute()
         }
+        return remote.count + gone.count
+    }
+
+    /// Ejercicios, entrenos y series que Claude escribió o borró (mismo mecanismo
+    /// que las comidas). Solo toca los campos que existen en Supabase: la técnica o
+    /// el equipo extra de un ejercicio siguen como estaban. Devuelve cuántas filas trajo.
+    private func pullTraining(_ context: ModelContext) async throws -> Int {
+        guard let client else { return 0 }
+        struct Gone: Decodable { let table_name: String, row_id: UUID }
+        struct RemoteExercise: Decodable {
+            let id: UUID, name: String, aliases: [String], kind: String?, equipment: String?
+            let muscles: AnyJSON?, is_compound: Bool?, notes: String?
+        }
+        struct RemoteWorkout: Decodable {
+            let id: UUID, started_at: Date, name: String, kind: String?, duration_min: Int?
+            let intensity: String?, areas: [String], notes: String?
+            let active_kcal: Int?, avg_hr: Int?, max_hr: Int?, watch_activity: String?, class_results: AnyJSON?
+        }
+        struct RemoteSet: Decodable {
+            let id: UUID, workout_id: UUID, exercise_id: UUID?, exercise_name: String, set_order: Int
+            let weight_kg: Double?, reps: Int?, hold_seconds: Int?, rir: Int?, is_warmup: Bool, tempo: String?
+            let superset_group: String?, rest_seconds: Int?
+            let set_style: String?, eccentric_mode: String?, planned_rest_seconds: Int?
+        }
+        // Todo se lee antes de tocar nada: si falla la red, no queda a medias.
+        let gone: [Gone] = try await client.from("deleted_rows").select("table_name,row_id")
+            .in("table_name", values: ["exercises", "workouts", "workout_sets"]).execute().value
+        let remoteExercises: [RemoteExercise] = try await client.from("exercises").select()
+            .eq("origin", value: "claude").execute().value
+        let remoteWorkouts: [RemoteWorkout] = try await client.from("workouts").select()
+            .eq("origin", value: "claude").execute().value
+        let remoteSets: [RemoteSet] = try await client.from("workout_sets").select()
+            .eq("origin", value: "claude").execute().value
+        guard !(gone.isEmpty && remoteExercises.isEmpty && remoteWorkouts.isEmpty && remoteSets.isEmpty) else { return 0 }
+
+        // Fuerza la subida: así la fila pasa a 'app' y no vuelve a bajar.
+        func resend(_ table: String, _ id: UUID) {
+            if let key = Self.key(j(id)) { sent[table]?[key] = nil }
+        }
+
+        // 1) Borrados, antes que las altas: una fila borrada y vuelta a crear debe quedar.
+        let goneIDs = Dictionary(grouping: gone, by: \.table_name).mapValues { Set($0.map(\.row_id)) }
+        for set in try context.fetch(FetchDescriptor<WorkoutSetEntry>())
+        where goneIDs["workout_sets"]?.contains(set.id) == true { context.delete(set) }
+        for workout in try context.fetch(FetchDescriptor<Workout>())
+        where goneIDs["workouts"]?.contains(workout.id) == true {
+            // Que el reloj no la vuelva a traer.
+            if let hk = workout.healthKitID { WatchWorkoutImporter.forget(hk) }
+            context.delete(workout)
+        }
+        for exercise in try context.fetch(FetchDescriptor<GymExercise>())
+        where goneIDs["exercises"]?.contains(exercise.id) == true {
+            ExerciseSeeder.markDeleted(exercise)
+            context.delete(exercise)
+        }
+        try context.save()
+
+        // 2) Ejercicios. El nombre es único aquí: uno nuevo con un nombre que ya
+        // existe actualiza el de aquí, y la copia de Supabase sobra.
+        var exercises = try context.fetch(FetchDescriptor<GymExercise>())
+        var duplicates: [UUID] = []
+        for r in remoteExercises {
+            let sameName = exercises.first { SeedExercise.key($0.name) == SeedExercise.key(r.name) }
+            let exercise: GymExercise
+            if let existing = exercises.first(where: { $0.id == r.id }) {
+                exercise = existing
+                if sameName == nil || sameName === existing { exercise.name = r.name }
+            } else if let sameName {
+                exercise = sameName
+                duplicates.append(r.id)
+            } else {
+                exercise = GymExercise(id: r.id, name: r.name)
+                context.insert(exercise)
+                exercises.append(exercise)
+            }
+            exercise.aliases = r.aliases
+            if let kind = r.kind { exercise.kindRaw = kind }
+            if let equipment = r.equipment { exercise.equipmentRaw = equipment }
+            if let shares = Self.decoded([MuscleShare].self, r.muscles) { exercise.involvement = shares }
+            if let compound = r.is_compound { exercise.isCompound = compound }
+            exercise.notes = r.notes
+            exercise.userEdited = true   // el banco precargado ya no lo pisa
+            resend("exercises", exercise.id)
+        }
+
+        // 3) Entrenos.
+        var workouts = Dictionary(try context.fetch(FetchDescriptor<Workout>()).map { ($0.id, $0) },
+                                  uniquingKeysWith: { a, _ in a })
+        for r in remoteWorkouts {
+            let workout: Workout
+            if let existing = workouts[r.id] {
+                workout = existing
+            } else {
+                workout = Workout(id: r.id, date: r.started_at, name: r.name, kind: .fuerza)
+                context.insert(workout)
+                workouts[r.id] = workout
+            }
+            workout.date = r.started_at
+            workout.name = r.name
+            if let kind = r.kind { workout.kindRaw = kind }
+            workout.durationMin = r.duration_min
+            workout.intensity = r.intensity
+            workout.areas = r.areas
+            workout.notes = r.notes
+            workout.activeKcal = r.active_kcal
+            workout.avgHeartRate = r.avg_hr
+            workout.maxHeartRate = r.max_hr
+            workout.watchActivity = r.watch_activity
+            if let results = Self.decoded([ClassResult].self, r.class_results) {
+                workout.classResults = results
+            } else if r.class_results == nil || r.class_results == .null {
+                workout.classResults = []
+            }
+            resend("workouts", r.id)
+        }
+
+        // 4) Series. Manda exercise_id; sin él (o si no existe aquí), el nombre.
+        let sets = Dictionary(try context.fetch(FetchDescriptor<WorkoutSetEntry>()).map { ($0.id, $0) },
+                              uniquingKeysWith: { a, _ in a })
+        var pulledSets = 0
+        for r in remoteSets {
+            // Su entreno llegó después de leer la lista: entra la próxima vez.
+            guard let workout = workouts[r.workout_id] else { continue }
+            let exercise = exercises.first { $0.id == r.exercise_id }
+                ?? exercises.first { SeedExercise.key($0.name) == SeedExercise.key(r.exercise_name) }
+            let set: WorkoutSetEntry
+            if let existing = sets[r.id] {
+                set = existing
+                if let exercise { set.exerciseID = exercise.id }
+            } else {
+                // Con la fecha del entreno: el historial ordena por alta.
+                set = WorkoutSetEntry(id: r.id, exerciseID: exercise?.id ?? r.exercise_id ?? UUID(),
+                                      exerciseName: r.exercise_name, order: r.set_order, createdAt: workout.date)
+                context.insert(set)
+            }
+            set.workout = workout
+            set.exerciseName = exercise?.name ?? r.exercise_name
+            set.order = r.set_order
+            set.weightKg = r.weight_kg
+            set.reps = r.reps
+            set.holdSeconds = r.hold_seconds
+            set.rir = r.rir
+            set.isWarmup = r.is_warmup
+            set.tempo = Self.tempo(r.tempo)
+            set.supersetGroup = r.superset_group
+            set.restSeconds = r.rest_seconds
+            set.setStyleRaw = r.set_style
+            set.eccentricModeRaw = r.eccentric_mode ?? EccentricMode.normal.rawValue
+            set.plannedRestSeconds = r.planned_rest_seconds
+            resend("workout_sets", r.id)
+            pulledSets += 1
+        }
+        try context.save()
+
+        for batch in duplicates.map(\.uuidString).chunked(100) {
+            try await client.from("exercises").delete(returning: .minimal).in("id", values: batch).execute()
+        }
+        for (table, ids) in goneIDs {
+            for batch in ids.map(\.uuidString).chunked(100) {
+                try await client.from("deleted_rows").delete(returning: .minimal)
+                    .eq("table_name", value: table).in("row_id", values: batch).execute()
+            }
+        }
+        return gone.count + remoteExercises.count + remoteWorkouts.count + pulledSets
+    }
+
+    /// Suplementos, tomas, rutina de piel, días de piel y analíticas que Claude
+    /// escribió o borró (mismo mecanismo que las comidas). Solo toca los campos que
+    /// existen en Supabase. Devuelve cuántas filas trajo.
+    private func pullCare(_ context: ModelContext) async throws -> Int {
+        guard let client else { return 0 }
+        let tables = ["supplements", "supplement_intakes", "skin_routine_steps", "skin_day_logs",
+                      "lab_panels", "lab_results"]
+        struct Gone: Decodable { let table_name: String, row_id: UUID }
+        struct RemoteSupplement: Decodable {
+            let id: UUID, name: String, dose: String?, time_of_day: String?, cadence: String?
+            let purpose: String?, note: String?, active: Bool, started_on: String?, stopped_on: String?
+            let sort_order: Int, created_at: Date
+        }
+        struct RemoteIntake: Decodable {
+            let id: UUID, supplement_id: UUID, taken_at: Date, day: String
+        }
+        struct RemoteStep: Decodable {
+            let id: UUID, zone: String, time_of_day: String, sort_order: Int, step_name: String
+            let product: String?, active_ingredient: String?, cadence: String, spot_only: Bool
+            let enabled: Bool, note: String?, options: AnyJSON?, created_at: Date
+        }
+        struct RemoteSkinDay: Decodable {
+            let id: UUID, day: String, tone: Int?, oiliness: Int?, irritation: Int?, active_lesions: Int?
+            let am_done: Bool, pm_done: Bool, sunscreen_applied: Bool, sunscreen_reapplied: Int
+            let applied: AnyJSON?, notes: String?, created_at: Date
+        }
+        struct RemotePanel: Decodable {
+            let id: UUID, taken_on: String, source: String, fasting: Bool?
+            let weight_kg: Double?, height_cm: Double?, waist_cm: Double?
+            let systolic: Int?, diastolic: Int?, resting_hr: Int?, note: String?, created_at: Date
+        }
+        struct RemoteResult: Decodable {
+            let id: UUID, panel_id: UUID, marker: String, value: Double, ref_low: Double?, ref_high: Double?
+        }
+        func claude<T: Decodable>(_ table: String) async throws -> [T] {
+            try await client.from(table).select().eq("origin", value: "claude").execute().value
+        }
+        // Todo se lee antes de tocar nada: si falla la red, no queda a medias.
+        let gone: [Gone] = try await client.from("deleted_rows").select("table_name,row_id")
+            .in("table_name", values: tables).execute().value
+        let supplements: [RemoteSupplement] = try await claude("supplements")
+        let intakes: [RemoteIntake] = try await claude("supplement_intakes")
+        let steps: [RemoteStep] = try await claude("skin_routine_steps")
+        let skinDays: [RemoteSkinDay] = try await claude("skin_day_logs")
+        let panels: [RemotePanel] = try await claude("lab_panels")
+        let results: [RemoteResult] = try await claude("lab_results")
+        let pulled = gone.count + supplements.count + intakes.count + steps.count + skinDays.count
+            + panels.count + results.count
+        guard pulled > 0 else { return 0 }
+
+        // Fuerza la subida: así la fila pasa a 'app' y no vuelve a bajar.
+        func resend(_ table: String, _ id: some Codable) {
+            if let key = Self.key(j(id)) { sent[table]?[key] = nil }
+        }
+        func labID(_ panel: LabPanel, _ marker: String) -> UUID? {
+            UUID(uuidString: Self.stableID("lab-\(panel.id.uuidString)-\(marker)"))
+        }
+
+        // 1) Borrados, antes que las altas: una fila borrada y vuelta a crear debe quedar.
+        let goneIDs = Dictionary(grouping: gone, by: \.table_name).mapValues { Set($0.map(\.row_id)) }
+        func isGone(_ table: String, _ id: UUID) -> Bool { goneIDs[table]?.contains(id) == true }
+        for s in try context.fetch(FetchDescriptor<Supplement>()) where isGone("supplements", s.id) { context.delete(s) }
+        for i in try context.fetch(FetchDescriptor<SupplementIntake>()) where isGone("supplement_intakes", i.id) { context.delete(i) }
+        for s in try context.fetch(FetchDescriptor<SkinRoutineStep>()) where isGone("skin_routine_steps", s.id) { context.delete(s) }
+        for d in try context.fetch(FetchDescriptor<SkinDayLog>()) where isGone("skin_day_logs", d.id) { context.delete(d) }
+        for p in try context.fetch(FetchDescriptor<LabPanel>()) {
+            if isGone("lab_panels", p.id) { context.delete(p); continue }
+            if goneIDs["lab_results"] != nil {
+                let kept = p.results.filter { r in labID(p, r.markerID).map { !isGone("lab_results", $0) } ?? true }
+                if kept.count != p.results.count { p.results = kept }
+            }
+        }
+        try context.save()
+
+        // 2) Suplementos y tomas.
+        var localSupplements = Dictionary(try context.fetch(FetchDescriptor<Supplement>()).map { ($0.id, $0) },
+                                          uniquingKeysWith: { a, _ in a })
+        for r in supplements {
+            let s: Supplement
+            if let existing = localSupplements[r.id] {
+                s = existing
+            } else {
+                s = Supplement(id: r.id, name: r.name, dose: r.dose ?? "", time: .morning)
+                s.createdAt = r.created_at
+                context.insert(s)
+                localSupplements[r.id] = s
+            }
+            s.name = r.name
+            s.dose = r.dose ?? ""
+            if let time = r.time_of_day { s.timeRaw = time }
+            if let cadence = r.cadence { s.cadenceRaw = cadence }
+            s.purpose = r.purpose ?? ""
+            s.note = r.note
+            s.active = r.active
+            s.startedAt = r.started_on.flatMap { DayKey.date($0) }
+            s.stoppedAt = r.stopped_on.flatMap { DayKey.date($0) }
+            s.order = r.sort_order
+            resend("supplements", r.id)
+        }
+        let localIntakes = Dictionary(try context.fetch(FetchDescriptor<SupplementIntake>()).map { ($0.id, $0) },
+                                      uniquingKeysWith: { a, _ in a })
+        for r in intakes {
+            let i: SupplementIntake
+            if let existing = localIntakes[r.id] {
+                i = existing
+            } else {
+                i = SupplementIntake(id: r.id, supplementID: r.supplement_id, dayKey: r.day, takenAt: r.taken_at)
+                context.insert(i)
+            }
+            i.supplementID = r.supplement_id
+            i.dayKey = r.day
+            i.takenAt = r.taken_at
+            resend("supplement_intakes", r.id)
+        }
+
+        // 3) Rutina y días de piel. El día es único aquí: uno nuevo con un día que
+        // ya existe actualiza el de aquí, y la copia de Supabase sobra.
+        let localSteps = Dictionary(try context.fetch(FetchDescriptor<SkinRoutineStep>()).map { ($0.id, $0) },
+                                    uniquingKeysWith: { a, _ in a })
+        for r in steps {
+            let s: SkinRoutineStep
+            if let existing = localSteps[r.id] {
+                s = existing
+            } else {
+                s = SkinRoutineStep(id: r.id, time: .am, order: r.sort_order, stepName: r.step_name,
+                                    product: r.product ?? "", createdAt: r.created_at)
+                context.insert(s)
+            }
+            s.zoneRaw = r.zone
+            s.timeRaw = r.time_of_day
+            s.order = r.sort_order
+            s.stepName = r.step_name
+            s.product = r.product ?? ""
+            s.activeIngredient = r.active_ingredient
+            s.cadenceRaw = r.cadence
+            s.spotOnly = r.spot_only
+            s.enabled = r.enabled
+            s.note = r.note
+            if let options = Self.decoded([ProductOption].self, r.options) { s.options = options }
+            resend("skin_routine_steps", r.id)
+        }
+        var localDays = try context.fetch(FetchDescriptor<SkinDayLog>())
+        var duplicateDays: [UUID] = []
+        for r in skinDays {
+            let d: SkinDayLog
+            if let existing = localDays.first(where: { $0.id == r.id }) {
+                d = existing
+            } else if let sameDay = localDays.first(where: { $0.day == r.day }) {
+                d = sameDay
+                duplicateDays.append(r.id)
+            } else {
+                d = SkinDayLog(id: r.id, day: r.day, date: DayKey.date(r.day) ?? r.created_at, createdAt: r.created_at)
+                context.insert(d)
+                localDays.append(d)
+            }
+            d.tone = r.tone
+            d.oiliness = r.oiliness
+            d.irritation = r.irritation
+            d.activeLesions = r.active_lesions
+            d.amDone = r.am_done
+            d.pmDone = r.pm_done
+            d.sunscreenApplied = r.sunscreen_applied
+            d.sunscreenReapplied = r.sunscreen_reapplied
+            d.applied = Self.decoded([SkinApplication].self, r.applied) ?? []
+            d.notes = r.notes
+            resend("skin_day_logs", d.id)
+        }
+
+        // 4) Analíticas. Los valores viven dentro del informe; en Supabase cada uno
+        // tiene un id derivado del informe y el marcador.
+        var localPanels = Dictionary(try context.fetch(FetchDescriptor<LabPanel>()).map { ($0.id, $0) },
+                                     uniquingKeysWith: { a, _ in a })
+        for r in panels {
+            let p: LabPanel
+            if let existing = localPanels[r.id] {
+                p = existing
+            } else {
+                p = LabPanel(source: r.source)
+                p.id = r.id
+                p.createdAt = r.created_at
+                context.insert(p)
+                localPanels[r.id] = p
+            }
+            p.date = DayKey.date(r.taken_on) ?? p.date
+            p.source = r.source
+            if let fasting = r.fasting { p.fasting = fasting }
+            p.weightKg = r.weight_kg
+            p.heightCm = r.height_cm
+            p.waistCm = r.waist_cm
+            p.systolic = r.systolic
+            p.diastolic = r.diastolic
+            p.restingHR = r.resting_hr
+            p.note = r.note
+            resend("lab_panels", r.id)
+        }
+        var pulledResults = 0
+        var strayResults: [UUID] = []
+        for r in results {
+            // Su informe llegó después de leer la lista: entra la próxima vez.
+            guard let p = localPanels[r.panel_id] else { continue }
+            var list = p.results
+            // Mismo id (quizá con otro marcador) o mismo marcador: se cambia; si no, se añade.
+            list.removeAll { labID(p, $0.markerID) == r.id || $0.markerID == r.marker }
+            list.append(LabResult(markerID: r.marker, value: r.value, refLow: r.ref_low, refHigh: r.ref_high))
+            p.results = list
+            // Al subir lleva el id derivado: una fila de Claude con otro id sobra allí.
+            resend("lab_results", Self.stableID("lab-\(p.id.uuidString)-\(r.marker)"))
+            if labID(p, r.marker) != r.id { strayResults.append(r.id) }
+            pulledResults += 1
+        }
+        try context.save()
+
+        for batch in duplicateDays.map(\.uuidString).chunked(100) {
+            try await client.from("skin_day_logs").delete(returning: .minimal).in("id", values: batch).execute()
+        }
+        for batch in strayResults.map(\.uuidString).chunked(100) {
+            try await client.from("lab_results").delete(returning: .minimal).in("id", values: batch).execute()
+        }
+        for (table, ids) in goneIDs {
+            for batch in ids.map(\.uuidString).chunked(100) {
+                try await client.from("deleted_rows").delete(returning: .minimal)
+                    .eq("table_name", value: table).in("row_id", values: batch).execute()
+            }
+        }
+        return pulled - results.count + pulledResults
+    }
+
+    /// JSON de Supabase como tipo de la app; nil si está vacío o no encaja.
+    private static func decoded<T: Decodable>(_ type: T.Type, _ json: AnyJSON?) -> T? {
+        guard let json, json != .null, let data = try? JSONEncoder().encode(json) else { return nil }
+        return try? JSONDecoder().decode(type, from: data)
     }
 
     // MARK: - SwiftData
@@ -359,7 +773,8 @@ final class CloudSync {
             "id": j(w.id), "started_at": j(w.date), "name": j(w.name), "kind": j(w.kindRaw),
             "duration_min": j(w.durationMin), "intensity": j(w.intensity), "areas": j(w.areas),
             "notes": j(w.notes), "healthkit_id": j(w.healthKitID?.uuidString), "active_kcal": j(w.activeKcal),
-            "avg_hr": j(w.avgHeartRate), "max_hr": j(w.maxHeartRate),
+            "avg_hr": j(w.avgHeartRate), "max_hr": j(w.maxHeartRate), "watch_activity": j(w.watchActivity),
+            "class_results": w.classResults.isEmpty ? .null : j(w.classResults),
         ] })
         let sets = workouts.flatMap { w in w.sets.map { (w.id, $0) } }
         await send("workout_sets", sets.map { workoutID, s in [
@@ -368,6 +783,8 @@ final class CloudSync {
             "exercise_name": j(s.exerciseName), "set_order": j(s.order), "weight_kg": j(s.weightKg),
             "reps": j(s.reps), "hold_seconds": j(s.holdSeconds), "rir": j(s.rir), "is_warmup": j(s.isWarmup),
             "tempo": j(Self.tempo(s)), "superset_group": j(s.supersetGroup), "rest_seconds": j(s.restSeconds),
+            "set_style": j(s.setStyleRaw), "eccentric_mode": j(s.eccentricModeRaw),
+            "planned_rest_seconds": j(s.plannedRestSeconds),
         ] })
 
         let panels = try all(LabPanel.self)
@@ -402,6 +819,13 @@ final class CloudSync {
         let parts = [s.tempoEccentric, s.tempoPauseBottom, s.tempoConcentric, s.tempoPauseTop]
         guard parts.contains(where: { $0 != nil }) else { return nil }
         return parts.map { String($0 ?? 0) }.joined(separator: "-")
+    }
+
+    /// Lo contrario: «3-1-0-0» (bajada, pausa, subida, pausa).
+    private static func tempo(_ text: String?) -> Tempo? {
+        let parts = (text ?? "").split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 4 else { return nil }
+        return Tempo(eccentric: parts[0], pauseBottom: parts[1], concentric: parts[2], pauseTop: parts[3])
     }
 
     // MARK: - Salud
