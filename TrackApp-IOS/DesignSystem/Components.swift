@@ -179,3 +179,72 @@ struct AppearanceButton: View {
         .accessibilityLabel("Cambiar apariencia")
     }
 }
+
+// MARK: - Botón grande de marcar (Piel, Suplementos)
+
+/// Fila grande que se marca con un toque: icono, nombre, estado y check.
+/// `dimmed` atenúa lo que hoy no toca (descansa u opcional).
+struct CheckTile: View {
+    let icon: String
+    let title: String
+    let subtitle: String
+    let done: Bool
+    var dimmed = false
+    /// Foto del producto en lugar del icono (vacía = icono).
+    var imageURL = ""
+    /// Pulsación larga (p. ej. abrir el detalle). nil = solo toque.
+    var onLongPress: (() -> Void)? = nil
+    let action: () -> Void
+
+    var body: some View {
+        if let onLongPress {
+            // Un Button dispararía también su acción al soltar tras la pulsación larga.
+            content
+                .onTapGesture(perform: action)
+                .onLongPressGesture(minimumDuration: 0.45, perform: onLongPress)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(named: "Ver detalle", onLongPress)
+                .sensoryFeedback(.selection, trigger: done)
+        } else {
+            Button(action: action) { content }
+                .buttonStyle(.plain)
+                .sensoryFeedback(.selection, trigger: done)
+        }
+    }
+
+    private var content: some View {
+        HStack(spacing: 12) {
+            if imageURL.isEmpty {
+                Image(systemName: icon)
+                    .font(.body(20))
+                    .foregroundStyle(done ? Color.protein : Color.brand)
+                    .frame(width: 44, height: 44)
+                    .background((done ? Color.protein : Color.brand).opacity(0.12), in: .rect(cornerRadius: 12))
+            } else {
+                ProductThumb(url: imageURL, size: 44)
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.body(16, weight: .semibold))
+                    .foregroundStyle(Color.appForeground)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                Text(subtitle)
+                    .font(.body(12))
+                    .foregroundStyle(dimmed ? Color.mutedForeground : (done ? Color.protein : Color.brandText))
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 6)
+            Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                .font(.body(28))
+                .foregroundStyle(done ? Color.protein : Color.mutedForeground.opacity(0.6))
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+        .background(done ? Color.protein.opacity(0.10) : Color.card, in: .rect(cornerRadius: Radius.card))
+        .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(done ? Color.protein.opacity(0.4) : Color.hairline))
+        .opacity(dimmed ? 0.55 : 1)
+        .contentShape(.rect(cornerRadius: Radius.card))
+        .accessibilityAddTraits(done ? .isSelected : [])
+    }
+}

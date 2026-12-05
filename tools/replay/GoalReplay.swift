@@ -132,14 +132,13 @@ struct GoalReplay {
                         "\(coverage.loggedDays)/\(coverage.effectiveDays)",
                         "\(inWindow)",
                         waistPerWeek.map { String(format: "%+.2f", $0) } ?? "—"]
-            if let w = latest?.weightKg, let fat,
-               let m = MaintenanceResolver.resolve(weightKg: w, fatPct: fat, kcalByDay: kcalByDay,
-                                                   weighIns: weighIns, healthTDEE: healthTDEE,
-                                                   waistCmPerWeek: waistPerWeek, stepsByDay: steps, now: now) {
-                let t = AdaptiveGoal.compute(maintenanceKcal: m.kcal, weightKg: w,
-                                             goalWeightKg: export.profile?.goalWeightKg ?? w,
-                                             goalDate: export.profile?.goalDate,
-                                             waistCmPerWeek: waistPerWeek, now: now)
+            // El mismo cálculo que la app (AdaptiveGoal.current), no una copia.
+            if let r = AdaptiveGoal.current(weighIns: weighIns, waistSamples: waist, kcalByDay: kcalByDay,
+                                            healthTDEE: healthTDEE, stepsByDay: steps,
+                                            neckCm: export.profile?.neckCm, heightCm: export.profile?.heightCm,
+                                            goalWeightKg: export.profile?.goalWeightKg,
+                                            goalDate: export.profile?.goalDate, now: now) {
+                let m = r.maintenance, t = r.target
                 let source = m.adaptive.map { "adaptativo\($0.windowDays)d" } ?? m.source.rawValue
                 cols += [source + (m.raisedToFloor ? "+suelo" : ""), "\(m.kcal)", "\(t.kcal)", "\(t.proteinG)"]
             } else {

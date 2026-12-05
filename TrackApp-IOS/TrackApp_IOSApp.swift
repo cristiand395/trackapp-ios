@@ -45,10 +45,13 @@ struct TrackApp_IOSApp: App {
                                                   to: backup.appending(path: name))
             }
             do {
-                return try ModelContainer(for: schema)
+                let fresh = try ModelContainer(for: schema)
+                StoreRecovery.warning = "No se pudo abrir la base de datos y se apartó (StoreBackups). Ahora está vacía: no se exporta ni se sube a Supabase. Conecta el iPhone al Mac y ejecuta tools/pull-data.sh antes de apuntar nada."
+                return fresh
             } catch {
                 // Último recurso: almacén en memoria (la app abre, sin persistencia).
                 print("ModelContainer: fallback en memoria (\(error)).")
+                StoreRecovery.warning = "No se pudo abrir la base de datos: lo que apuntes ahora se perderá al cerrar la app. Conecta el iPhone al Mac y ejecuta tools/pull-data.sh."
                 return try! ModelContainer(for: schema,
                     configurations: ModelConfiguration(isStoredInMemoryOnly: true))
             }
@@ -77,6 +80,13 @@ struct TrackApp_IOSApp: App {
     }
 }
 
+/// Aviso cuando el almacén no se pudo abrir en este arranque. Mientras haya
+/// aviso, la base es nueva (vacía o recién sembrada): no se exporta ni se sube,
+/// para no pisar las copias buenas de iCloud y Supabase.
+enum StoreRecovery {
+    static var warning: String?
+}
+
 struct AppRoot: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(FoodTotalsStore.self) private var foodTotals
@@ -92,6 +102,7 @@ struct AppRoot: View {
                 ExerciseSeeder.runIfNeeded(context: modelContext) // banco de ejercicios precargado
                 LabSeeder.runIfNeeded(context: modelContext)      // analíticas de LabSeed.json (local)
                 FoodSeeder.runIfNeeded(context: modelContext)     // productos de Consum y recetas
+                Supplement.applyDoseFixes(context: modelContext)  // cápsulas en la dosis
                 await foodTotals.refreshToday()
                 await foodTotals.refreshRecent(daysBack: 90)
                 await health.requestAuthorization()

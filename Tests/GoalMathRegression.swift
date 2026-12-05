@@ -233,6 +233,27 @@ struct GoalMathRegression {
         require(AdaptiveMaintenance.best(kcalByDay: tooSparse, weighIns: sparseWeights, now: now) == nil,
                 "~25 días en 12 semanas no bastan para la ventana larga")
 
+        // Una ola de agua de medio kilo en las últimas 4 semanas no debe mover el
+        // mantenimiento como si fuera grasa perdida: con 12 semanas válidas y peso
+        // estable, la mezcla queda cerca de la ventana larga (caso de 2026-11-23).
+        var steadyIntake: [String: Int] = [:]
+        for offset in 1...84 { steadyIntake[key(daysAgo: offset)] = 2_500 }
+        let wave = stride(from: 84, through: 30, by: -3).map {
+            WeighIn(date: date(daysAgo: $0), weightKg: 65.5 + ($0 % 2 == 0 ? 0.2 : -0.2), bodyFatPct: 17)
+        } + stride(from: 28, through: 1, by: -2).map {
+            WeighIn(date: date(daysAgo: $0), weightKg: 65.5 + 0.6 * Double($0) / 28 + ($0 % 4 == 0 ? 0.2 : -0.2),
+                    bodyFatPct: 17)
+        }
+        let waveWindows = AdaptiveMaintenance.candidates(kcalByDay: steadyIntake, weighIns: wave, now: now)
+        require(waveWindows.count == 2, "con 84 días y pesajes frecuentes valen las dos ventanas")
+        let waveShort = waveWindows[0].maintenanceKcal, waveLong = waveWindows[1].maintenanceKcal
+        let waveBlend = AdaptiveMaintenance.best(kcalByDay: steadyIntake, weighIns: wave, now: now)
+        require(waveShort - waveLong > 100, "la ventana corta debe ver la bajada de la ola (\(waveShort) vs \(waveLong))")
+        require((waveBlend?.shortWindowWeight ?? 1) < 0.5,
+                "la ventana corta, más ruidosa, debe pesar menos que la larga")
+        require(abs((waveBlend?.maintenanceKcal ?? 0) - waveLong) < abs((waveBlend?.maintenanceKcal ?? 0) - waveShort),
+                "la mezcla debe quedar más cerca de la ventana larga")
+
         // Cintura: una bajada de hace meses no debe tapar la subida de las últimas semanas.
         let waist = [(170, 88.0), (150, 87), (130, 86), (110, 85), (95, 84), (80, 83), (50, 84), (20, 85)]
             .map { WaistSample(id: UUID(), date: date(daysAgo: $0.0), cm: $0.1) }

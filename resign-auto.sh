@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Wrapper para launchd: re-firma TrackApp (renueva los 7 días) y notifica el resultado.
-# Lo llama el LaunchAgent com.cristiandavila.trackapp.resign los viernes a las 9:00,
+# Lo llama el LaunchAgent com.cristiandavila.trackapp.resign los miércoles a las 22:30,
 # y también puedes lanzarlo a mano:  ./resign-auto.sh
 export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin"
 PROJECT="$HOME/Development/TrackApp-IOS"

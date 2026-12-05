@@ -74,17 +74,64 @@ enum AdaptiveMaintenance {
         /// Primer día de la ventana efectiva (el primero con comida registrada).
         /// El mantenimiento refleja el gasto medio desde aquí hasta ayer.
         var windowStart: Date
-        /// Ventana que lo sostiene (28 = estándar, 84 = larga).
+        /// Ventana que lo sostiene (28 = estándar, 84 = larga). En una mezcla, la
+        /// que más pesa; lo mismo para días, cobertura y `windowStart`.
         var windowDays: Int = Window.standard.days
+        /// Error típico del mantenimiento (ingesta media + pendiente de peso).
+        var standardErrorKcal: Double = 0
+        /// Peso de la ventana de 4 semanas cuando se mezclan las dos; nil si solo
+        /// hay una válida.
+        var shortWindowWeight: Double? = nil
     }
 
-    /// La ventana estándar si se cumple; si no, la larga. nil si ninguna.
+    /// Suelo del error típico: con datos perfectamente planos (tests, o pocos
+    /// pesajes que caen alineados) el error saldría 0 y su peso, infinito.
+    static let minStandardErrorKcal = 25.0
+
+    /// Las ventanas que cumplen sus requisitos, de corta a larga.
+    static func candidates(kcalByDay: [String: Int], weighIns: [WeighIn],
+                           waistCmPerWeek: Double? = nil, now: Date = Date()) -> [Result] {
+        [Window.standard, .long].compactMap {
+            estimate(kcalByDay: kcalByDay, weighIns: weighIns, waistCmPerWeek: waistCmPerWeek,
+                     now: now, window: $0)
+        }
+    }
+
+    /// Mezcla por varianza inversa: cada ventana pesa según lo precisa que es.
+    /// La de 4 semanas tiene ~±150-300 kcal de error (pocos pesajes, y una ola de
+    /// agua de medio kilo cambia su pendiente); la de 12, ~±60-80. Usar solo la
+    /// corta hacía saltar el mantenimiento más de 700 kcal en cinco semanas
+    /// con el peso estable desde julio (2026-10 a 2026-11). El cambio real de gasto
+    /// que la larga tarda en ver (andar más) lo corrige `StepShift` por ventana.
+    /// Devuelve también el peso de cada estimación, en el mismo orden.
+    static func blend(_ estimates: [Result]) -> (result: Result, weights: [Double])? {
+        guard !estimates.isEmpty else { return nil }
+        let inv = estimates.map { 1 / pow(max($0.standardErrorKcal, minStandardErrorKcal), 2) }
+        let total = inv.reduce(0, +)
+        let weights = inv.map { $0 / total }
+        func mix(_ value: (Result) -> Double) -> Double {
+            zip(estimates, weights).reduce(0) { $0 + value($1.0) * $1.1 }
+        }
+        let dominant = zip(estimates, weights).max { $0.1 < $1.1 }!.0
+        var result = dominant
+        let rate = mix { $0.weeklyRateRawKg }
+        result.maintenanceKcal = Int(mix { Double($0.maintenanceKcal) }.rounded())
+        result.avgIntakeKcal = Int(mix { Double($0.avgIntakeKcal) }.rounded())
+        result.weeklyRateRawKg = rate
+        result.weeklyWeightChangeKg = (rate * 10).rounded() / 10
+        result.nonFatGainIgnored = estimates.contains { $0.nonFatGainIgnored }
+        result.standardErrorKcal = 1 / sqrt(total)
+        result.shortWindowWeight = estimates.count > 1
+            ? zip(estimates, weights).first { $0.0.windowDays == Window.standard.days }?.1
+            : nil
+        return (result, weights)
+    }
+
+    /// Mezcla de las ventanas válidas. nil si ninguna.
     static func best(kcalByDay: [String: Int], weighIns: [WeighIn],
                      waistCmPerWeek: Double? = nil, now: Date = Date()) -> Result? {
-        estimate(kcalByDay: kcalByDay, weighIns: weighIns, waistCmPerWeek: waistCmPerWeek,
-                 now: now, window: .standard)
-        ?? estimate(kcalByDay: kcalByDay, weighIns: weighIns, waistCmPerWeek: waistCmPerWeek,
-                    now: now, window: .long)
+        blend(candidates(kcalByDay: kcalByDay, weighIns: weighIns,
+                         waistCmPerWeek: waistCmPerWeek, now: now))?.result
     }
 
     /// Cobertura de la ingesta en días cerrados, desde el primer registro que cae
@@ -177,6 +224,19 @@ enum AdaptiveMaintenance {
         let maintenance = avgIntake - slope * kcalPerKg
         guard maintenance.isFinite, maintenance >= 800, maintenance <= 5_000 else { return nil }
 
+        // Error típico: el de la ingesta media y el de la pendiente (residuos
+        // alrededor de la recta de Theil–Sen), que son independientes.
+        let days = tfPoints.map { $0.date.timeIntervalSince(first.date) / 86_400 }
+        let intercepts = zip(days, ws).map { $1.weightKg - slopeKgPerDay * $0 }.sorted()
+        let intercept = intercepts[intercepts.count / 2]
+        let residualSS = zip(days, ws).reduce(0) { $0 + pow($1.1.weightKg - intercept - slopeKgPerDay * $1.0, 2) }
+        let meanDay = days.reduce(0, +) / Double(days.count)
+        let dayVar = days.reduce(0) { $0 + pow($1 - meanDay, 2) }
+        let slopeSE = sqrt(residualSS / Double(max(1, ws.count - 2)) / max(dayVar, 1))
+        let intakeVar = fullDays.reduce(0) { $0 + pow(Double($1) - avgIntake, 2) } / Double(max(1, fullDays.count - 1))
+        let intakeSE = sqrt(intakeVar / Double(fullDays.count))
+        let standardError = (pow(intakeSE, 2) + pow(slopeSE * kcalPerKg, 2)).squareRoot()
+
         return Result(
             maintenanceKcal: Int(maintenance.rounded()),
             avgIntakeKcal: Int(avgIntake.rounded()),
@@ -187,7 +247,8 @@ enum AdaptiveMaintenance {
             nonFatGainIgnored: nonFatGainIgnored,
             partialDaysIgnored: intakes.count - fullDays.count,
             windowStart: firstLogged,
-            windowDays: windowDays
+            windowDays: windowDays,
+            standardErrorKcal: standardError
         )
     }
 }

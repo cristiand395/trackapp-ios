@@ -55,7 +55,7 @@ final class FoodTotalsStore {
                 predicate: #Predicate { $0.incomplete })).map(\.day))
             var map: [String: Int] = [:]
             for log in items {
-                let key = Self.dayKey(log.loggedAt)
+                let key = DayKey.string(log.loggedAt)
                 guard !incomplete.contains(key) else { continue }
                 map[key, default: 0] += log.kcal
             }
@@ -76,9 +76,5 @@ final class FoodTotalsStore {
         let start = cal.startOfDay(for: date)
         let end = cal.date(byAdding: .day, value: 1, to: start) ?? date
         return (start, end)
-    }
-
-    nonisolated static func dayKey(_ date: Date) -> String {
-        DayKey.string(date)
     }
 }

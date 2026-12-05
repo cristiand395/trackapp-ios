@@ -14,6 +14,19 @@ BUNDLE="dev.cristiandavila.track.TrackApp-IOS"
 echo "▸ Copiando datos del iPhone al Mac…"
 tools/pull-data.sh | tail -2 || echo "  · aviso: no se pudo copiar (se instala igualmente)"
 
+# Tests de regresión (motor de objetivo, SyncPlan, entreno...): la re-firma semanal
+# instala lo que haya en la carpeta, así que un motor roto no debe llegar al iPhone.
+echo "▸ Ejecutando tests de regresión…"
+for s in verify-*.sh; do
+  OUT_TEST="$(./"$s" 2>&1)" || { echo "$OUT_TEST" | tail -5; echo "✗ $s falla: no se instala"; exit 1; }
+done
+
+# Abre esta versión en el simulador con la última base real antes de tocar el
+# iPhone. La re-firma semanal (resign-auto.sh) compila lo que haya en la carpeta,
+# con o sin commit: si un cambio en Models/ no migra, aquí se para.
+echo "▸ Comprobando la migración con los datos reales…"
+tools/verify-migration.sh | tail -3 || { echo "✗ La migración falla: no se instala"; exit 1; }
+
 # Fuerza un perfil de firma NUEVO (reinicia de verdad los 7 días de la cuenta gratuita).
 # Xcode reutiliza el perfil vigente si existe; al borrar el de esta app, -allowProvisioningUpdates
 # genera uno fresco. Solo afecta al Mac: la app ya instalada en el iPhone conserva el suyo.

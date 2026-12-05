@@ -50,7 +50,9 @@ if [[ "$CHECK" != "ok" ]]; then
 fi
 # Almacenes apartados por una migración fallida (ver TrackApp_IOSApp.swift).
 [[ -d "$TMP/raw/StoreBackups" ]] && mv "$TMP/raw/StoreBackups" "$TMP/StoreBackups"
-# Fotos del cuerpo: una sola carpeta acumulada, sin --delete.
+# Fotos de la piel: una sola carpeta acumulada (no una copia por día). Sin --delete:
+# lo borrado en el iPhone se conserva en el Mac.
+[[ -d "$TMP/raw/SkinPhotos" ]] && rsync -a "$TMP/raw/SkinPhotos/" "$ROOT/SkinPhotos/"
 [[ -d "$TMP/raw/BodyPhotos" ]] && rsync -a "$TMP/raw/BodyPhotos/" "$ROOT/BodyPhotos/"
 rm -rf "$TMP/raw"
 

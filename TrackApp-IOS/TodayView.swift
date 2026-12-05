@@ -138,6 +138,17 @@ struct TodayView: View {
             VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
                 header
 
+                if let warning = StoreRecovery.warning {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                        Text(warning).font(.body(13, weight: .medium))
+                    }
+                    .foregroundStyle(Color.destructive)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.destructive.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+                }
+
                 if let flash = settings.goalFlash {
                     Button { settings.goalFlash = nil } label: {
                         HStack(spacing: 10) {
@@ -154,19 +165,19 @@ struct TodayView: View {
                     .buttonStyle(.plain)
                 }
 
-                // ENERGÍA
-                SectionHeader("Energía")
-                EnergyCard(
-                    eatenKcal: eatenKcal,
-                    baseGoalKcal: baseGoalKcal,
-                    adjustedGoalKcal: adjustedGoal,
-                    macros: macros,
-                    onTapGoal: { showGoalSheet = true },
-                    onConfigureGoal: { showFoodSettings = true }
-                )
-                // COMIDAS: el día elegido vive en TodayMeals, así que cambiarlo
-                // no vuelve a evaluar toda la pantalla.
-                TodayMeals(goalKcal: baseGoalKcal, goals: macros)
+                // Día elegido arriba; debajo, energía (hoy) o totales (otro día),
+                // Comida / Suplementos y la lista de comidas. El día vive en
+                // TodayDay, así que cambiarlo no vuelve a evaluar toda la pantalla.
+                TodayDay(goalKcal: baseGoalKcal, goals: macros) {
+                    EnergyCard(
+                        eatenKcal: eatenKcal,
+                        baseGoalKcal: baseGoalKcal,
+                        adjustedGoalKcal: adjustedGoal,
+                        macros: macros,
+                        onTapGoal: { showGoalSheet = true },
+                        onConfigureGoal: { showFoodSettings = true }
+                    )
+                }
             }
             .frame(maxWidth: Metrics.contentMaxWidth)
             .frame(maxWidth: .infinity, alignment: .center)
@@ -283,34 +294,30 @@ private struct LastRefreshedText: View {
     }
 }
 
-/// Sección Comidas de Hoy: selector de semana y lista del día elegido.
-private struct TodayMeals: View {
-    @Environment(AppRouter.self) private var router
+/// Día elegido con su tarjeta, los botones Comida / Suplementos y sus comidas.
+private struct TodayDay<Energy: View>: View {
     let goalKcal: Int?
     let goals: TodayMacros
+    @ViewBuilder let energy: () -> Energy
 
     /// Día mostrado (inicio del día); navegable una semana completa hacia atrás
     /// y otra hacia delante con MealsWeekStrip.
-    @State private var mealsDay = Calendar.current.startOfDay(for: .now)
+    @State private var day = Calendar.current.startOfDay(for: .now)
 
     var body: some View {
-        let isFuture = mealsDay > Calendar.current.startOfDay(for: .now)
-        SectionHeader("Comidas") {
-            Button { router.logFood(on: mealsDay) } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "plus")
-                    Text("Añadir")
-                }
-                .font(.body(14, weight: .medium))
-                .foregroundStyle(Color.brandText)
-            }
-            .buttonStyle(.plain)
-            .disabled(isFuture)
-            .opacity(isFuture ? 0.35 : 1)
+        let cal = Calendar.current
+        MealsWeekStrip(selectedDay: $day)
+        if cal.isDateInToday(day) {
+            energy()
+        } else if day < cal.startOfDay(for: .now) {
+            DayTotalsCard(day: day, goalKcal: goalKcal, goals: goals)
+                .id(day)
         }
-        MealsWeekStrip(selectedDay: $mealsDay)
-        MealsSection(day: mealsDay, goalKcal: goalKcal, goals: goals)
-            .id(mealsDay)
+        DayActions(day: day)
+            .id(day)
+        SectionHeader("Comidas")
+        MealsSection(day: day, goalKcal: goalKcal, goals: goals)
+            .id(day)
     }
 }
 

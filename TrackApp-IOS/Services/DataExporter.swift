@@ -42,9 +42,12 @@ enum DataExporter {
     enum Trigger { case launch, background }
 
     enum ExportError: LocalizedError {
-        case deviceLocked
+        case deviceLocked, storeReset
         var errorDescription: String? {
-            "El iPhone está bloqueado y Salud no deja leer datos. Se exportará al desbloquearlo."
+            switch self {
+            case .deviceLocked: "El iPhone está bloqueado y Salud no deja leer datos. Se exportará al desbloquearlo."
+            case .storeReset: "La base de datos se apartó al arrancar: exportarla ahora pisaría la copia buena."
+            }
         }
     }
 
@@ -86,6 +89,7 @@ enum DataExporter {
     static func export(context: ModelContext, health: HealthMetricsStore,
                        foodTotals: FoodTotalsStore, now: Date = .now) async throws -> URL {
         guard !isExporting else { return exportURL }
+        guard StoreRecovery.warning == nil else { throw ExportError.storeReset }
         // Con el iPhone bloqueado Salud no se puede leer: exportar ahora dejaría
         // un archivo sin datos de Salud encima del bueno. Queda pendiente.
         guard UIApplication.shared.isProtectedDataAvailable else {
@@ -179,8 +183,8 @@ enum DataExporter {
             incompleteDays: incomplete)
     }
 
-    /// Mismo cálculo que `GoalProjection.current`, pero conservando los pasos
-    /// intermedios para poder auditar el objetivo desde fuera.
+    /// El objetivo de `AdaptiveGoal.current` (el mismo que aplica la app) con los
+    /// pasos intermedios a la vista, para poder auditarlo desde fuera.
     @MainActor
     static func engine(health: HealthMetricsStore, foodTotals: FoodTotalsStore,
                        profile: UserProfile?, now: Date) -> ExportSnapshot.Engine {
@@ -203,11 +207,12 @@ enum DataExporter {
 
         var maintenance: ExportSnapshot.Engine.Maintenance?
         var target: ExportSnapshot.Engine.Target?
-        if let w, let fat, let m = MaintenanceResolver.resolve(
-            weightKg: w, fatPct: fat,
-            kcalByDay: foodTotals.kcalByDay, weighIns: health.weighIns,
-            healthTDEE: tdee, waistCmPerWeek: waistPerWeek,
-            stepsByDay: health.stepsByDay, now: now) {
+        if let r = AdaptiveGoal.current(
+            weighIns: health.weighIns, waistSamples: health.waistSamples,
+            kcalByDay: foodTotals.kcalByDay, healthTDEE: tdee, stepsByDay: health.stepsByDay,
+            neckCm: profile?.neckCm, heightCm: profile?.heightCm,
+            goalWeightKg: profile?.goalWeightKg, goalDate: profile?.goalDate, now: now) {
+            let m = r.maintenance, t = r.target
             maintenance = .init(
                 kcal: m.kcal, bmr: m.bmr, floorKcal: m.floorKcal, source: m.source.rawValue,
                 raisedToFloor: m.raisedToFloor, stepShiftKcal: m.stepShift?.kcal,
@@ -218,10 +223,6 @@ enum DataExporter {
                           partialDaysIgnored: $0.partialDaysIgnored,
                           windowStart: $0.windowStart, windowDays: $0.windowDays)
                 })
-            let t = AdaptiveGoal.compute(
-                maintenanceKcal: m.kcal, weightKg: w,
-                goalWeightKg: profile?.goalWeightKg ?? w, goalDate: profile?.goalDate,
-                waistCmPerWeek: waistPerWeek, now: now)
             target = .init(
                 kcal: t.kcal, proteinG: t.proteinG, fiberG: t.fiberG,
                 maintenanceKcal: t.maintenanceKcal, balanceKcal: t.balanceKcal,

@@ -149,7 +149,13 @@ final class WatchLink: NSObject {
         var imported = Set(UserDefaults.standard.stringArray(forKey: Self.importedKey) ?? [])
         var left: [Data] = []
         for data in pending {
-            guard let r = WatchMessage.decode(WatchSessionResult.self, from: data) else { continue }
+            // Ilegible (el reloj tiene otra versión de Shared/): se queda en la cola,
+            // que es la única copia; se importará al instalar la versión que la entienda.
+            guard let r = WatchMessage.decode(WatchSessionResult.self, from: data) else {
+                print("WatchLink: sesión del reloj ilegible; se conserva en la cola.")
+                left.append(data)
+                continue
+            }
             if imported.contains(r.id.uuidString) { continue }
             do {
                 try Self.save(r, context: context)

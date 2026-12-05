@@ -9,7 +9,7 @@
 /* Begin PBXBuildFile section */
 		A3B9D4022FF988130093CB66 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = A3B9D4012FF988130093CB66 /* Supabase */; };
 		A3B9D4122FF988130093CB66 /* MuscleMap in Frameworks */ = {isa = PBXBuildFile; productRef = A3B9D4112FF988130093CB66 /* MuscleMap */; };
-		A3B9D6112FF988130093CB66 /* TrackAppWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = A3B9D6012FF988130093CB66 /* TrackAppWatch.app */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A3B9D6112FF988130093CB66 /* TrackAppWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = A3B9D6012FF988130093CB66 /* TrackAppWatch.app */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -230,7 +230,7 @@
 /* Begin PBXTargetDependency section */
 		A3B9D6142FF988130093CB66 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			platformFilters = (ios, );
+			platformFilter = ios;
 			target = A3B9D6072FF988130093CB66 /* TrackAppWatch */;
 			targetProxy = A3B9D6132FF988130093CB66 /* PBXContainerItemProxy */;
 		};
@@ -366,7 +366,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "TrackApp-IOS-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = TrackApp;
-				INFOPLIST_KEY_NSCameraUsageDescription = "TrackApp usa la cámara para escanear códigos de barras de alimentos y registrar su información nutricional.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "TrackApp usa la cámara para escanear códigos de barras de alimentos y para las fotos de seguimiento de la piel, que se guardan solo en tu iPhone.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "TrackApp usa tus datos de salud (energía activa y en reposo, pasos, sueño, peso, % de grasa corporal y medicación) para calcular tu balance energético, tus recomendaciones y tu tendencia de composición.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "TrackApp guarda tus registros (nutrición, cintura, tensión) en Salud para mantener tu historial actualizado.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
@@ -415,7 +415,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "TrackApp-IOS-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = TrackApp;
-				INFOPLIST_KEY_NSCameraUsageDescription = "TrackApp usa la cámara para escanear códigos de barras de alimentos y registrar su información nutricional.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "TrackApp usa la cámara para escanear códigos de barras de alimentos y para las fotos de seguimiento de la piel, que se guardan solo en tu iPhone.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "TrackApp usa tus datos de salud (energía activa y en reposo, pasos, sueño, peso, % de grasa corporal y medicación) para calcular tu balance energético, tus recomendaciones y tu tendencia de composición.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "TrackApp guarda tus registros (nutrición, cintura, tensión) en Salud para mantener tu historial actualizado.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;

@@ -68,6 +68,14 @@ enum FoodSanity {
                     isCritical: true))
                 continue
             }
+            // 3b. Más gramos de macros que de alimento: imposible.
+            let macroGrams = item.proteinG + item.carbsG + item.fatG
+            if item.weightG > 0, macroGrams > Double(item.weightG) * 1.05 {
+                warnings.append(.init(id: item.id, itemName: name,
+                    message: "\(Int(macroGrams.rounded())) g de proteína, hidratos y grasa en \(item.weightG) g de alimento es imposible: revisa peso o macros.",
+                    isCritical: true))
+                continue
+            }
             // 4. kcal y macros no cuadran (Atwater 4/4/9) → posible match erróneo.
             if item.kcal > 50, atwater > 0 {
                 let deviation = abs(Double(item.kcal) - atwater) / max(Double(item.kcal), atwater)

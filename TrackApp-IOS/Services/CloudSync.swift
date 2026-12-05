@@ -44,7 +44,10 @@ final class CloudSync {
     private static let stateURL = URL.applicationSupportDirectory.appending(path: "cloud-sync-state.json")
 
     private init() {
-        if let url = Bundle.main.url(forResource: "Supabase", withExtension: "json"),
+        // tools/verify-migration.sh abre la base real en el simulador: sin cliente no
+        // sube nada ni consume `deleted_rows` que aún tiene que recibir el iPhone.
+        if ProcessInfo.processInfo.environment["TRACKAPP_OFFLINE"] == nil,
+           let url = Bundle.main.url(forResource: "Supabase", withExtension: "json"),
            let data = try? Data(contentsOf: url),
            let config = try? JSONDecoder().decode(Config.self, from: data) {
             client = SupabaseClient(supabaseURL: config.url, supabaseKey: config.publishableKey,
@@ -93,7 +96,9 @@ final class CloudSync {
     /// Sube lo que cambió. `full` lo reenvía todo: repara lo que se haya tocado a
     /// mano en Supabase. Sin sesión o sin Supabase.json no hace nada.
     func sync(context: ModelContext, full: Bool = false) async {
-        guard let client, client.auth.currentUser != nil, !isSyncing else { return }
+        // Con el almacén apartado (migración fallida) la base está vacía o recién
+        // sembrada: subirla metería duplicados y pisaría el perfil de Supabase.
+        guard let client, client.auth.currentUser != nil, !isSyncing, StoreRecovery.warning == nil else { return }
         isSyncing = true
         defer { isSyncing = false }
         if full { sent = [:] }
@@ -138,7 +143,7 @@ final class CloudSync {
     /// acto: mientras la fila siga en `origin = 'claude'`, cada refresco la
     /// volvería a aplicar y pisaría lo que se edite aquí.
     func pullFromClaude(context: ModelContext) async {
-        guard client?.auth.currentUser != nil, !isPulling else { return }
+        guard client?.auth.currentUser != nil, !isPulling, StoreRecovery.warning == nil else { return }
         isPulling = true
         var pulled = 0
         do {
@@ -179,9 +184,12 @@ final class CloudSync {
     /// `origin = 'claude'` lo que se escribe sin sesión de usuario, y apunta en
     /// `deleted_rows` lo que se borra igual. Se aplica aquí antes de subir; al
     /// subirse de nuevo desde la app, la fila pasa a `origin = 'app'` y no vuelve a bajar.
-    /// Devuelve cuántas filas trajo (escritas más borradas).
+    /// Salud recibe los mismos cambios que al apuntar a mano. Devuelve cuántas
+    /// filas trajo (escritas más borradas).
     private func pullFoodLogs(_ context: ModelContext) async throws -> Int {
-        guard let client else { return 0 }
+        // Con el iPhone bloqueado Salud no deja escribir: si se trajeran ahora,
+        // se subirían como 'app' sin haber llegado nunca a Salud. Quedan para luego.
+        guard let client, UIApplication.shared.isProtectedDataAvailable else { return 0 }
         struct Remote: Decodable {
             let id: UUID, logged_at: Date, description: String, kcal: Int
             let protein_g: Double, carbs_g: Double, fat_g: Double, fiber_g: Double
@@ -190,6 +198,9 @@ final class CloudSync {
         let remote: [Remote] = try await client.from("food_logs")
             .select("id,logged_at,description,kcal,protein_g,carbs_g,fat_g,fiber_g,source,breakdown,created_at")
             .eq("origin", value: "claude").execute().value
+        // Todo se lee antes de tocar nada: si falla la red, no queda a medias.
+        let goneIDs = try await deletedRows(["food_logs"])
+        let gone = goneIDs["food_logs"] ?? []
         for r in remote {
             let id = r.id
             let log: FoodLog
@@ -214,21 +225,19 @@ final class CloudSync {
             if let key = Self.key(j(id)) { sent["food_logs"]?[key] = nil }
         }
 
-        struct Gone: Decodable { let row_id: UUID }
-        let gone: [Gone] = try await client.from("deleted_rows").select("row_id")
-            .eq("table_name", value: "food_logs").execute().value
-        for g in gone {
-            let id = g.row_id
+        for id in gone {
             for log in try context.fetch(FetchDescriptor<FoodLog>(predicate: #Predicate { $0.id == id })) {
                 context.delete(log)
             }
         }
         try context.save()
-        if !gone.isEmpty {
-            try await client.from("deleted_rows").delete(returning: .minimal)
-                .eq("table_name", value: "food_logs").in("row_id", values: gone.map(\.row_id.uuidString))
-                .execute()
+        let hk = HealthKitService.shared
+        for r in remote {
+            await hk.replaceNutrition(foodLogID: r.id, loggedAt: r.logged_at, kcal: r.kcal, proteinG: r.protein_g,
+                                      carbsG: r.carbs_g, fatG: r.fat_g, fiberG: r.fiber_g)
         }
+        for id in gone { await hk.deleteNutrition(foodLogID: id) }
+        try await clearDeletedRows(goneIDs)
         return remote.count + gone.count
     }
 
@@ -248,6 +257,9 @@ final class CloudSync {
         }
         let remote: [Remote] = try await client.from("saved_foods").select()
             .eq("origin", value: "claude").execute().value
+        // Todo se lee antes de tocar nada: si falla la red, no queda a medias.
+        let goneIDs = try await deletedRows(["saved_foods"])
+        let gone = goneIDs["saved_foods"] ?? []
         for r in remote {
             let id = r.id, name = r.name
             let meal: SavedMeal
@@ -283,21 +295,13 @@ final class CloudSync {
             if let key = Self.key(j(id)) { sent["saved_foods"]?[key] = nil }
         }
 
-        struct Gone: Decodable { let row_id: UUID }
-        let gone: [Gone] = try await client.from("deleted_rows").select("row_id")
-            .eq("table_name", value: "saved_foods").execute().value
-        for g in gone {
-            let id = g.row_id
+        for id in gone {
             for meal in try context.fetch(FetchDescriptor<SavedMeal>(predicate: #Predicate { $0.id == id })) {
                 context.delete(meal)
             }
         }
         try context.save()
-        if !gone.isEmpty {
-            try await client.from("deleted_rows").delete(returning: .minimal)
-                .eq("table_name", value: "saved_foods").in("row_id", values: gone.map(\.row_id.uuidString))
-                .execute()
-        }
+        try await clearDeletedRows(goneIDs)
         return remote.count + gone.count
     }
 
@@ -306,7 +310,6 @@ final class CloudSync {
     /// el equipo extra de un ejercicio siguen como estaban. Devuelve cuántas filas trajo.
     private func pullTraining(_ context: ModelContext) async throws -> Int {
         guard let client else { return 0 }
-        struct Gone: Decodable { let table_name: String, row_id: UUID }
         struct RemoteExercise: Decodable {
             let id: UUID, name: String, aliases: [String], kind: String?, equipment: String?
             let muscles: AnyJSON?, is_compound: Bool?, notes: String?
@@ -323,15 +326,14 @@ final class CloudSync {
             let set_style: String?, eccentric_mode: String?, planned_rest_seconds: Int?
         }
         // Todo se lee antes de tocar nada: si falla la red, no queda a medias.
-        let gone: [Gone] = try await client.from("deleted_rows").select("table_name,row_id")
-            .in("table_name", values: ["exercises", "workouts", "workout_sets"]).execute().value
+        let goneIDs = try await deletedRows(["exercises", "workouts", "workout_sets"])
         let remoteExercises: [RemoteExercise] = try await client.from("exercises").select()
             .eq("origin", value: "claude").execute().value
         let remoteWorkouts: [RemoteWorkout] = try await client.from("workouts").select()
             .eq("origin", value: "claude").execute().value
         let remoteSets: [RemoteSet] = try await client.from("workout_sets").select()
             .eq("origin", value: "claude").execute().value
-        guard !(gone.isEmpty && remoteExercises.isEmpty && remoteWorkouts.isEmpty && remoteSets.isEmpty) else { return 0 }
+        guard !(goneIDs.isEmpty && remoteExercises.isEmpty && remoteWorkouts.isEmpty && remoteSets.isEmpty) else { return 0 }
 
         // Fuerza la subida: así la fila pasa a 'app' y no vuelve a bajar.
         func resend(_ table: String, _ id: UUID) {
@@ -339,7 +341,6 @@ final class CloudSync {
         }
 
         // 1) Borrados, antes que las altas: una fila borrada y vuelta a crear debe quedar.
-        let goneIDs = Dictionary(grouping: gone, by: \.table_name).mapValues { Set($0.map(\.row_id)) }
         for set in try context.fetch(FetchDescriptor<WorkoutSetEntry>())
         where goneIDs["workout_sets"]?.contains(set.id) == true { context.delete(set) }
         for workout in try context.fetch(FetchDescriptor<Workout>())
@@ -455,13 +456,8 @@ final class CloudSync {
         for batch in duplicates.map(\.uuidString).chunked(100) {
             try await client.from("exercises").delete(returning: .minimal).in("id", values: batch).execute()
         }
-        for (table, ids) in goneIDs {
-            for batch in ids.map(\.uuidString).chunked(100) {
-                try await client.from("deleted_rows").delete(returning: .minimal)
-                    .eq("table_name", value: table).in("row_id", values: batch).execute()
-            }
-        }
-        return gone.count + remoteExercises.count + remoteWorkouts.count + pulledSets
+        try await clearDeletedRows(goneIDs)
+        return goneIDs.values.map(\.count).reduce(0, +) + remoteExercises.count + remoteWorkouts.count + pulledSets
     }
 
     /// Suplementos, tomas, rutina de piel, días de piel y analíticas que Claude
@@ -471,14 +467,13 @@ final class CloudSync {
         guard let client else { return 0 }
         let tables = ["supplements", "supplement_intakes", "skin_routine_steps", "skin_day_logs",
                       "lab_panels", "lab_results"]
-        struct Gone: Decodable { let table_name: String, row_id: UUID }
         struct RemoteSupplement: Decodable {
             let id: UUID, name: String, dose: String?, time_of_day: String?, cadence: String?
             let purpose: String?, note: String?, active: Bool, started_on: String?, stopped_on: String?
             let sort_order: Int, created_at: Date
         }
         struct RemoteIntake: Decodable {
-            let id: UUID, supplement_id: UUID, taken_at: Date, day: String
+            let id: UUID, supplement_id: UUID, taken_at: Date, day: String, units: Int?
         }
         struct RemoteStep: Decodable {
             let id: UUID, zone: String, time_of_day: String, sort_order: Int, step_name: String
@@ -502,15 +497,14 @@ final class CloudSync {
             try await client.from(table).select().eq("origin", value: "claude").execute().value
         }
         // Todo se lee antes de tocar nada: si falla la red, no queda a medias.
-        let gone: [Gone] = try await client.from("deleted_rows").select("table_name,row_id")
-            .in("table_name", values: tables).execute().value
+        let goneIDs = try await deletedRows(tables)
         let supplements: [RemoteSupplement] = try await claude("supplements")
         let intakes: [RemoteIntake] = try await claude("supplement_intakes")
         let steps: [RemoteStep] = try await claude("skin_routine_steps")
         let skinDays: [RemoteSkinDay] = try await claude("skin_day_logs")
         let panels: [RemotePanel] = try await claude("lab_panels")
         let results: [RemoteResult] = try await claude("lab_results")
-        let pulled = gone.count + supplements.count + intakes.count + steps.count + skinDays.count
+        let pulled = goneIDs.values.map(\.count).reduce(0, +) + supplements.count + intakes.count + steps.count + skinDays.count
             + panels.count + results.count
         guard pulled > 0 else { return 0 }
 
@@ -523,7 +517,6 @@ final class CloudSync {
         }
 
         // 1) Borrados, antes que las altas: una fila borrada y vuelta a crear debe quedar.
-        let goneIDs = Dictionary(grouping: gone, by: \.table_name).mapValues { Set($0.map(\.row_id)) }
         func isGone(_ table: String, _ id: UUID) -> Bool { goneIDs[table]?.contains(id) == true }
         for s in try context.fetch(FetchDescriptor<Supplement>()) where isGone("supplements", s.id) { context.delete(s) }
         for i in try context.fetch(FetchDescriptor<SupplementIntake>()) where isGone("supplement_intakes", i.id) { context.delete(i) }
@@ -576,6 +569,7 @@ final class CloudSync {
             i.supplementID = r.supplement_id
             i.dayKey = r.day
             i.takenAt = r.taken_at
+            i.units = r.units
             resend("supplement_intakes", r.id)
         }
 
@@ -682,13 +676,29 @@ final class CloudSync {
         for batch in strayResults.map(\.uuidString).chunked(100) {
             try await client.from("lab_results").delete(returning: .minimal).in("id", values: batch).execute()
         }
+        try await clearDeletedRows(goneIDs)
+        return pulled - results.count + pulledResults
+    }
+
+    /// Ids que Claude borró en Supabase (`deleted_rows`), por tabla. Cada `pull*` lee
+    /// solo sus tablas y las limpia con `clearDeletedRows` cuando ya las aplicó: si
+    /// falla o se salta (iPhone bloqueado), sus borrados siguen allí para la próxima.
+    private func deletedRows(_ tables: [String]) async throws -> [String: Set<UUID>] {
+        guard let client else { return [:] }
+        struct Gone: Decodable { let table_name: String, row_id: UUID }
+        let gone: [Gone] = try await client.from("deleted_rows").select("table_name,row_id")
+            .in("table_name", values: tables).execute().value
+        return Dictionary(grouping: gone, by: \.table_name).mapValues { Set($0.map(\.row_id)) }
+    }
+
+    private func clearDeletedRows(_ goneIDs: [String: Set<UUID>]) async throws {
+        guard let client else { return }
         for (table, ids) in goneIDs {
             for batch in ids.map(\.uuidString).chunked(100) {
                 try await client.from("deleted_rows").delete(returning: .minimal)
                     .eq("table_name", value: table).in("row_id", values: batch).execute()
             }
         }
-        return pulled - results.count + pulledResults
     }
 
     /// JSON de Supabase como tipo de la app; nil si está vacío o no encaja.
@@ -758,6 +768,7 @@ final class CloudSync {
         // la clave foránea las rechazaría y tumbaría el lote entero.
         await send("supplement_intakes", intakes.filter { supplementIDs.contains($0.supplementID) }.map { i in [
             "id": j(i.id), "supplement_id": j(i.supplementID), "taken_at": j(i.takenAt), "day": j(i.dayKey),
+            "units": j(i.units),
         ] })
 
         let exercises = try all(GymExercise.self)
@@ -868,8 +879,45 @@ final class CloudSync {
             try await push("health:bp", "health_samples", rows)
         }
 
-        // Pasos y sueño son totales por día (Salud junta iPhone y reloj sin contar
-        // dos veces). La primera vez, todo el histórico; después, el último mes.
+        problems += await pushDailyTotals()
+        await attempt("Medicación") { try await pushMedications() }
+        return problems
+    }
+
+    /// Aviso de Salud (también con la app en segundo plano): sube solo los totales
+    /// del día, como mucho cada 30 minutos, para que Supabase tenga la energía
+    /// activa al día sin abrir la app.
+    func syncDailyTotalsFromObserver() async {
+        guard client?.auth.currentUser != nil, !isSyncing,
+              UIApplication.shared.isProtectedDataAvailable,
+              lastDailyTotalsAt.map({ Date.now.timeIntervalSince($0) > 1800 }) ?? true else { return }
+        isSyncing = true
+        defer { isSyncing = false }
+        lastDailyTotalsAt = .now
+        let problems = await pushDailyTotals()
+        saveState()
+        if !problems.isEmpty { lastError = problems.joined(separator: "\n") }
+    }
+
+    @ObservationIgnored private var lastDailyTotalsAt: Date?
+
+    /// Pasos, sueño y energía son totales por día (Salud junta iPhone y reloj sin
+    /// contar dos veces). La primera vez, todo el histórico; después, el último mes.
+    private func pushDailyTotals() async -> [String] {
+        let hk = HealthKitService.shared
+        var problems: [String] = []
+        func attempt(_ label: String, _ work: () async throws -> Void) async {
+            do { try await work() } catch { problems.append("\(label): \(error.localizedDescription)") }
+        }
+        await attempt("Energía") {
+            let days = sent["health:energy"] == nil ? 3650 : 31
+            let rows = try await hk.fetchDailyEnergy(daysBack: days).flatMap { day, e -> [Row] in
+                [("active_kcal", e.active), ("resting_kcal", e.resting)]
+                    .filter { $0.1 > 0 }
+                    .map { dailyRow($0.0, day: day, value: Double($0.1), unit: "kcal") }
+            }
+            try await push("health:energy", "health_samples", rows, mirrorDeletes: false)
+        }
         await attempt("Pasos") {
             let days = sent["health:steps"] == nil ? 3650 : 31
             let rows = try await hk.fetchDailySteps(daysBack: days).filter { $0.value > 0 }.map { day, steps -> Row in
@@ -884,8 +932,6 @@ final class CloudSync {
             }
             try await push("health:sleep", "health_samples", rows, mirrorDeletes: false)
         }
-
-        await attempt("Medicación") { try await pushMedications() }
         return problems
     }
 
@@ -950,34 +996,25 @@ final class CloudSync {
         try await push(table, table, rows, mirrorDeletes: mirrorDeletes)
     }
 
-    /// Upsert de las filas nuevas o cambiadas y borrado de las que ya no están.
-    /// `group` separa lo que comparte tabla (cada métrica de `health_samples`).
+    /// Upsert de las filas nuevas o cambiadas y borrado de las que ya no están
+    /// (reglas y freno de borrado en `SyncPlan`). `group` separa lo que comparte
+    /// tabla (cada métrica de `health_samples`).
     private func push(_ group: String, _ table: String, _ rows: [Row], mirrorDeletes: Bool = true) async throws {
         guard let client else { return }
-        let old = sent[group] ?? [:]
-        var now: [String: String] = [:]
-        var changed: [Row] = []
-        for row in rows {
-            guard let id = Self.key(row["id"]) else { continue }
-            let hash = Self.fingerprint(row)
-            now[id] = hash
-            if old[id] != hash { changed.append(row) }
+        var byID: [String: Row] = [:]
+        let keyed: [(id: String, hash: String)] = rows.compactMap { row in
+            guard let id = Self.key(row["id"]) else { return nil }
+            byID[id] = row
+            return (id, Self.fingerprint(row))
         }
-        for batch in changed.chunked(500) {
+        let plan = SyncPlan.plan(old: sent[group] ?? [:], rows: keyed, mirrorDeletes: mirrorDeletes)
+        for batch in plan.changed.compactMap({ byID[$0] }).chunked(500) {
             try await client.from(table).upsert(batch, returning: .minimal).execute()
         }
-        var gone = old.keys.filter { now[$0] == nil }
-        // Si desaparece de golpe mucho (almacén apartado tras una migración fallida,
-        // permiso de Salud retirado), no se borra nada allí: es más probable un
-        // fallo que un borrado de verdad. Se quedan apuntados por si vuelven.
-        if !mirrorDeletes || rows.isEmpty || gone.count > max(10, old.count / 4) {
-            for id in gone { now[id] = old[id] }
-            gone = []
-        }
-        for batch in gone.chunked(100) {
+        for batch in plan.gone.chunked(100) {
             try await client.from(table).delete(returning: .minimal).in("id", values: batch).execute()
         }
-        sent[group] = now
+        sent[group] = plan.sent
     }
 
     private func saveState() {
@@ -998,12 +1035,7 @@ final class CloudSync {
         return SHA256.hash(data: data).prefix(12).map { String(format: "%02x", $0) }.joined()
     }
 
-    /// UUID estable para filas que no tienen uno propio (totales diarios, resultados de analítica).
-    static func stableID(_ text: String) -> String {
-        let hex = SHA256.hash(data: Data(text.utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
-        let c = Array(hex)
-        return [c[0..<8], c[8..<12], c[12..<16], c[16..<20], c[20..<32]].map { String($0) }.joined(separator: "-")
-    }
+    static func stableID(_ text: String) -> String { SyncPlan.stableID(text) }
 
     private static func key(_ value: AnyJSON?) -> String? {
         switch value {

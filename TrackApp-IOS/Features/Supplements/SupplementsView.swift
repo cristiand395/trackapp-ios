@@ -41,7 +41,7 @@ struct SupplementsView: View {
     }
 
     var body: some View {
-        let today = FoodTotalsStore.dayKey(Date())
+        let today = DayKey.string(Date())
         let taken = Set(intakes.filter { $0.dayKey == today }.map(\.supplementID))
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -172,11 +172,11 @@ struct SupplementsView: View {
         var day = cal.startOfDay(for: Date())
         var streak = 0
         // Si hoy aún no está completo se empieza a contar desde ayer.
-        if (byDay[FoodTotalsStore.dayKey(day)]?.count ?? 0) < ids.count {
+        if (byDay[DayKey.string(day)]?.count ?? 0) < ids.count {
             guard let yesterday = cal.date(byAdding: .day, value: -1, to: day) else { return 0 }
             day = yesterday
         }
-        while (byDay[FoodTotalsStore.dayKey(day)]?.count ?? 0) >= ids.count {
+        while (byDay[DayKey.string(day)]?.count ?? 0) >= ids.count {
             streak += 1
             guard let prev = cal.date(byAdding: .day, value: -1, to: day) else { break }
             day = prev
@@ -351,7 +351,7 @@ struct SupplementsView: View {
     // MARK: - Acciones
 
     private func toggle(_ supp: Supplement) {
-        let key = FoodTotalsStore.dayKey(Date())
+        let key = DayKey.string(Date())
         if let existing = intakes.first(where: { $0.supplementID == supp.id && $0.dayKey == key }) {
             context.delete(existing)
         } else {

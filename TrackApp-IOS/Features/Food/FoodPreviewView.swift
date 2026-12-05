@@ -65,6 +65,9 @@ struct FoodPreviewView: View {
             // 3b. Avisos de datos sospechosos (match USDA erróneo, kcal a 0…)
             sanityWarnings
 
+            // 3b'. Preparación dudosa: pregunta cuál es (pechuga a la plancha o empanada…).
+            variantPicker
+
             // 3c. Nota del análisis (p. ej. divergencia con el total de la receta).
             if let note = draft.analysisNote {
                 HStack(alignment: .top, spacing: 8) {
@@ -400,6 +403,39 @@ struct FoodPreviewView: View {
     }
 
     /// Re-consulta USDA para el ítem sospechoso y sustituye sus macros.
+    @ViewBuilder
+    private var variantPicker: some View {
+        let pending = draft.items.filter { (draft.variants[$0.id]?.count ?? 0) > 1 }
+        if !pending.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("¿CÓMO ESTABA?")
+                    .font(.body(11, weight: .semibold)).tracking(0.8)
+                    .foregroundStyle(Color.mutedForeground)
+                ForEach(pending) { item in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("\(item.name.capitalizedFirst) · \(item.weightG) g")
+                            .font(.body(13, weight: .medium))
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(Array((draft.variants[item.id] ?? []).enumerated()), id: \.offset) { index, variant in
+                                    Button(variant.label) {
+                                        draft.applyVariant(index, to: item.id)
+                                        weightEditBase[item.id] = nil // nueva densidad de referencia
+                                    }
+                                    .buttonStyle(ChipButtonStyle(selected: draft.chosenVariant[item.id] == index))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.card, in: .rect(cornerRadius: Radius.base))
+            .overlay(RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.hairline))
+        }
+    }
+
     private func recalcItem(_ item: FoodBreakdownItem) {
         guard !recalcing.contains(item.id) else { return }
         recalcing.insert(item.id)
@@ -676,10 +712,15 @@ struct FoodPreviewView: View {
         // Escribir la nutrición en Salud (§13). Al editar, reemplaza las muestras previas.
         let isEditing = editing != nil
         Task {
-            if isEditing { await HealthKitService.shared.deleteNutrition(foodLogID: targetID) }
-            await HealthKitService.shared.saveNutrition(
-                foodLogID: targetID, loggedAt: targetLoggedAt, kcal: t.kcal,
-                proteinG: t.proteinG, carbsG: t.carbsG, fatG: t.fatG, fiberG: t.fiberG)
+            if isEditing {
+                await HealthKitService.shared.replaceNutrition(
+                    foodLogID: targetID, loggedAt: targetLoggedAt, kcal: t.kcal,
+                    proteinG: t.proteinG, carbsG: t.carbsG, fatG: t.fatG, fiberG: t.fiberG)
+            } else {
+                await HealthKitService.shared.saveNutrition(
+                    foodLogID: targetID, loggedAt: targetLoggedAt, kcal: t.kcal,
+                    proteinG: t.proteinG, carbsG: t.carbsG, fatG: t.fatG, fiberG: t.fiberG)
+            }
             await foodTotals.refreshToday()
             await foodTotals.refreshRecent(daysBack: 90)
         }

@@ -10,6 +10,7 @@ xcrun swiftc \
   TrackApp-IOS/Domain/Recommendations.swift \
   TrackApp-IOS/Domain/NutritionTargets.swift \
   TrackApp-IOS/Domain/AdaptiveGoal.swift \
+  TrackApp-IOS/Domain/BodyFat.swift \
   TrackApp-IOS/Domain/TrendFilter.swift \
   TrackApp-IOS/Domain/WeightTrend.swift \
   TrackApp-IOS/Domain/WaistTrend.swift \

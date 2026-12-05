@@ -99,7 +99,16 @@ extension WatchStore: WCSessionDelegate {
         Task { @MainActor in self.apply(data: data, rest: rest) }
     }
 
+    /// Si el envío falla, la sesión vuelve como «Sesión a medias» (su copia local
+    /// ya se borró al enviarla): así se puede reenviar en vez de perderla.
     nonisolated func session(_ session: WCSession, didFinish userInfoTransfer: WCSessionUserInfoTransfer, error: Error?) {
-        Task { @MainActor in self.refreshPending() }
+        let failed = error != nil ? userInfoTransfer.userInfo[WatchMessage.resultKey] as? Data : nil
+        Task { @MainActor in
+            self.refreshPending()
+            if let result = WatchMessage.decode(WatchSessionResult.self, from: failed) {
+                self.leftover = result
+                self.saveInProgress(result)
+            }
+        }
     }
 }

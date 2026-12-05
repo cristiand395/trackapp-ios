@@ -8,18 +8,10 @@
 
 import Foundation
 
-/// Macros por 100 g de un alimento (USDA).
-struct USDANutrition: Sendable {
-    var kcal: Double
-    var proteinG: Double
-    var carbsG: Double
-    var fatG: Double
-    var fiberG: Double = 0
-}
-
 actor USDAClient {
     let apiKey: String
-    private var cache: [String: (date: Date, value: USDANutrition?)] = [:]
+    /// Candidatos por consulta, del mejor al peor (vacío = no existe).
+    private var cache: [String: (date: Date, candidates: [USDANutrition])] = [:]
     private let ttl: TimeInterval = 24 * 60 * 60
 
     init(apiKey: String) { self.apiKey = apiKey }
@@ -39,26 +31,28 @@ actor USDAClient {
         return client
     }
 
-    /// Macros por 100 g del mejor resultado. nil si no hay resultado o hay error
-    /// (el ítem quedará a 0 y el usuario lo corrige a mano, §10.4).
-    func nutrition(for query: String, now: Date = Date()) async -> USDANutrition? {
+    /// Macros por 100 g del mejor resultado posible. Con `expected` (estimación
+    /// de Gemini), solo vale un candidato que se le parezca; si ninguno, vale la
+    /// estimación (`NutritionMatch`). nil si no hay nada (el ítem queda a 0 y el
+    /// aviso del preview pide corregirlo, §10.4).
+    func nutrition(for query: String, expected: USDANutrition? = nil, now: Date = Date()) async -> USDANutrition? {
         let key = query.lowercased()
+        let candidates: [USDANutrition]
         if let cached = cache[key], now.timeIntervalSince(cached.date) < ttl {
-            return cached.value
+            candidates = cached.candidates
+        } else {
+            switch await fetch(query) {
+            case .values(let list):
+                cache[key] = (now, list)   // vacío = "no existe", también cacheable
+                candidates = list
+            case .transportError:
+                candidates = []            // error de red: NO cachear, reintentar luego
+            }
         }
-        switch await fetch(query) {
-        case .value(let v):
-            cache[key] = (now, v)
-            return v
-        case .notFound:
-            cache[key] = (now, nil)   // "no existe" sí es cacheable
-            return nil
-        case .transportError:
-            return nil                // error de red: NO cachear, reintentar luego
-        }
+        return NutritionMatch.choose(candidates: candidates, expected: expected)
     }
 
-    private enum FetchOutcome { case value(USDANutrition), notFound, transportError }
+    private enum FetchOutcome { case values([USDANutrition]), transportError }
 
     private func fetch(_ query: String) async -> FetchOutcome {
         var comps = URLComponents(string: "https://api.nal.usda.gov/fdc/v1/foods/search")!
@@ -74,9 +68,14 @@ actor USDAClient {
             let (data, response) = try await URLSession.shared.data(from: url)
             guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return .transportError }
             let decoded = try JSONDecoder().decode(SearchResponse.self, from: data)
-            guard let foods = decoded.foods, !foods.isEmpty,
-                  let best = Self.bestMatch(query: query, foods: foods) else { return .notFound }
-            let nutrients = best.foodNutrients ?? []
+            return .values(Self.ranked(query: query, foods: decoded.foods ?? []).map(Self.nutrition))
+        } catch {
+            return .transportError
+        }
+    }
+
+    private static func nutrition(of food: SearchResponse.Food) -> USDANutrition {
+            let nutrients = food.foodNutrients ?? []
 
             // Devuelve el primer código con valor > 0 (los alimentos "Foundation" y
             // "SR Legacy" usan códigos de energía distintos).
@@ -95,16 +94,13 @@ actor USDAClient {
             // Si USDA no la trae, se deriva de los macros (4/4/9) para no dejarla en 0.
             var kcal = value(1008, 2048, 2047)
             if kcal == 0 { kcal = 4 * protein + 4 * carbs + 9 * fat }
-            return .value(USDANutrition(kcal: kcal, proteinG: protein, carbsG: carbs, fatG: fat, fiberG: fiber))
-        } catch {
-            return .transportError
-        }
+            return USDANutrition(kcal: kcal, proteinG: protein, carbsG: carbs, fatG: fat, fiberG: fiber)
     }
 
-    /// Elige el mejor candidato: premia el solapamiento de palabras con la consulta y
+    /// Ordena los candidatos, del mejor al peor: premia el solapamiento de palabras con la consulta y
     /// penaliza formas que suelen ser malos matches (aceite, seco, en polvo, zumo…),
     /// salvo que la propia consulta las pida. Evita casos como "avocado" → "Oil, avocado".
-    static func bestMatch(query: String, foods: [SearchResponse.Food]) -> SearchResponse.Food? {
+    static func ranked(query: String, foods: [SearchResponse.Food]) -> [SearchResponse.Food] {
         func words(_ s: String) -> Set<String> {
             Set(s.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init))
         }
@@ -127,8 +123,8 @@ actor USDAClient {
             return s
         }
         return foods.enumerated()
-            .max(by: { score($0.element, $0.offset) < score($1.element, $1.offset) })?
-            .element
+            .sorted { score($0.element, $0.offset) > score($1.element, $1.offset) }
+            .map(\.element)
     }
 
     struct SearchResponse: Decodable {

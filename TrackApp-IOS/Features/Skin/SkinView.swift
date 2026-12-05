@@ -23,6 +23,10 @@ struct SkinView: View {
     @State private var day = Calendar.current.startOfDay(for: .now)
     @State private var showEditor = false
     @State private var showExtras = false
+    @State private var showPhotos = false
+    @State private var capturePhotos = false
+    /// Días desde la última sesión de fotos; nil = ninguna.
+    @State private var photoAge: Int?
 
     private let cal = Calendar.current
     /// Días hacia atrás que miran el calendario de cada producto y la tira.
@@ -48,6 +52,7 @@ struct SkinView: View {
                 dayStrip(byDay: byDay)
                 block(.am, steps: am, plan: plan)
                 block(.pm, steps: pm, plan: plan)
+                photoCard
             }
             .frame(maxWidth: Metrics.contentMaxWidth)
             .frame(maxWidth: .infinity, alignment: .center)
@@ -58,7 +63,13 @@ struct SkinView: View {
         .screenBackground()
         .navigationDestination(isPresented: $showEditor) { SkinRoutineEditor() }
         .navigationDestination(isPresented: $showExtras) { SkinExtrasView() }
+        .navigationDestination(isPresented: $showPhotos) { SkinPhotosView() }
+        .fullScreenCover(isPresented: $capturePhotos, onDismiss: refreshPhotoAge) {
+            SkinPhotoCaptureView(day: DayKey.string(.now))
+        }
         .onAppear(perform: setup)
+        .onAppear(perform: refreshPhotoAge)
+        .onChange(of: showPhotos) { _, open in if !open { refreshPhotoAge() } }
     }
 
     // MARK: - Cabecera
@@ -106,7 +117,7 @@ struct SkinView: View {
         return HStack(spacing: 4) {
             ForEach(days, id: \.self) { d in
                 let selected = cal.isDate(d, inSameDayAs: day)
-                let count = byDay[FoodTotalsStore.dayKey(d)]?.count ?? 0
+                let count = byDay[DayKey.string(d)]?.count ?? 0
                 Button { withAnimation(.snappy(duration: 0.2)) { day = d } } label: {
                     VStack(spacing: 3) {
                         Text(d.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "es_ES")))
@@ -141,7 +152,7 @@ struct SkinView: View {
         var daysAgo: [String: [Int]] = [:]
         for n in 0...Self.historyDays {
             guard let d = cal.date(byAdding: .day, value: -n, to: day) else { continue }
-            for entry in byDay[FoodTotalsStore.dayKey(d)] ?? [] {
+            for entry in byDay[DayKey.string(d)] ?? [] {
                 daysAgo["\(entry.time)|\(entry.step)", default: []].append(n)
             }
         }
@@ -188,44 +199,11 @@ struct SkinView: View {
     }
 
     private func productButton(_ step: SkinRoutineStep, time: RoutineTime, status: SkinSchedule.Status) -> some View {
-        let done = status == .done
-        let resting = status != .done && status != .due
-        return Button {
+        CheckTile(icon: Self.icon(for: step), title: step.product,
+                  subtitle: "\(step.stepName) · \(statusText(step, status: status))",
+                  done: status == .done, dimmed: status != .done && status != .due) {
             toggle(SkinApplication(time: time.rawValue, step: step.stepName, product: step.product))
-        } label: {
-            HStack(spacing: 12) {
-                // Hueco para la foto del producto (de momento, un icono por tipo).
-                Image(systemName: Self.icon(for: step))
-                    .font(.body(20))
-                    .foregroundStyle(done ? Color.protein : Color.brand)
-                    .frame(width: 44, height: 44)
-                    .background((done ? Color.protein : Color.brand).opacity(0.12), in: .rect(cornerRadius: 12))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(step.product)
-                        .font(.body(16, weight: .semibold))
-                        .foregroundStyle(Color.appForeground)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                    Text("\(step.stepName) · \(statusText(step, status: status))")
-                        .font(.body(12))
-                        .foregroundStyle(resting ? Color.mutedForeground : (done ? Color.protein : Color.brandText))
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 6)
-                Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                    .font(.body(28))
-                    .foregroundStyle(done ? Color.protein : Color.mutedForeground.opacity(0.6))
-            }
-            .padding(10)
-            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-            .background(done ? Color.protein.opacity(0.10) : Color.card, in: .rect(cornerRadius: Radius.card))
-            .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(done ? Color.protein.opacity(0.4) : Color.hairline))
-            .opacity(resting ? 0.55 : 1)
-            .contentShape(.rect(cornerRadius: Radius.card))
         }
-        .buttonStyle(.plain)
-        .sensoryFeedback(.selection, trigger: done)
-        .accessibilityAddTraits(done ? .isSelected : [])
     }
 
     private func statusText(_ step: SkinRoutineStep, status: SkinSchedule.Status) -> String {
@@ -247,10 +225,38 @@ struct SkinView: View {
         return "drop.fill"
     }
 
+    // MARK: - Fotos
+
+    private func refreshPhotoAge() { photoAge = SkinPhotoStore.daysSinceLast() }
+
+    /// Sesión de fotos cada 2 semanas: mismo encuadre gracias a la silueta.
+    private var photoCard: some View {
+        let due = photoAge.map { $0 >= SkinPhotoStore.intervalDays } ?? true
+        let subtitle: String = switch photoAge {
+        case nil: "Primera sesión: cinco ángulos con silueta guía"
+        case 0: "Hechas hoy"
+        case let n? where n >= SkinPhotoStore.intervalDays: "Toca hoy · última hace \(n) días"
+        case let n?: "Próxima en \(SkinPhotoStore.intervalDays - n) días · última hace \(n)"
+        }
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "camera.fill").foregroundStyle(Color.brand)
+                Text("Fotos").font(.body(17, weight: .semibold)).foregroundStyle(Color.appForeground)
+                Spacer()
+                Button("Ver y comparar") { showPhotos = true }
+                    .font(.body(14, weight: .semibold)).foregroundStyle(Color.brandText)
+            }
+            CheckTile(icon: "person.crop.square.badge.camera", title: "Hacer fotos", subtitle: subtitle,
+                      done: photoAge == 0, dimmed: !due) {
+                capturePhotos = true
+            }
+        }
+    }
+
     // MARK: - Marcar
 
     private func toggle(_ entry: SkinApplication) {
-        let key = FoodTotalsStore.dayKey(day)
+        let key = DayKey.string(day)
         let log: SkinDayLog
         if let existing = logs.first(where: { $0.day == key }) {
             log = existing

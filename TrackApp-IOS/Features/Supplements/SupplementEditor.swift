@@ -11,16 +11,33 @@ import SwiftData
 
 struct SupplementEditor: View {
     @Bindable var supplement: Supplement
+    /// Día desde el que se abrió (Alimentación): permite apuntar cuántas se tomaron.
+    var day: Date? = nil
     var onDone: () -> Void
 
     @Environment(\.modelContext) private var context
     @State private var confirmDelete = false
     @State private var deleting = false
+    /// Unidades tomadas en `day` (0 = no tomado).
+    @State private var takenUnits = 0
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    if !supplement.imageURL.isEmpty {
+                        ProductThumb(url: supplement.imageURL, size: 200).frame(maxWidth: .infinity)
+                    }
+                    if let day, let planned = supplement.plannedUnits {
+                        dayCard(day, planned)
+                    }
+                    if let link = URL(string: supplement.productURL), !supplement.productURL.isEmpty {
+                        Link(destination: link) {
+                            Label("Ver el producto en la tienda", systemImage: "safari")
+                                .font(.body(13, weight: .medium)).foregroundStyle(Color.brandText)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
                     field("Nombre") {
                         TextField("Magnesio bisglicinato", text: $supplement.name)
                             .font(.body(15, weight: .medium))
@@ -73,6 +90,17 @@ struct SupplementEditor: View {
                             .font(.body(14)).lineLimit(2...6)
                     }
 
+                    field("Enlace del producto") {
+                        TextField("https://…", text: $supplement.productURL)
+                            .font(.body(13)).keyboardType(.URL)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    }
+                    field("URL de la foto") {
+                        TextField("https://…", text: $supplement.imageURL)
+                            .font(.body(12)).foregroundStyle(Color.mutedForeground)
+                            .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    }
+
                     Button(role: .destructive) { confirmDelete = true } label: {
                         Label("Eliminar suplemento", systemImage: "trash")
                             .frame(maxWidth: .infinity)
@@ -114,6 +142,54 @@ struct SupplementEditor: View {
             context.delete(supplement)
             try? context.save()
         }
+    }
+
+    // MARK: - Toma del día
+
+    private func dayCard(_ day: Date, _ planned: (count: Int, unit: String)) -> some View {
+        Card {
+            VStack(alignment: .leading, spacing: 6) {
+                Text((Calendar.current.isDateInToday(day) ? "Toma de hoy"
+                      : "Toma del \(day.formatted(.dateTime.day().month(.wide)))").uppercased())
+                    .font(.body(11, weight: .semibold)).tracking(0.8)
+                    .foregroundStyle(Color.mutedForeground)
+                Stepper(value: Binding(get: { takenUnits }, set: { setTaken($0, day: day, planned: planned.count) }),
+                        in: 0...(planned.count + 2)) {
+                    Text(takenUnits == 0 ? "Sin tomar" : "\(takenUnits) de \(planned.count) \(planned.unit)")
+                        .font(.body(15, weight: .medium)).monospacedDigit()
+                        .foregroundStyle(takenUnits == 0 ? Color.mutedForeground
+                                         : (takenUnits < planned.count ? Color.carbs : Color.brandText))
+                }
+                Text("Si te quedaste corto (se acabó el bote), apunta las que tomaste. La pauta no cambia.")
+                    .font(.body(11)).foregroundStyle(Color.mutedForeground)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .onAppear { takenUnits = intake(on: day).map { $0.units ?? planned.count } ?? 0 }
+    }
+
+    private func intake(on day: Date) -> SupplementIntake? {
+        let key = DayKey.string(day), id = supplement.id
+        return try? context.fetch(FetchDescriptor<SupplementIntake>(
+            predicate: #Predicate { $0.supplementID == id && $0.dayKey == key })).first
+    }
+
+    private func setTaken(_ n: Int, day: Date, planned: Int) {
+        takenUnits = n
+        let existing = intake(on: day)
+        if n == 0 {
+            if let existing { context.delete(existing) }
+        } else if let existing {
+            existing.units = n == planned ? nil : n
+        } else {
+            // Un día pasado se apunta a mediodía de ese día, no a la hora actual.
+            let cal = Calendar.current
+            let at = cal.isDateInToday(day) ? Date.now : (cal.date(byAdding: .hour, value: 12, to: day) ?? day)
+            let new = SupplementIntake(supplementID: supplement.id, dayKey: DayKey.string(day), takenAt: at)
+            new.units = n == planned ? nil : n
+            context.insert(new)
+        }
+        try? context.save()
     }
 
     private func field<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {

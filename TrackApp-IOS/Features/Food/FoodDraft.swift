@@ -43,6 +43,10 @@ final class FoodDraft: Identifiable {
     var ingredients = ""
     /// La app añadió «(lácteo)» al nombre (prueba sin lácteos).
     var dairyMarked = false
+    /// Preparaciones posibles por ítem (pechuga a la plancha / empanada…), para
+    /// preguntar cuál es; `chosenVariant` = la aplicada (0 = la que eligió Gemini).
+    var variants: [UUID: [FoodVariant]] = [:]
+    var chosenVariant: [UUID: Int] = [:]
 
     init(name: String = "", items: [FoodBreakdownItem] = [], source: FoodSource = .manual,
          savedBase: [FoodBreakdownItem]? = nil, savedKind: SavedMealKind? = nil,
@@ -244,6 +248,31 @@ final class FoodDraft: Identifiable {
         return d
     }
 
+    /// Aplica una preparación al ítem conservando sus gramos.
+    func applyVariant(_ index: Int, to id: UUID) {
+        guard let list = variants[id], list.indices.contains(index),
+              let i = items.firstIndex(where: { $0.id == id }) else { return }
+        let v = list[index].per100
+        let ratio = Double(items[i].weightG) / 100
+        updateItem(i) {
+            $0.kcal = Int((v.kcal * ratio).rounded())
+            $0.proteinG = FoodMath.round1(v.proteinG * ratio)
+            $0.carbsG = FoodMath.round1(v.carbsG * ratio)
+            $0.fatG = FoodMath.round1(v.fatG * ratio)
+            $0.fiberG = FoodMath.round1(v.fiberG * ratio)
+        }
+        chosenVariant[id] = index
+    }
+
+    /// Variantes de Gemini por posición del ítem (el desglose sigue el orden del parse).
+    fileprivate func attachVariants(_ parse: MealParse) {
+        for (item, parsed) in zip(items, parse.items) {
+            guard let list = parsed.variants, list.count > 1 else { continue }
+            variants[item.id] = list.map { FoodVariant(label: $0.label, per100: $0.per100.nutrition) }
+            chosenVariant[item.id] = 0
+        }
+    }
+
     // MARK: - Lácteos (prueba sin lácteos del acné)
 
     /// Nombre, ingredientes y componentes mencionan leche como ingrediente.
@@ -295,6 +324,12 @@ enum NutritionRecalc {
     }
 }
 
+/// Una preparación posible de un ítem, con sus valores por 100 g.
+struct FoodVariant {
+    let label: String
+    let per100: USDANutrition
+}
+
 // MARK: - Analizador real (Gemini + USDA, §10.4)
 
 enum MealAnalyzer {
@@ -313,6 +348,7 @@ enum MealAnalyzer {
         let parse = try await gemini.analyzeText(text, savedMeals: descriptors)
         let items = await breakdown(from: parse, savedMeals: savedMeals)
         let draft = FoodDraft(name: parse.name, items: items, source: .text)
+        draft.attachVariants(parse)
         // Componentes guardados: sus ingredientes también cuentan.
         let savedIngredients = parse.items.compactMap { p in
             savedMeals.first { $0.name == p.saved_name }?.ingredients
@@ -329,6 +365,7 @@ enum MealAnalyzer {
         let parse = try await gemini.analyzePhoto(imageData: imageData, mimeType: mimeType, hint: hint)
         let items = await breakdown(from: parse)
         let draft = FoodDraft(name: parse.name, items: items, source: .photo)
+        draft.attachVariants(parse)
         draft.markDairy(parse.contains_dairy == true || draft.detectsDairy
                         || DairyCheck.containsMilk(hint ?? ""))
         return draft
@@ -410,6 +447,7 @@ enum MealAnalyzer {
                 }
                 let query = parsed.search_query ?? parsed.saved_name ?? ""
                 let weight = parsed.weight_g
+                let expected = parsed.per100?.nutrition
                 // MainActor: los tipos y helpers del módulo lo son por defecto; la
                 // consulta USDA suspende, así que las búsquedas siguen en paralelo.
                 group.addTask { @MainActor in
@@ -424,7 +462,9 @@ enum MealAnalyzer {
                             name: query, weightG: Int(weight.rounded()),
                             kcal: 0, proteinG: 0, carbsG: 0, fatG: 0, fiberG: 0))
                     }
-                    let nutrition = await usda?.nutrition(for: query)
+                    // USDA solo si se parece a la estimación de Gemini; sin clave
+                    // o sin red, la estimación (mejor que dejar el ítem a 0).
+                    let nutrition = await usda?.nutrition(for: query, expected: expected) ?? expected
                     let ratio = weight / 100
                     let bd = FoodBreakdownItem(
                         name: query,

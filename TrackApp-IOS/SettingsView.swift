@@ -79,37 +79,25 @@ struct SettingsView: View {
     /// %grasa de trabajo para los cálculos: media de BIA y Navy si existen ambos.
     private var workingFatPct: Double? { BodyFat.blended(bia: currentFatPct, navy: navyFatPct) }
 
-    /// Tendencia de cintura en cm/semana (para el guardarraíl del objetivo).
-    private var waistCmPerWeek: Double? {
-        WaistTrendMath.enginePerWeek(samples: health.waistSamples)
-    }
 
     private var rawAdaptive: AdaptiveMaintenance.Result? {
         AdaptiveMaintenance.best(kcalByDay: foodTotals.kcalByDay, weighIns: health.weighIns)
     }
 
+    /// El mismo cálculo que aplica la app, con lo que hay ahora en el formulario
+    /// (cuello, altura, peso y fecha objetivo) aunque aún no se haya guardado.
+    private var engine: (maintenance: MaintenanceResolution, target: GoalTarget)? {
+        AdaptiveGoal.current(
+            weighIns: health.weighIns, waistSamples: health.waistSamples,
+            kcalByDay: foodTotals.kcalByDay, healthTDEE: health.averageTDEE(),
+            stepsByDay: health.stepsByDay, neckCm: neckCmValue, heightCm: heightCmValue,
+            goalWeightKg: goalWeightKg, goalDate: useOptimalDate ? nil : goalDate)
+    }
     /// Fuente única de mantenimiento. Descarta automáticamente cualquier TDEE que
     /// quede por debajo del BMR calculado con la misma composición corporal.
-    private var maintenance: MaintenanceResolution? {
-        guard let w = currentWeightKg, let f = workingFatPct else { return nil }
-        return MaintenanceResolver.resolve(
-            weightKg: w, fatPct: f,
-            kcalByDay: foodTotals.kcalByDay, weighIns: health.weighIns,
-            healthTDEE: health.averageTDEE(), waistCmPerWeek: waistCmPerWeek,
-            stepsByDay: health.stepsByDay)
-    }
-
-    /// Objetivo por ritmo + guardarraíl de cintura. La tendencia observada no se
-    /// vuelve a aplicar: ya está incorporada si la fuente es adaptativa.
-    private var goalTarget: GoalTarget? {
-        guard let m = maintenance, let w = currentWeightKg else { return nil }
-        return AdaptiveGoal.compute(
-            maintenanceKcal: m.kcal,
-            weightKg: w,
-            goalWeightKg: goalWeightKg,
-            goalDate: useOptimalDate ? nil : goalDate,
-            waistCmPerWeek: waistCmPerWeek)
-    }
+    private var maintenance: MaintenanceResolution? { engine?.maintenance }
+    /// Objetivo por ritmo + guardarraíl de cintura.
+    private var goalTarget: GoalTarget? { engine?.target }
     private var appliedKcal: Int? { goalTarget?.kcal }
     private var appliedProtein: Int? { goalTarget?.proteinG }
 
@@ -668,7 +656,9 @@ struct SettingsView: View {
                     }
                 }
                 if let a = m.adaptive {
-                    Text("Mantenimiento adaptativo ≈ \(Fmt.int(a.maintenanceKcal)) kcal, con \(a.loggedDays - a.partialDaysIgnored) días completos de ingesta en \(a.windowDays / 7) semanas (media \(Fmt.int(a.avgIntakeKcal)) kcal) y tendencia de peso \(Fmt.signed(a.weeklyWeightChangeKg)) kg/sem." + (a.windowDays > AdaptiveMaintenance.windowDays ? " Usa 12 semanas porque en las últimas 4 faltan días o pesajes: reacciona más despacio." : ""))
+                    Text(a.shortWindowWeight.map { short in
+                        "Mantenimiento adaptativo ≈ \(Fmt.int(a.maintenanceKcal)) kcal: mezcla las últimas 4 semanas (\(Int((short * 100).rounded())) %) y las últimas 12 (\(Int(((1 - short) * 100).rounded())) %), cada una según lo fiable que es. Ingesta media \(Fmt.int(a.avgIntakeKcal)) kcal y tendencia de peso \(Fmt.signed(a.weeklyWeightChangeKg)) kg/sem."
+                    } ?? "Mantenimiento adaptativo ≈ \(Fmt.int(a.maintenanceKcal)) kcal, con \(a.loggedDays - a.partialDaysIgnored) días completos de ingesta en \(a.windowDays / 7) semanas (media \(Fmt.int(a.avgIntakeKcal)) kcal) y tendencia de peso \(Fmt.signed(a.weeklyWeightChangeKg)) kg/sem." + (a.windowDays > AdaptiveMaintenance.windowDays ? " Usa 12 semanas porque en las últimas 4 faltan días o pesajes: reacciona más despacio." : ""))
                         .font(.body(12))
                         .foregroundStyle(Color.brandText)
                     if a.nonFatGainIgnored {

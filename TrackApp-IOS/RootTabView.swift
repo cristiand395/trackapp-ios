@@ -3,13 +3,13 @@ import SwiftUI
 struct RootTabView: View {
     @Environment(AppRouter.self) private var router
     /// Cambia al pasar de día; fuerza recrear Alimentación y Piel para recomputar los registros del día.
-    @State private var dayID = FoodTotalsStore.dayKey(.now)
+    @State private var dayID = DayKey.string(.now)
 
     var body: some View {
         @Bindable var router = router
 
         TabView(selection: $router.selectedTab) {
-            // Tab 1: Alimentación — resumen del día, comidas y sus ajustes + coach de nutrición.
+            // Tab 1: Alimentación — resumen del día, comidas, suplementos y sus ajustes + coach de nutrición.
             Tab("Alimentación", systemImage: "fork.knife", value: AppTab.food) {
                 NavigationStack {
                     TodayView()
@@ -39,15 +39,7 @@ struct RootTabView: View {
                 .id(dayID)
             }
 
-            // Tab 4: Suplementos — los que tomo, los que quiero empezar y los dejados.
-            Tab("Suplementos", systemImage: "pills.fill", value: AppTab.supplements) {
-                NavigationStack {
-                    SupplementsView()
-                }
-                .id(dayID)
-            }
-
-            // Tab 5: Ajustes.
+            // Tab 4: Ajustes.
             Tab("Ajustes", systemImage: "gearshape.fill", value: AppTab.settings) {
                 NavigationStack {
                     SettingsView()
@@ -59,7 +51,7 @@ struct RootTabView: View {
         }
         .tint(Color.brand)
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
-            dayID = FoodTotalsStore.dayKey(.now)
+            dayID = DayKey.string(.now)
         }
     }
 }

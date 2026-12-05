@@ -79,7 +79,7 @@ enum NotificationManager {
                   fire > now else { continue }
             if offset == 0 && weighedToday { continue }
             let dc = cal.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
-            add(id: weighPrefix + FoodTotalsStore.dayKey(day),
+            add(id: weighPrefix + DayKey.string(day),
                 title: "Pésate al despertar",
                 body: "Después del baño y antes de comer o beber. La app usa la media de la semana, no el número de hoy.",
                 trigger: UNCalendarNotificationTrigger(dateMatching: dc, repeats: false),

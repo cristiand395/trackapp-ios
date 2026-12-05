@@ -22,28 +22,13 @@ enum GoalProjection {
                         kcalByDay: [String: Int], healthTDEE: Int?,
                         stepsByDay: [String: Int] = [:],
                         profile: UserProfile?, now: Date = Date()) -> Result {
-        if let w = weighIns.max(by: { $0.date < $1.date })?.weightKg {
-            let navy = BodyFat.navyMale(
-                waistCm: waistSamples.max(by: { $0.date < $1.date })?.cm,
-                neckCm: profile?.neckCm, heightCm: profile?.heightCm)
-            let bia = weighIns.max(by: { $0.date < $1.date })?.bodyFatPct
-            let waistPerWeek = WaistTrendMath.enginePerWeek(samples: waistSamples, now: now)
-            if let fat = BodyFat.blended(bia: bia, navy: navy),
-               let maintenance = MaintenanceResolver.resolve(
-                    weightKg: w, fatPct: fat,
-                    kcalByDay: kcalByDay, weighIns: weighIns,
-                    healthTDEE: healthTDEE, waistCmPerWeek: waistPerWeek,
-                    stepsByDay: stepsByDay, now: now) {
-                let t = AdaptiveGoal.compute(
-                    maintenanceKcal: maintenance.kcal,
-                    weightKg: w,
-                    goalWeightKg: profile?.goalWeightKg ?? w,
-                    goalDate: profile?.goalDate,
-                    waistCmPerWeek: waistPerWeek,
-                    now: now)
-                return Result(kcal: t.kcal, proteinG: t.proteinG,
-                              maintenanceSource: maintenance.source, isProjection: true)
-            }
+        if let r = AdaptiveGoal.current(
+            weighIns: weighIns, waistSamples: waistSamples, kcalByDay: kcalByDay,
+            healthTDEE: healthTDEE, stepsByDay: stepsByDay,
+            neckCm: profile?.neckCm, heightCm: profile?.heightCm,
+            goalWeightKg: profile?.goalWeightKg, goalDate: profile?.goalDate, now: now) {
+            return Result(kcal: r.target.kcal, proteinG: r.target.proteinG,
+                          maintenanceSource: r.maintenance.source, isProjection: true)
         }
         return Result(kcal: profile?.goalKcal ?? 2500,
                       proteinG: profile?.goalProteinG ?? 130,

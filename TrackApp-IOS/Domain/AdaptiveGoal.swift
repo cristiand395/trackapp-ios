@@ -169,3 +169,29 @@ enum AdaptiveGoal {
         )
     }
 }
+
+extension AdaptiveGoal {
+    /// El cálculo entero con los datos de hoy: último pesaje, %grasa (BIA + Navy),
+    /// tendencia de cintura, mantenimiento validado y objetivo por ritmo. Lo usan
+    /// Hoy, Ajustes, la actualización semanal, la exportación y
+    /// tools/replay-goal.sh: cambiarlo aquí lo cambia en todos. nil sin pesaje,
+    /// sin %grasa o sin mantenimiento fiable.
+    static func current(weighIns: [WeighIn], waistSamples: [WaistSample],
+                        kcalByDay: [String: Int], healthTDEE: Int?, stepsByDay: [String: Int],
+                        neckCm: Double?, heightCm: Double?, goalWeightKg: Double?, goalDate: Date?,
+                        now: Date = Date()) -> (maintenance: MaintenanceResolution, target: GoalTarget)? {
+        guard let latest = weighIns.max(by: { $0.date < $1.date }) else { return nil }
+        let navy = BodyFat.navyMale(waistCm: waistSamples.max(by: { $0.date < $1.date })?.cm,
+                                    neckCm: neckCm, heightCm: heightCm)
+        let waistPerWeek = WaistTrendMath.enginePerWeek(samples: waistSamples, now: now)
+        guard let fat = BodyFat.blended(bia: latest.bodyFatPct, navy: navy),
+              let m = MaintenanceResolver.resolve(
+                  weightKg: latest.weightKg, fatPct: fat, kcalByDay: kcalByDay, weighIns: weighIns,
+                  healthTDEE: healthTDEE, waistCmPerWeek: waistPerWeek, stepsByDay: stepsByDay, now: now)
+        else { return nil }
+        let t = compute(maintenanceKcal: m.kcal, weightKg: latest.weightKg,
+                        goalWeightKg: goalWeightKg ?? latest.weightKg, goalDate: goalDate,
+                        waistCmPerWeek: waistPerWeek, now: now)
+        return (m, t)
+    }
+}

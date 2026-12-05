@@ -63,7 +63,7 @@ struct SkinRoutineEditor: View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.body(13)).foregroundStyle(Color.carbs)
-            Text("**Máximo 1 exfoliante activo por noche.** Retinoide, tónico AHA y Exfoliante no se combinan: la irritación genera más manchas.")
+            Text("**Máximo 1 exfoliante activo por noche.** Retinoide, tónico AHA y el BHA no se combinan: la irritación genera más manchas.")
                 .font(.body(11)).foregroundStyle(Color.mutedForeground)
         }
         .padding(12)

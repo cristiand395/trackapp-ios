@@ -19,6 +19,21 @@ struct MealParse: Decodable {
         let search_query: String?   // término USDA (componentes sueltos)
         let saved_name: String?     // nombre EXACTO de una comida guardada del usuario
         let weight_g: Double
+        /// Valores típicos por 100 g según Gemini: filtro del resultado de USDA.
+        let per100: Per100?
+        /// Preparaciones posibles cuando no está claro cuál es (la primera = la elegida).
+        let variants: [Variant]?
+    }
+    struct Variant: Decodable {
+        let label: String
+        let per100: Per100
+    }
+    struct Per100: Decodable {
+        let kcal: Double, protein: Double, carbs: Double, fat: Double
+        let fiber: Double?
+        var nutrition: USDANutrition {
+            USDANutrition(kcal: kcal, proteinG: protein, carbsG: carbs, fatG: fat, fiberG: fiber ?? 0)
+        }
     }
 }
 
@@ -95,9 +110,12 @@ struct GeminiClient {
         let prompt = """
         You are a nutrition expert. Given a meal description in any language, identify each food component and estimate its weight in grams.
         Return ONLY valid JSON:
-        {"name":"nombre corto del plato en español (máx 40 caracteres)","items":[{"search_query":"english term for USDA search","saved_name":null,"weight_g":100}],"contains_dairy":false}
+        {"name":"nombre corto del plato en español (máx 40 caracteres)","items":[{"search_query":"english term for USDA search","saved_name":null,"weight_g":100,"per100":{"kcal":130,"protein":2.7,"carbs":28.2,"fat":0.3,"fiber":0.4},"variants":null}],"contains_dairy":false}
         \(savedBlock)
         Rules:
+        - per100: typical values per 100 g of that item AS EATEN (cooked rice ≈ 130 kcal, cooked chicken breast ≈ 165 kcal with 31 g protein and 0 carbs), from standard food tables (BEDCA, USDA). Omit it (null) for saved_name items.
+        - Rice, pasta, noodles, legumes, quinoa, couscous and oats in a dish are ALWAYS cooked as eaten (cooked white rice ≈ 130 kcal/100 g), never raw or dry, unless the text says "crudo", "en seco" or "sin cocinar" (porridge oats in the text = cooked weight unless grams of dry oats are given).
+        - variants: only when an item has common preparations whose kcal differ by more than ~15% and the text or photo does not make clear which one (e.g. chicken breast: "A la plancha" / "Empanada" / "Con piel"; egg: "Cocido" / "Frito"; potatoes: "Cocidas" / "Fritas"). 2-3 options with short Spanish labels and their per100; the FIRST is your pick and must match the item's per100. Never offer raw or dry variants for the cooked foods above. Otherwise null.
         - contains_dairy: true if any component has cow/goat/sheep milk or a milk derivative as an ingredient (milk, cheese, yogurt, kefir, cream, butter, whey, milk-based shakes or sauces like béchamel). Plant drinks and mere traces are false.
         - name: short Spanish meal name (e.g. "Huevos fritos con tostada", "Pollo a la plancha con arroz")
         - If a component matches a SAVED MEAL (any wording), output {"saved_name":"<exact name>","search_query":null,"weight_g":<grams eaten>}. "una ración"/"un <nombre>" → its full-portion grams from the list; "medio/media" → half; explicit grams → those. If the saved meal has no gram reference, use weight_g 0 for one full portion.
@@ -122,9 +140,12 @@ struct GeminiClient {
         You are a nutrition expert analyzing a meal photo. \(hintLine)
         First make a complete inventory: every distinct edible item visible — mains, sides, bread, sauces, dressings, visible cooking fat (oil/butter), toppings and caloric drinks. Then estimate each item's weight in grams from the photo, using visible size references for scale (a standard dinner plate is ~26 cm across, a fork ~19 cm, a spoon bowl ~4 cm wide) and the food's height/depth, not just the area it covers.
         Return ONLY valid JSON:
-        {"name":"nombre corto del plato en español (máx 40 caracteres)","items":[{"search_query":"english term for USDA search","weight_g":100}],"contains_dairy":false}
+        {"name":"nombre corto del plato en español (máx 40 caracteres)","items":[{"search_query":"english term for USDA search","weight_g":100,"per100":{"kcal":130,"protein":2.7,"carbs":28.2,"fat":0.3,"fiber":0.4},"variants":null}],"contains_dairy":false}
 
         Rules:
+        - per100: typical values per 100 g of that item AS EATEN (cooked rice ≈ 130 kcal, cooked chicken breast ≈ 165 kcal with 31 g protein and 0 carbs), from standard food tables (BEDCA, USDA). Omit it (null) for saved_name items.
+        - Rice, pasta, noodles, legumes, quinoa, couscous and oats in a dish are ALWAYS cooked as eaten (cooked white rice ≈ 130 kcal/100 g), never raw or dry, unless the text says "crudo", "en seco" or "sin cocinar" (porridge oats in the text = cooked weight unless grams of dry oats are given).
+        - variants: only when an item has common preparations whose kcal differ by more than ~15% and the text or photo does not make clear which one (e.g. chicken breast: "A la plancha" / "Empanada" / "Con piel"; egg: "Cocido" / "Frito"; potatoes: "Cocidas" / "Fritas"). 2-3 options with short Spanish labels and their per100; the FIRST is your pick and must match the item's per100. Never offer raw or dry variants for the cooked foods above. Otherwise null.
         - contains_dairy: true if any visible item (or the hint) has milk or a milk derivative as an ingredient (cheese, yogurt, cream, butter, milk-based sauce). Plant drinks are false.
         - name: short Spanish meal name (e.g. "Tortilla con ensalada", "Salmón con verduras")
         - Use English search terms for USDA FoodData Central

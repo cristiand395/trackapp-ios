@@ -16,7 +16,8 @@ enum WeeklyGoalUpdater {
     /// 2 = ventana larga de 12 semanas en el mantenimiento adaptativo.
     /// 3 = los días registrados a medias no entran en la ingesta media.
     /// 4 = tendencia de peso por Theil–Sen (un pesaje atípico ya no la mueve).
-    static let engineVersion = 4
+    /// 5 = mezcla de las ventanas de 4 y 12 semanas por varianza inversa.
+    static let engineVersion = 5
     private static let engineVersionKey = "goalEngineVersion"
 
     /// Aplica el objetivo si toca (nuevo ciclo semanal) y hay mantenimiento válido.
@@ -39,32 +40,16 @@ enum WeeklyGoalUpdater {
         let engineChanged = UserDefaults.standard.integer(forKey: engineVersionKey) < engineVersion
         let cycleIsDue = engineChanged || (profile.goalsUpdatedAt.map { $0 < boundary } ?? true)
 
-        guard let w = health.latestWeighIn?.weightKg else { return nil }
-
-        let navy = BodyFat.navyMale(
-            waistCm: health.waistSamples.max(by: { $0.date < $1.date })?.cm,
-            neckCm: profile.neckCm, heightCm: profile.heightCm)
-        guard let fat = BodyFat.blended(bia: health.latestWeighIn?.bodyFatPct, navy: navy) else { return nil }
-
-        let waistPerWeek = WaistTrendMath.enginePerWeek(samples: health.waistSamples, now: now)
-
-        guard let maintenance = MaintenanceResolver.resolve(
-            weightKg: w, fatPct: fat,
-            kcalByDay: foodTotals.kcalByDay, weighIns: health.weighIns,
-            healthTDEE: health.averageTDEE(), waistCmPerWeek: waistPerWeek,
-            stepsByDay: health.stepsByDay, now: now
+        guard let r = AdaptiveGoal.current(
+            weighIns: health.weighIns, waistSamples: health.waistSamples,
+            kcalByDay: foodTotals.kcalByDay, healthTDEE: health.averageTDEE(),
+            stepsByDay: health.stepsByDay, neckCm: profile.neckCm, heightCm: profile.heightCm,
+            goalWeightKg: profile.goalWeightKg, goalDate: profile.goalDate, now: now
         ) else { return nil }
-        let storedIsInvalid = profile.goalKcal.map { $0 < maintenance.bmr } ?? true
+        let storedIsInvalid = profile.goalKcal.map { $0 < r.maintenance.bmr } ?? true
         guard cycleIsDue || storedIsInvalid else { return nil }
 
-        let target = AdaptiveGoal.compute(
-            maintenanceKcal: maintenance.kcal,
-            weightKg: w,
-            goalWeightKg: profile.goalWeightKg ?? w,
-            goalDate: profile.goalDate,
-            waistCmPerWeek: waistPerWeek,
-            now: now)
-
+        let target = r.target
         profile.goalKcal = target.kcal
         profile.goalProteinG = target.proteinG
         profile.goalsUpdatedAt = now

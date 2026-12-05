@@ -28,7 +28,11 @@ trap power_off EXIT
 OUT="$(xcodebuild -project TrackApp-IOS.xcodeproj -scheme TrackApp-IOS \
   -destination "platform=iOS Simulator,id=$SIM" build 2>&1 || true)"
 echo "$OUT" | grep -q "BUILD SUCCEEDED" || { echo "$OUT" | grep -E "error:" | head -5; echo "✗ La compilación falló"; exit 1; }
-APP=$(find ~/Library/Developer/Xcode/DerivedData -name "TrackApp-IOS.app" -path "*Debug-iphonesimulator*" -not -path "*Index.noindex*" | head -1)
+# La .app de ESTE proyecto (como en reinstall.sh): un find en todo DerivedData
+# puede devolver la de otra copia del repo, más vieja, y dar por buena la migración.
+APP="$(xcodebuild -project TrackApp-IOS.xcodeproj -scheme TrackApp-IOS -sdk iphonesimulator \
+  -showBuildSettings 2>/dev/null | awk -F' = ' '$1 ~ /^ *BUILT_PRODUCTS_DIR$/ {print $2; exit}')/TrackApp-IOS.app"
+[[ -d "$APP" ]] || { echo "✗ No se encontró la app compilada en $APP"; exit 1; }
 
 xcrun simctl terminate "$SIM" "$BUNDLE" 2>/dev/null || true
 xcrun simctl install "$SIM" "$APP"
@@ -52,7 +56,9 @@ cp "$SRC" "$STORE_DIR/default.store"
 counts "$SRC" > "$WORK/before.txt"
 
 echo "▸ Abriendo la app con la base real ($(basename "$(readlink "${SRC:h}" || echo latest)"))…"
-xcrun simctl launch "$SIM" "$BUNDLE" >/dev/null
+# Sin Supabase: una sesión guardada en el simulador subiría la base real y gastaría
+# los borrados de Claude que tiene que recibir el iPhone.
+SIMCTL_CHILD_TRACKAPP_OFFLINE=1 xcrun simctl launch "$SIM" "$BUNDLE" >/dev/null
 sleep 15
 ALIVE=$(xcrun simctl spawn "$SIM" launchctl list 2>/dev/null | grep -c "$BUNDLE" || true)
 xcrun simctl terminate "$SIM" "$BUNDLE" 2>/dev/null || true

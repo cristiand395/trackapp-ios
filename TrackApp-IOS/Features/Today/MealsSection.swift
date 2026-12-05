@@ -41,7 +41,7 @@ struct MealsSection: View {
             filter: #Predicate<FoodLog> { $0.loggedAt >= start && $0.loggedAt < end },
             sort: \.loggedAt, order: .reverse
         )
-        let key = FoodTotalsStore.dayKey(start)
+        let key = DayKey.string(start)
         _dayFlags = Query(filter: #Predicate<FoodDayFlag> { $0.day == key })
     }
 
@@ -62,8 +62,6 @@ struct MealsSection: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 10) {
-                    // Hoy ya lo enseña la tarjeta de Energía.
-                    if !Calendar.current.isDateInToday(day) { dayTotals }
                     Card(padding: 0) {
                         VStack(spacing: 0) {
                             ForEach(Array(meals.enumerated()), id: \.element.id) { index, meal in
@@ -107,34 +105,6 @@ struct MealsSection: View {
         }
     }
 
-    // MARK: - Totales del día elegido
-
-    private var dayTotals: some View {
-        let sum = { (v: (FoodLog) -> Double) in Int(meals.reduce(0.0) { $0 + v($1) }.rounded()) }
-        var m = goals
-        m.protein.eaten = sum(\.proteinG)
-        m.carbs.eaten = sum(\.carbsG)
-        m.fat.eaten = sum(\.fatG)
-        m.fiber.eaten = sum(\.fiberG)
-        let kcal = meals.reduce(0) { $0 + $1.kcal }
-        return Card {
-            HStack(alignment: .center, spacing: 16) {
-                VStack(spacing: 2) {
-                    Text(Fmt.int(kcal))
-                        .font(.display(30))
-                        .monospacedDigit()
-                        .foregroundStyle(Color.appForeground)
-                    Text(goalKcal.map { "de \(Fmt.int($0)) kcal" } ?? "kcal")
-                        .font(.body(12))
-                        .foregroundStyle(Color.mutedForeground)
-                }
-                .frame(maxWidth: .infinity)
-                CompactMacrosSummary(macros: m)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-    }
-
     // MARK: - Día incompleto
 
     private var isIncomplete: Bool { dayFlags.first?.incomplete ?? false }
@@ -161,7 +131,7 @@ struct MealsSection: View {
 
     private func setIncomplete(_ on: Bool) {
         if on, dayFlags.isEmpty {
-            context.insert(FoodDayFlag(day: FoodTotalsStore.dayKey(day)))
+            context.insert(FoodDayFlag(day: DayKey.string(day)))
         } else if on {
             dayFlags.forEach { $0.incomplete = true }
         } else {
@@ -259,6 +229,48 @@ struct MealsSection: View {
     }
 }
 
+// MARK: - Totales del día elegido
+
+/// Kcal y macros de un día que no es hoy (hoy lo enseña la tarjeta de energía).
+struct DayTotalsCard: View {
+    @Query private var meals: [FoodLog]
+    let goalKcal: Int?
+    let goals: TodayMacros
+
+    init(day: Date, goalKcal: Int?, goals: TodayMacros) {
+        let (start, end) = FoodTotalsStore.bounds(for: day)
+        self.goalKcal = goalKcal
+        self.goals = goals
+        _meals = Query(filter: #Predicate<FoodLog> { $0.loggedAt >= start && $0.loggedAt < end })
+    }
+
+    var body: some View {
+        let sum = { (v: (FoodLog) -> Double) in Int(meals.reduce(0.0) { $0 + v($1) }.rounded()) }
+        var m = goals
+        m.protein.eaten = sum(\.proteinG)
+        m.carbs.eaten = sum(\.carbsG)
+        m.fat.eaten = sum(\.fatG)
+        m.fiber.eaten = sum(\.fiberG)
+        let kcal = meals.reduce(0) { $0 + $1.kcal }
+        return Card {
+            HStack(alignment: .center, spacing: 16) {
+                VStack(spacing: 2) {
+                    Text(Fmt.int(kcal))
+                        .font(.display(30))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.appForeground)
+                    Text(goalKcal.map { "de \(Fmt.int($0)) kcal" } ?? "kcal")
+                        .font(.body(12))
+                        .foregroundStyle(Color.mutedForeground)
+                }
+                .frame(maxWidth: .infinity)
+                CompactMacrosSummary(macros: m)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+}
+
 // MARK: - Editar comida registrada
 
 private struct EditMealView: View {
@@ -269,6 +281,18 @@ private struct EditMealView: View {
     init(meal: FoodLog) {
         self.meal = meal
         _draft = State(initialValue: .fromLog(meal))
+    }
+
+    @Environment(\.modelContext) private var context
+
+    /// El registro no guarda de qué guardado salió: se busca por nombre para
+    /// recuperar sus unidades (rebanada, pieza…) sin cambiar los gramos actuales.
+    private func loadPortions() {
+        guard draft.portions.isEmpty, draft.baseTotalWeightG != nil else { return }
+        let name = meal.foodDescription
+        let descriptor = FetchDescriptor<SavedMeal>(predicate: #Predicate { $0.name == name })
+        let found = (try? context.fetch(descriptor))?.first { !($0.portions ?? []).isEmpty }
+        draft.portions = (found?.portions ?? []).filter { $0.grams > 0 }
     }
 
     var body: some View {
@@ -289,6 +313,7 @@ private struct EditMealView: View {
             .keyboardDoneToolbar()
             .navigationTitle("Editar comida")
             .navigationBarTitleDisplayMode(.inline)
+            .task { loadPortions() }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancelar") { dismiss() }

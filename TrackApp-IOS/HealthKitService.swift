@@ -71,6 +71,17 @@ final class HealthKitService {
         }
     }
 
+    /// Reemplaza las muestras de una comida editada. Borrar y guardar van en un solo
+    /// turno de la cola: dos reemplazos a la vez no dejan muestras duplicadas.
+    func replaceNutrition(foodLogID: UUID, loggedAt: Date, kcal: Int,
+                          proteinG: Double, carbsG: Double, fatG: Double, fiberG: Double = 0) async {
+        await nutritionQueue.run { [self] in
+            await performDeleteNutrition(foodLogID: foodLogID)
+            await performSaveNutrition(foodLogID: foodLogID, loggedAt: loggedAt, kcal: kcal,
+                                       proteinG: proteinG, carbsG: carbsG, fatG: fatG, fiberG: fiberG)
+        }
+    }
+
     /// Borra de Salud las muestras de nutrición asociadas a un FoodLog.
     func deleteNutrition(foodLogID: UUID) async {
         await nutritionQueue.run { [self] in
@@ -129,11 +140,11 @@ final class HealthKitService {
 
         // Emparejar %grasa al pesaje del mismo día (la báscula suele registrar ambos juntos).
         var fatByDay: [String: Double] = [:]
-        for f in fatSamples { fatByDay[FoodTotalsStore.dayKey(f.date)] = f.value * 100 }
+        for f in fatSamples { fatByDay[DayKey.string(f.date)] = f.value * 100 }
 
         return weightSamples
             .map { WeighIn(date: $0.date, weightKg: $0.value,
-                           bodyFatPct: fatByDay[FoodTotalsStore.dayKey($0.date)]) }
+                           bodyFatPct: fatByDay[DayKey.string($0.date)]) }
             .sorted { $0.date < $1.date }
     }
 
@@ -334,7 +345,7 @@ final class HealthKitService {
                     let minutes = Int((end.timeIntervalSince(start) / 60.0).rounded())
                     // Micro-despertares troceados en minutos sueltos: ruido, no sueño.
                     guard minutes >= 5 else { continue }
-                    let key = FoodTotalsStore.dayKey(end)
+                    let key = DayKey.string(end)
                     var day = out[key] ?? SleepDay(minutes: 0, segments: 0)
                     day.minutes += minutes
                     day.segments += 1
@@ -366,7 +377,7 @@ final class HealthKitService {
                 var out: [String: Double] = [:]
                 collection?.enumerateStatistics(from: startDate, to: now) { stats, _ in
                     if let avg = stats.averageQuantity() {
-                        out[FoodTotalsStore.dayKey(stats.startDate)] = avg.doubleValue(for: unit)
+                        out[DayKey.string(stats.startDate)] = avg.doubleValue(for: unit)
                     }
                 }
                 continuation.resume(returning: out)
@@ -395,7 +406,7 @@ final class HealthKitService {
                     if let sum = stats.sumQuantity() {
                         let value = sum.doubleValue(for: unit)
                         let rounded = Int(value.rounded())
-                        let key = FoodTotalsStore.dayKey(stats.startDate)
+                        let key = DayKey.string(stats.startDate)
                         out[key] = rounded
                     }
                 }
@@ -451,7 +462,7 @@ final class HealthKitService {
     }
 
     // MARK: - Observers
-    func startObservers(updateHandler: @escaping @Sendable () -> Void) async {
+    func startObservers(updateHandler: @escaping @Sendable () async -> Void) async {
         // Energy types
         await addObserver(for: activeEnergyType, frequency: .hourly, updateHandler: updateHandler)
         await addObserver(for: basalEnergyType, frequency: .hourly, updateHandler: updateHandler)
@@ -464,15 +475,19 @@ final class HealthKitService {
         await addObserver(for: bodyFatType, frequency: .immediate, updateHandler: updateHandler)
     }
 
-    private func addObserver(for type: HKObjectType, frequency: HKUpdateFrequency, updateHandler: @escaping @Sendable () -> Void) async {
+    private func addObserver(for type: HKObjectType, frequency: HKUpdateFrequency, updateHandler: @escaping @Sendable () async -> Void) async {
         guard HKHealthStore.isHealthDataAvailable() else { return }
         let query = HKObserverQuery(sampleType: type as! HKSampleType, predicate: nil) { _, completion, error in
             if let error = error {
                 print("Observer error: \(error)")
             }
-            updateHandler()
-            // Sin esto, HealthKit corta el background delivery tras 3 avisos sin respuesta.
-            completion()
+            // completion() al terminar, no antes: en segundo plano iOS puede suspender la
+            // app en cuanto se llama, con la subida a Supabase a medias. Sin llamarlo,
+            // HealthKit corta el background delivery tras 3 avisos sin respuesta.
+            Task {
+                await updateHandler()
+                completion()
+            }
         }
         healthStore.execute(query)
         observerQueries.append(query)

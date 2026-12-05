@@ -53,14 +53,25 @@ enum MaintenanceResolver {
         let bmr = RecommendationsMath.bmr(leanMassKg: lean)
         let floor = Int((Double(bmr) * minPAL).rounded())
 
-        if let adaptive = AdaptiveMaintenance.best(
+        let estimates = AdaptiveMaintenance.candidates(
             kcalByDay: kcalByDay, weighIns: weighIns,
             waistCmPerWeek: waistCmPerWeek, now: now
-        ), adaptive.maintenanceKcal >= bmr {
+        ).filter { $0.maintenanceKcal >= bmr }
+        if let blended = AdaptiveMaintenance.blend(estimates) {
+            let adaptive = blended.result, weights = blended.weights
             // Entre el BMR y el suelo la inferencia no se tira, se acota: descartarla
             // devolvería al TDEE de sensores, que suele estar igual de bajo.
-            let shift = StepShift.adjustment(stepsByDay: stepsByDay, windowStart: adaptive.windowStart,
-                                             weightKg: weightKg, now: now)
+            // Cada ventana compara los pasos recientes con los suyos; la corrección
+            // se mezcla con los mismos pesos que el mantenimiento.
+            let shifts = estimates.map {
+                StepShift.adjustment(stepsByDay: stepsByDay, windowStart: $0.windowStart,
+                                     weightKg: weightKg, now: now)
+            }
+            let shiftKcal = Int(zip(shifts, weights).reduce(0) { $0 + Double($1.0?.kcal ?? 0) * $1.1 }.rounded())
+            let shift = zip(shifts, weights).filter { $0.0 != nil }.max { $0.1 < $1.1 }
+                .flatMap { shiftKcal == 0 ? nil : StepShift.Result(recentAvgSteps: $0.0!.recentAvgSteps,
+                                                                   baselineAvgSteps: $0.0!.baselineAvgSteps,
+                                                                   kcal: shiftKcal) }
             let shifted = adaptive.maintenanceKcal + (shift?.kcal ?? 0)
             return MaintenanceResolution(kcal: max(shifted, floor), bmr: bmr,
                                          source: .adaptive, adaptive: adaptive,
