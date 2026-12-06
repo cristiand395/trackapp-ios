@@ -1,0 +1,11 @@
+#!/bin/zsh
+# Bloquea commits con datos de salud reales (el repo es público en GitHub).
+# Se activa una vez por equipo con:  git config core.hooksPath .githooks
+cd "$(git rev-parse --show-toplevel)"
+BAD="$(git diff --cached --name-only --diff-filter=ACMR | .claude/hooks/health-data-paths.sh)"
+if [[ -n "$BAD" ]]; then
+  echo "✗ Commit bloqueado: estos archivos son datos de salud reales y no pueden entrar en el repo:" >&2
+  echo "$BAD" | sed 's/^/  /' >&2
+  echo "Sácalos con: git restore --staged <archivo>" >&2
+  exit 1
+fi
