@@ -26,6 +26,10 @@ struct SavedMealEditor: View {
     @State private var fiberG: Double = 0
     @State private var packageG = 0
     @State private var steps = ""
+    /// Horario sugerido (recetas): franja, hora y si se prepara la noche antes.
+    @State private var slot = ""
+    @State private var suggestedTime = Date()
+    @State private var prepNight = false
     @State private var brand = ""
     @State private var store = ""
     @State private var productURL = ""
@@ -132,6 +136,7 @@ struct SavedMealEditor: View {
                     }
 
                     if !isSupplement {
+                        field("Horario sugerido — opcional") { scheduleFields }
                         field("Preparación (receta) — opcional") {
                             TextField("Pasos. Si lo rellenas, aparece en Recetas.", text: $steps, axis: .vertical)
                                 .font(.body(13))
@@ -274,6 +279,29 @@ struct SavedMealEditor: View {
         return "Las kcal (\(kcal)) no cuadran con los macros (~\(Int(atwater.rounded())) kcal por 4/4/9). Revísalo si no es intencionado."
     }
 
+    private var scheduleFields: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            FlowChips(options: MealSlot.allCases.map { ($0.rawValue, $0.label) } + [("", "Sin horario")],
+                      selected: slot) { raw in
+                slot = raw
+                if let m = MealSlot(rawValue: raw)?.defaultTime, let minutes = MealSlot.minutes(m) {
+                    suggestedTime = Self.date(minutes: minutes)
+                }
+            }
+            if !slot.isEmpty {
+                DatePicker("Hora", selection: $suggestedTime, displayedComponents: .hourAndMinute)
+                    .font(.body(15))
+            }
+            Toggle("Se prepara la noche antes", isOn: $prepNight)
+                .font(.body(15))
+                .tint(Color.protein)
+        }
+    }
+
+    private static func date(minutes: Int) -> Date {
+        Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: .now) ?? .now
+    }
+
     private func field<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title.uppercased())
@@ -300,6 +328,10 @@ struct SavedMealEditor: View {
         fiberG = meal.fiberG
         packageG = meal.packageG
         steps = meal.steps
+        slot = MealSlot(rawValue: meal.slot) == nil ? "" : meal.slot
+        let minutes = MealSlot.minutes(meal.suggestedTime) ?? MealSlot(rawValue: slot).flatMap { MealSlot.minutes($0.defaultTime) } ?? 0
+        suggestedTime = Self.date(minutes: minutes)
+        prepNight = meal.prepNight
         brand = meal.brand
         store = meal.store
         productURL = meal.productURL
@@ -335,6 +367,10 @@ struct SavedMealEditor: View {
         meal.fiberG = totals.fiberG
         meal.packageG = max(0, packageG)
         meal.steps = steps.trimmingCharacters(in: .whitespacesAndNewlines)
+        meal.slot = slot
+        let hm = Calendar.current.dateComponents([.hour, .minute], from: suggestedTime)
+        meal.suggestedTime = slot.isEmpty ? "" : String(format: "%02d:%02d", hm.hour ?? 0, hm.minute ?? 0)
+        meal.prepNight = prepNight
         meal.brand = brand.trimmingCharacters(in: .whitespaces)
         meal.store = store.trimmingCharacters(in: .whitespaces)
         meal.productURL = productURL.trimmingCharacters(in: .whitespaces)
@@ -366,6 +402,22 @@ struct SavedMealEditor: View {
             onDone()
         } catch {
             errorMessage = "No se pudo guardar: \(String(error.localizedDescription.prefix(160)))"
+        }
+    }
+}
+
+/// Chips de una sola elección que saltan de línea cuando no caben.
+private struct FlowChips: View {
+    let options: [(id: String, label: String)]
+    let selected: String
+    let onSelect: (String) -> Void
+
+    var body: some View {
+        FlowLayout(spacing: 8) {
+            ForEach(options, id: \.id) { option in
+                Button(option.label) { onSelect(option.id) }
+                    .buttonStyle(ChipButtonStyle(selected: option.id == selected))
+            }
         }
     }
 }

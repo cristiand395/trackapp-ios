@@ -49,7 +49,8 @@ enum FoodMath {
                 proteinG: round1(item.proteinG * factor),
                 carbsG: round1(item.carbsG * factor),
                 fatG: round1(item.fatG * factor),
-                fiberG: round1(item.fiberG * factor)
+                fiberG: round1(item.fiberG * factor),
+                savedFoodID: item.savedFoodID
             )
         }
     }

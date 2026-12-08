@@ -510,6 +510,58 @@ struct GeminiClient {
         return parse
     }
 
+    // MARK: - Foto de receta (Nano Banana)
+
+    /// Modelos de imagen de Gemini, en orden: Nano Banana 2 (calidad/precio) y el
+    /// Nano Banana original de respaldo. Solo Gemini: Claude no genera imágenes.
+    private static let imageModels = ["gemini-3.1-flash-image", "gemini-2.5-flash-image"]
+
+    /// Foto cenital realista de una porción de la receta. Devuelve los bytes de la
+    /// imagen tal como llegan (PNG o JPEG); quien llama la comprime.
+    func generateRecipePhoto(name: String, ingredients: [FoodBreakdownItem]) async throws -> Data {
+        guard let apiKey else { throw GeminiError.api(message: "Para la foto hace falta una API key de Gemini en Ajustes.") }
+        let list = ingredients.map { "\($0.name): \($0.weightG) g" }.joined(separator: ", ")
+        let prompt = """
+        Fotografía cenital realista de comida, sobre una encimera de mármol blanco, con luz natural \
+        suave de ventana. Una sola porción servida en un plato blanco: «\(name)». \
+        Ingredientes y cantidades de la porción: \(list). Las bebidas, en vaso o taza al lado del plato. \
+        Aspecto casero y apetecible, proporciones fieles a los gramos. Sin texto, sin letras, sin marcas ni manos.
+        """
+        let body: [String: Any] = [
+            "contents": [["role": "user", "parts": [["text": prompt]]]],
+            "generationConfig": [
+                "responseModalities": ["IMAGE"],
+                "imageConfig": ["aspectRatio": "4:3"],
+            ],
+        ]
+        let payload = try JSONSerialization.data(withJSONObject: body)
+        var lastError: Error = GeminiError.badResponse
+        for model in Self.imageModels {
+            var req = URLRequest(url: endpoint(model: model))
+            req.httpMethod = "POST"
+            req.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.httpBody = payload
+            let (data, response) = try await Self.session.data(for: req)
+            guard let http = response as? HTTPURLResponse else { throw GeminiError.badResponse }
+            guard (200..<300).contains(http.statusCode) else {
+                lastError = mapError(status: http.statusCode, data: data)
+                // 404/400 = modelo no disponible para esta key: se prueba el siguiente.
+                guard Self.retryableStatuses.contains(http.statusCode) || [400, 404].contains(http.statusCode)
+                else { throw lastError }
+                continue
+            }
+            guard let env = try? JSONDecoder().decode(GeminiImageEnvelope.self, from: data),
+                  let b64 = env.candidates?.first?.content?.parts?.compactMap({ ($0.inlineData ?? $0.inline_data)?.data }).first,
+                  let image = Data(base64Encoded: b64) else {
+                lastError = GeminiError.api(message: "La IA no devolvió ninguna imagen.")
+                continue
+            }
+            return image
+        }
+        throw lastError
+    }
+
     // MARK: - Chat (Coach §11)
 
     struct ChatMessage { let role: String; let text: String } // role: "user" | "model"
@@ -635,6 +687,16 @@ private struct GeminiResponseEnvelope: Decodable {
     struct Candidate: Decodable { let content: Content? }
     struct Content: Decodable { let parts: [Part]? }
     struct Part: Decodable { let text: String? }
+}
+
+/// Respuesta de generateContent con imagen: la API REST usa camelCase, pero se
+/// acepta también snake_case por si cambia.
+private struct GeminiImageEnvelope: Decodable {
+    let candidates: [Candidate]?
+    struct Candidate: Decodable { let content: Content? }
+    struct Content: Decodable { let parts: [Part]? }
+    struct Part: Decodable { let inlineData: Blob?; let inline_data: Blob? }
+    struct Blob: Decodable { let data: String }
 }
 
 private struct GeminiErrorEnvelope: Decodable {

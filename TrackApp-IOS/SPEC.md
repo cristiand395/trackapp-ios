@@ -159,6 +159,12 @@ lo usa — se omite).
 | `lastUsedAt` | `Date?` | |
 | `createdAt` | `Date` | |
 | `steps` | `String` | default `""`. Preparación de una receta: si no está vacío, el guardado se lista en "Recetas" y `breakdown` son sus ingredientes |
+| `slot` | `String` | default `""`. Franja sugerida de una receta: `desayuno`, `media_manana`, `comida`, `merienda`, `cena` o vacío (sin horario). Solo sugerencia |
+| `suggestedTime` | `String` | default `""`. Hora sugerida `HH:mm`; vacía = la habitual de la franja (7:30, 11:00, 14:00, 16:30, 21:00) |
+| `prepNight` | `Bool` | default `false`. La receta se prepara la noche antes |
+| `photoPath` | `String` | default `""`. Foto del plato generada con IA: ruta en el bucket privado `recipe-photos` de Supabase |
+
+En `FoodBreakdownItem`, `savedFoodID: UUID?` (opcional) enlaza el ingrediente de una receta con su guardado.
 
 `FoodSeeder` precarga una vez productos de Consum (por 100 g, de la tabla del envase) y recetas hechas con ellos; nunca pisa un guardado con el mismo nombre.
 
@@ -621,7 +627,7 @@ Título: **"Registrar comida"** (34pt bold display). Orden visual:
    compone de fecha + hora locales.
    A la derecha del título, botón circular "…" (menú): **Armar plato**, **Plan semanal**,
    **Plan de compra**, **Gestionar**.
-2. **Segmented** de 2 modos (labels exactos): **"Nueva" | "Guardados"** — default Nueva. Se
+2. **Segmented** de 3 modos (labels exactos): **"Nueva" | "Guardados" | "Recetas"** — default Nueva. Se
    **oculta** mientras hay un borrador (preview) abierto.
 3. Contenido del modo activo.
 4. Mensaje de error (si lo hay) — 13pt destructive.
@@ -655,6 +661,31 @@ con `base = breakdown` (si no hay breakdown, sintetizar 1 ítem con `weightG = 0
 macros), `source = .saved`, modo ración. Link secundario "Gestionar" → pantalla §10.5.
 Vacío: "Aún no tienes comidas guardadas. Analiza una comida y marca «Guardar como favorito», o
 créala desde Gestionar." Búsqueda sin resultados: "Sin resultados."
+
+**Recetas** (`RecipesList`): guardados `meal` con `steps` no vacío, agrupados por franja con
+título "{Franja} · {hora}" (la `suggestedTime` de la primera receta o la habitual). La franja de
+la hora actual va primero (pill "Ahora") y le siguen las demás en el orden del día; "Sin horario"
+al final (lógica pura en `Domain/RecipePlan.swift`, test `verify-recipes.sh`). Nota: "El horario
+es una sugerencia: puedes tomarlas cuando quieras." Fila: nombre, "{kcal} kcal", "{p} g prot." y
+"La noche antes" si `prepNight`. Tap → ficha (`RecipeDetailView`, push), según el mockup
+`previews/2026-12-08-recetas.html`:
+- Foto del plato arriba, generada con Gemini (modelo de imagen, `GeminiClient.generateRecipePhoto`)
+  al abrir una receta sin foto o con el botón ↻: JPEG de ~1024 px, subido a `recipe-photos/<id>.jpg`
+  (guarda `photoPath`) y en caché en disco (`RecipePhotoStore`). Si falla, icono, motivo y
+  "Reintentar"; nunca bloquea la ficha. Badge "Sin lácteos" si el nombre no lleva "(lácteo)".
+- Título, franja y hora, "Datos por 1 porción ({g} g)", 4 tiles (kcal, proteínas, carbs,
+  grasas) y barra apilada con el % de kcal de cada macro.
+- Cantidad (0,5–3) y Porción (la receta, sus unidades, 100 g o 1 g). "Agregar a {franja de ahora}"
+  registra un `FoodLog` con la hora actual (desglose escalado, `source = .saved`, suma `timesUsed`
+  y escribe en Salud); la flecha deja elegir otra toma, que se registra a su hora habitual de hoy
+  (nunca en el futuro). Después vuelve al resumen de Alimentación.
+- Ingredientes con miniatura (`imageURL` del guardado), kcal y gramos. Tap → `ProductDetailView`
+  del guardado (por `savedFoodID`; si no, por nombre; sin guardado, sin flecha).
+- Pasos: las líneas "1. …" / "1) …" son pasos numerados, las demás subtítulos. Se tachan al
+  tocarlos (solo en memoria).
+
+En el editor de un guardado (no suplemento), bloque "Horario sugerido — opcional": chips de franja
+(y "Sin horario"), hora y "Se prepara la noche antes".
 
 Suplementos (kind `supplement`) dentro de Guardados: tap → preview en modo gramos: breakdown = 1 ítem por
 100 g, `grams = 100`. Vacío: "Aún no tienes suplementos. Créalos con sus valores por 100g desde

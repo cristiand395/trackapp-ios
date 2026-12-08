@@ -2,8 +2,8 @@
 //  FoodView.swift
 //  TrackApp-IOS
 //
-//  Pantalla "Registrar comida" (§10.1): Fecha/Hora, segmented de 2 modos
-//  (Nueva | Guardados) y preview editable del borrador. Planes y "Armar plato"
+//  Pantalla "Registrar comida" (§10.1): Fecha/Hora, segmented de 3 modos
+//  (Nueva | Guardados | Recetas) y preview editable del borrador. Planes y "Armar plato"
 //  van en el menú de la cabecera.
 //
 
@@ -13,12 +13,13 @@ import PhotosUI
 import UIKit
 
 enum FoodMode: String, CaseIterable, Identifiable {
-    case nueva, guardados
+    case nueva, guardados, recetas
     var id: String { rawValue }
     var label: String {
         switch self {
         case .nueva: "Nueva"
         case .guardados: "Guardados"
+        case .recetas: "Recetas"
         }
     }
 }
@@ -217,6 +218,12 @@ struct FoodView: View {
             SavedMealsPicker(onSelect: { meal in
                 openDraft(meal.kind == .supplement ? FoodDraft.fromSupplement(meal) : FoodDraft.fromSavedMeal(meal))
             }, onManage: { showManager = true })
+        case .recetas:
+            RecipesList(onLogged: {
+                resetInputs()
+                date = Date()
+                dismiss()   // vuelve al resumen de Alimentación
+            })
         }
     }
 

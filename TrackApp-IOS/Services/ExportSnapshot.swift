@@ -247,6 +247,11 @@ struct ExportSnapshot: Codable {
         var imageURL: String?
         var ingredients: String?
         var portions: [FoodPortion]?
+        /// Horario sugerido de las recetas (opcionales: exportaciones antiguas no los traen).
+        var slot: String?
+        var suggestedTime: String?
+        var prepNight: Bool?
+        var photoPath: String?
 
         init(_ m: SavedMeal) {
             name = m.name; kind = m.kindRaw; kcal = m.kcal
@@ -256,6 +261,7 @@ struct ExportSnapshot: Codable {
             packageG = m.packageG; maxPerDayG = m.maxPerDayG; steps = m.steps
             brand = m.brand; store = m.store; productURL = m.productURL
             imageURL = m.imageURL; ingredients = m.ingredients; portions = m.portions
+            slot = m.slot; suggestedTime = m.suggestedTime; prepNight = m.prepNight; photoPath = m.photoPath
         }
     }
 

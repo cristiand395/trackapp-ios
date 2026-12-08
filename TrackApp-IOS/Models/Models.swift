@@ -31,9 +31,11 @@ struct FoodBreakdownItem: Codable, Hashable, Identifiable {
     /// Fibra (g). Viene de la misma consulta que los macros; los desgloses
     /// antiguos (sin el campo) decodifican a 0.
     var fiberG: Double = 0
+    /// Guardado del que sale este ingrediente (en recetas): la ficha lo abre al tocarlo.
+    var savedFoodID: UUID?
 
     init(id: UUID = UUID(), name: String, weightG: Int, kcal: Int,
-         proteinG: Double, carbsG: Double, fatG: Double, fiberG: Double = 0) {
+         proteinG: Double, carbsG: Double, fatG: Double, fiberG: Double = 0, savedFoodID: UUID? = nil) {
         self.id = id
         self.name = name
         self.weightG = weightG
@@ -42,10 +44,11 @@ struct FoodBreakdownItem: Codable, Hashable, Identifiable {
         self.carbsG = carbsG
         self.fatG = fatG
         self.fiberG = fiberG
+        self.savedFoodID = savedFoodID
     }
 
     // Los registros guardados antes de existir `fiberG` no traen la clave.
-    enum CodingKeys: String, CodingKey { case id, name, weightG, kcal, proteinG, carbsG, fatG, fiberG }
+    enum CodingKeys: String, CodingKey { case id, name, weightG, kcal, proteinG, carbsG, fatG, fiberG, savedFoodID }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = (try? c.decode(UUID.self, forKey: .id)) ?? UUID()
@@ -56,6 +59,7 @@ struct FoodBreakdownItem: Codable, Hashable, Identifiable {
         carbsG = (try? c.decode(Double.self, forKey: .carbsG)) ?? 0
         fatG = (try? c.decode(Double.self, forKey: .fatG)) ?? 0
         fiberG = (try? c.decode(Double.self, forKey: .fiberG)) ?? 0
+        savedFoodID = try? c.decodeIfPresent(UUID.self, forKey: .savedFoodID)
     }
 }
 
@@ -244,6 +248,14 @@ final class SavedMeal {
     var ingredients: String = ""
     /// Unidades de consumo (rebanada, almendra…). nil/vacío = solo gramos.
     var portions: [FoodPortion]?
+    /// Horario sugerido de una receta (solo sugerencia). Defaults literales: migración en sitio.
+    /// slot: '' | desayuno | media_manana | comida | merienda | cena (ver `MealSlot`).
+    var slot: String = ""
+    /// "HH:mm" o "".
+    var suggestedTime: String = ""
+    var prepNight: Bool = false
+    /// Foto del plato generada con IA: ruta en el bucket `recipe-photos` de Supabase.
+    var photoPath: String = ""
 
     /// Con foto o enlace se abre la ficha de producto en vez del editor.
     var isStoreProduct: Bool { !imageURL.isEmpty || !productURL.isEmpty }

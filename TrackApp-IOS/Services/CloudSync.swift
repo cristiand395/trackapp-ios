@@ -253,6 +253,7 @@ final class CloudSync {
             let breakdown: [FoodBreakdownItem]?, portions: [FoodPortion]?
             let brand: String, store: String, product_url: String, image_url: String, ingredients: String
             let package_g: Int, max_per_day_g: Int, steps: String
+            let slot: String, suggested_time: String, prep_night: Bool, photo_path: String
             let is_staple: Bool, is_quick_action: Bool, created_at: Date
         }
         let remote: [Remote] = try await client.from("saved_foods").select()
@@ -289,6 +290,10 @@ final class CloudSync {
             meal.packageG = r.package_g
             meal.maxPerDayG = r.max_per_day_g
             meal.steps = r.steps
+            meal.slot = r.slot
+            meal.suggestedTime = r.suggested_time
+            meal.prepNight = r.prep_night
+            meal.photoPath = r.photo_path
             meal.isStaple = r.is_staple
             meal.isQuickAction = r.is_quick_action
             // Fuerza la subida: así la fila pasa a 'app' y no vuelve a bajar.
@@ -733,6 +738,8 @@ final class CloudSync {
             "breakdown": j(m.breakdown), "portions": j(m.portions), "brand": j(m.brand), "store": j(m.store),
             "product_url": j(m.productURL), "image_url": j(m.imageURL), "ingredients": j(m.ingredients),
             "package_g": j(m.packageG), "max_per_day_g": j(m.maxPerDayG), "steps": j(m.steps),
+            "slot": j(m.slot), "suggested_time": j(m.suggestedTime), "prep_night": j(m.prepNight),
+            "photo_path": j(m.photoPath),
             "is_staple": j(m.isStaple), "is_quick_action": j(m.isQuickAction), "times_used": j(m.timesUsed),
             "last_used_at": j(m.lastUsedAt), "created_at": j(m.createdAt),
         ] })
