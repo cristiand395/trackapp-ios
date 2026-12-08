@@ -9,7 +9,7 @@
 import SwiftUI
 
 enum AppTab: Hashable {
-    case food, training, skin, settings
+    case food, training, sleep, skin, settings
 }
 
 @Observable

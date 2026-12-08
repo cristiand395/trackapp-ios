@@ -51,6 +51,12 @@ extension Color {
     static let protein = dynamic(light: Color(hex: 0x6d5df6), dark: Color(hex: 0x8b7cff))
     static let carbs = dynamic(light: Color(hex: 0xf5a524), dark: Color(hex: 0xffbe3d))
     static let fat = dynamic(light: Color(hex: 0xff4d8d), dark: Color(hex: 0xff6aa0))
+
+    // Fases del sueño (hipnograma, anillo de puntuación y listas de la pestaña Sueño).
+    static let sleepAwake = dynamic(light: Color(hex: 0xff6a55), dark: Color(hex: 0xff7a66))
+    static let sleepREM = dynamic(light: Color(hex: 0x36b9e8), dark: Color(hex: 0x5ad1f5))
+    static let sleepCore = dynamic(light: Color(hex: 0x3478f6), dark: Color(hex: 0x4a8bff))
+    static let sleepDeep = dynamic(light: Color(hex: 0x4b3fc4), dark: Color(hex: 0x7468ff))
 }
 
 // MARK: - Tipografía (§7.2)

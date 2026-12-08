@@ -25,7 +25,6 @@ struct TodayView: View {
     @Query private var todaysMeals: [FoodLog]
 
     @State private var showGoalSheet = false
-    @State private var showSleepDetail = false
     @State private var showLogFood = false
     @State private var showFoodSettings = false
     init() {
@@ -205,10 +204,11 @@ struct TodayView: View {
                     sleepMinutes: sleepMinutes,
                     sleepSegments: sleepSegments,
                     weighIn: WeighInWeekMath.compute(weighIns: health.weighIns),
-                    onTapSleep: { showSleepDetail = true })
-                .sheet(isPresented: $showSleepDetail) {
-                    SleepDetailSheet(insight: health.sleepInsight())
-                }
+                    onTapSleep: {
+                        // La hoja se cierra antes: si no, quedaría encima de la otra pestaña.
+                        showGoalSheet = false
+                        router.go(to: .sleep)
+                    })
             }
         }
         .navigationDestination(isPresented: $showLogFood) { FoodView() }

@@ -159,6 +159,7 @@ enum DataExporter {
                 "Fechas en ISO 8601 con la zona horaria local; los campos 'date'/'day' de texto son días locales YYYY-MM-DD.",
                 "engine se calcula al exportar con los mismos datos que usa la app (pesajes 120 días, cintura 180 días, comidas 90 días).",
                 "health.daily: los ceros de Salud se exportan como null (sin dato, no cero real).",
+                "health.sleepNights: una noche por día de despertar con sus fases, la puntuación propia (duración 50, horario 30, despertares 20) y las constantes nocturnas de los últimos 120 días. health.daily.sleepMinutes es el total antiguo (todas las fuentes y siestas juntas).",
                 "No incluye el plan semanal, la lista de la compra ni el banco de ejercicios precargado.",
                 "skinRoutine trae los pasos y sus opciones; cada opción enlaza por productID con skinProducts, que tiene la ficha del producto (enlace, foto, descripción, activos e INCI). skinDays.applied, cada producto puesto ese día y si fue mañana (am) o noche (pm).",
                 "workouts con healthKitID vienen del Apple Watch (o se fusionaron con él); health.workouts trae todos los entrenos de Salud.",
@@ -256,7 +257,20 @@ enum DataExporter {
         async let waist = service.fetchWaist(daysBack: days)
         async let bp = service.fetchBloodPressure(daysBack: days)
         async let workouts = service.fetchWorkouts(daysBack: days)
-        let (m, wi, ws, bps, wos) = try await (metrics, weighIns, waist, bp, workouts)
+        async let segments = service.fetchSleepSegments(daysBack: days + 20)
+        let (m, wi, ws, bps, wos, segs) = try await (metrics, weighIns, waist, bp, workouts, segments)
+
+        // 20 días de más como base de horario de la primera noche; constantes solo
+        // de los últimos 120 días, que son las que mide el reloj.
+        let nights = SleepNightBuilder.nights(from: segs)
+        let since = Date.now.addingTimeInterval(-Double(days) * 86_400)
+        let exported = nights.filter { $0.wakeTime >= since }
+        let vitals = await service.fetchNightVitals(for: exported.filter { $0.wakeTime >= .now.addingTimeInterval(-120 * 86_400) })
+        let sleepNights = exported.map { n -> ExportSnapshot.Health.SleepNightDTO in
+            var light = n
+            light.segments = []
+            return .init(night: light, score: SleepScoring.score(n, previous: nights), vitals: vitals[n.day])
+        }
 
         func positive(_ x: Int) -> Int? { x > 0 ? x : nil }
         let daily = m.keys.sorted().compactMap { key -> ExportSnapshot.Health.Day? in
@@ -276,7 +290,8 @@ enum DataExporter {
                       start: $0.start, end: $0.end, durationMin: $0.durationMin,
                       activeKcal: $0.activeKcal, avgHeartRate: $0.avgHeartRate,
                       maxHeartRate: $0.maxHeartRate, source: $0.sourceName)
-            })
+            },
+            sleepNights: sleepNights)
     }
 
     // MARK: - Codificación

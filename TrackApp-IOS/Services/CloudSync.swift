@@ -932,7 +932,38 @@ final class CloudSync {
             }
             try await push("health:sleep", "health_samples", rows, mirrorDeletes: false)
         }
+        await attempt("Noches") {
+            let days = sent["sleep_nights"] == nil ? 3650 : 31
+            // 20 días de más para que la primera noche enviada tenga base de horario:
+            // si no, su puntuación cambiaría cada vez que entra en la ventana.
+            let nights = SleepNightBuilder.nights(from: try await hk.fetchSleepSegments(daysBack: days + 20))
+            let since = Date.now.addingTimeInterval(-Double(days) * 86_400)
+            let sending = nights.filter { $0.wakeTime >= since }
+            // Las constantes nocturnas solo las mide el reloj: no se piden años de pulsera.
+            let vitalsSince = Date.now.addingTimeInterval(-120 * 86_400)
+            let vitals = await hk.fetchNightVitals(for: sending.filter { $0.wakeTime >= vitalsSince })
+            let rows = sending.map { sleepNightRow($0, score: SleepScoring.score($0, previous: nights), vitals: vitals[$0.day]) }
+            try await push("sleep_nights", rows, mirrorDeletes: false)
+        }
         return problems
+    }
+
+    private func sleepNightRow(_ n: SleepNight, score: SleepScore, vitals v: NightVitals?) -> Row {
+        func r1(_ x: Double?) -> AnyJSON { j(x.map { ($0 * 10).rounded() / 10 }) }
+        return [
+            "id": j(Self.stableID("sleep-night-\(n.day)")), "day": j(n.day),
+            "bedtime": j(n.bedtime), "sleep_onset": j(n.sleepOnset), "wake_time": j(n.wakeTime),
+            "asleep_min": j(n.asleepMin), "rem_min": j(n.remMin), "core_min": j(n.coreMin), "deep_min": j(n.deepMin),
+            "awake_min": j(n.awakeMin), "awakenings": j(n.awakenings), "latency_min": j(n.latencyMin),
+            "nap_min": j(n.napMin), "has_stages": j(n.hasStages), "source": j(n.source),
+            "score": j(score.total), "score_duration": j(score.duration),
+            "score_schedule": j(score.schedule), "score_interruptions": j(score.interruptions),
+            "hrv_ms": r1(v?.hrvMs), "hrv_rmssd_ms": r1(v?.hrvRmssdMs),
+            "heart_rate_avg": r1(v?.heartRateAvg), "heart_rate_min": r1(v?.heartRateMin),
+            "respiratory_rate": r1(v?.respiratoryRate), "wrist_temp_c": j(v?.wristTempC.map { ($0 * 100).rounded() / 100 }),
+            "spo2_pct": r1(v?.spo2Pct), "breathing_disturbances": r1(v?.breathingDisturbances),
+            "stages": j(n.segments),
+        ]
     }
 
     /// Fila de un total diario: va de las 00:00 a las 24:00 locales de ese día.

@@ -28,7 +28,18 @@ struct RootTabView: View {
                 }
             }
 
-            // Tab 3: Piel — rutina y registro + coach de piel.
+            // Tab 3: Sueño — noches de Salud, puntuación, preparación y lo que influye + coach de sueño.
+            Tab("Sueño", systemImage: "bed.double.fill", value: AppTab.sleep) {
+                NavigationStack {
+                    SleepView()
+                        .toolbar(.hidden, for: .navigationBar)
+                        .coachButton(.sleep)
+                }
+                // La semana y "Antes de dormir" se calculan para el día de hoy.
+                .id(dayID)
+            }
+
+            // Tab 4: Piel — rutina y registro + coach de piel.
             Tab("Piel", systemImage: "face.smiling", value: AppTab.skin) {
                 NavigationStack {
                     SkinView()
@@ -39,7 +50,7 @@ struct RootTabView: View {
                 .id(dayID)
             }
 
-            // Tab 4: Ajustes.
+            // Tab 5: Ajustes.
             Tab("Ajustes", systemImage: "gearshape.fill", value: AppTab.settings) {
                 NavigationStack {
                     SettingsView()

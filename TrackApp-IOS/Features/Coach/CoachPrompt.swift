@@ -153,6 +153,31 @@ enum CoachPrompt {
         return parts.isEmpty ? "" : "\n- Recuperación: \(parts.joined(separator: ", "))."
     }
 
+    /// Sueño: noches con fases y constantes, lo de antes de dormir y los patrones.
+    static func sleep(health: HealthMetricsStore, profile: UserProfile?, nightsSummary: String,
+                      workoutsSummary: String) -> String {
+        let readiness = health.sleepReadiness()
+        let state = switch readiness.state {
+        case .ready: "lista para cargar"
+        case .steady: "con cautela"
+        case .recover: "toca recuperar"
+        case .unknown: "sin datos suficientes"
+        }
+        return """
+        Eres el coach de SUEÑO del usuario. Responde en español, directo y con base científica.
+        \(baseSnapshot(health: health, profile: profile))\(recoveryLine(health.recoveryInsight()))
+        - Preparación de hoy según la app: \(state).
+
+        NOCHES (día de despertar, puntuación propia de 0 a 100: duración 50, horario 30, despertares 20; fases y constantes del Apple Watch u otra fuente):
+        \(nightsSummary.isEmpty ? "sin noches registradas" : nightsSummary)
+
+        ENTRENOS RECIENTES:
+        \(workoutsSummary.isEmpty ? "sin sesiones" : workoutsSummary)
+
+        Guía: busca qué hábitos de la tarde (hora y tamaño de la cena, lácteos, cafeína, suplementos, entreno) se asocian a sus mejores y peores noches, y di cuántas noches respaldan cada conclusión. Es correlación en sus propias noches, no causa. Para recomposición, dormir menos de 7 h sube el hambre y frena la ganancia de músculo. No diagnostiques trastornos del sueño; si hay señales (muchas alteraciones respiratorias, ronquidos, somnolencia diurna fuerte), sugiere consultar a un médico. No inventes datos.
+        """
+    }
+
     /// Piel: rutina + registro reciente + factores de estilo de vida. Con guardarraíl de seguridad.
     static func skin(profile: UserProfile?, routineSummary: String, skinSummary: String, lifestyleSummary: String) -> String {
         """

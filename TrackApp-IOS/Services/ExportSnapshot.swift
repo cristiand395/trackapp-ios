@@ -158,6 +158,15 @@ struct ExportSnapshot: Codable {
         /// Todos los entrenos de Salud (también caminatas, carreras…), no solo
         /// los que se importan como sesiones de Entreno.
         var workouts: [HealthWorkout]
+        /// Noches armadas con las fases (pestaña Sueño), con su puntuación y sus
+        /// constantes nocturnas. Sin los tramos de cada fase: están en Supabase.
+        var sleepNights: [SleepNightDTO]?
+
+        struct SleepNightDTO: Codable {
+            var night: SleepNight
+            var score: SleepScore
+            var vitals: NightVitals?
+        }
 
         struct Day: Codable {
             var date: String

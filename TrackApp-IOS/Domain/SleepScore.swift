@@ -10,7 +10,7 @@
 
 import Foundation
 
-nonisolated struct SleepScore: Equatable, Sendable {
+nonisolated struct SleepScore: Codable, Equatable, Sendable {
     var duration: Int
     /// nil sin 5 noches previas con las que comparar el horario.
     var schedule: Int?
@@ -20,7 +20,7 @@ nonisolated struct SleepScore: Equatable, Sendable {
     var total: Int
     var zone: Zone
 
-    enum Zone: Equatable, Sendable { case excellent, good, fair, poor }
+    enum Zone: String, Codable, Sendable { case excellent, good, fair, poor }
 }
 
 nonisolated enum SleepScoring {
@@ -73,9 +73,20 @@ nonisolated enum SleepScoring {
     }
 
     /// Las 23:30 y la 1:00 tienen que quedar cerca: se cuenta desde el mediodía.
-    private static func minutesFromNoon(_ date: Date, _ calendar: Calendar) -> Int {
+    static func minutesFromNoon(_ date: Date, _ calendar: Calendar) -> Int {
         let c = calendar.dateComponents([.hour, .minute], from: date)
         return ((c.hour ?? 0) * 60 + (c.minute ?? 0) + 12 * 60) % (24 * 60)
+    }
+
+    /// Hora media del día (minutos desde las 00:00) y su dispersión típica en
+    /// minutos. Contada desde el mediodía, para que acostarse a las 23:30 y a la
+    /// 1:00 dé una media de las 0:15 y no de las 12:15.
+    static func meanClock(_ dates: [Date], calendar: Calendar = .current) -> (minuteOfDay: Int, spreadMin: Int)? {
+        guard !dates.isEmpty else { return nil }
+        let values = dates.map { Double(minutesFromNoon($0, calendar)) }
+        let mean = values.reduce(0, +) / Double(values.count)
+        let spread = (values.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(values.count)).squareRoot()
+        return ((Int(mean.rounded()) + 12 * 60) % (24 * 60), Int(spread.rounded()))
     }
 }
 
@@ -96,6 +107,17 @@ enum SleepReadinessRules {
     /// Desviación de la temperatura de la muñeca que suele acompañar a un catarro o a mucho estrés.
     static let temperatureUpC = 0.5
     static let respirationUpPct = 10.0
+
+    /// Último valor frente a la media de los 14 anteriores (al menos 3): la
+    /// temperatura y la respiración solo dicen algo comparadas contigo mismo.
+    nonisolated static func lastVersusBaseline(_ series: [Double]) -> (delta: Double, pct: Double)? {
+        guard let last = series.last else { return nil }
+        let base = series.dropLast().suffix(14)
+        guard base.count >= 3 else { return nil }
+        let mean = base.reduce(0, +) / Double(base.count)
+        guard mean != 0 else { return nil }
+        return (last - mean, (last - mean) / abs(mean) * 100)
+    }
 
     /// - recentAsleepMin: minutos dormidos de las últimas 3 noches.
     static func readiness(lastScore: Int?, recentAsleepMin: [Int], recovery: RecoveryInsight,

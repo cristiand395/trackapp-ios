@@ -370,6 +370,9 @@ struct CoachView: View {
             return CoachPrompt.training(health: health, profile: profile,
                                         workoutsSummary: workoutsSummary(),
                                         labs: labsSummary())
+        case .sleep:
+            return CoachPrompt.sleep(health: health, profile: profile, nightsSummary: sleepSummary(),
+                                     workoutsSummary: workoutsSummary())
         case .skin:
             return CoachPrompt.skin(profile: profile,
                                     routineSummary: routineSummary(),
@@ -438,6 +441,48 @@ struct CoachView: View {
         if irr > 0 { parts.append("\(irr) días con irritación alta") }
         if let l = lesions.last, let f = lesions.first { parts.append("acné activo hoy≈\(l) (hace \(recent.count) días≈\(f))") }
         return parts.joined(separator: " · ")
+    }
+
+    /// Últimas 14 noches con lo de antes de dormir, y los patrones de las últimas 60.
+    private func sleepSummary() -> String {
+        let nights = health.sleepNights.filter { $0.day <= DayKey.string(.now) }.suffix(SleepView.patternNights)
+        guard let from = nights.first?.bedtime.addingTimeInterval(-16 * 3600) else { return "" }
+        let inputs = SleepInputs(
+            meals: (try? context.fetch(FetchDescriptor<FoodLog>(predicate: #Predicate { $0.loggedAt >= from }))) ?? [],
+            intakes: (try? context.fetch(FetchDescriptor<SupplementIntake>(predicate: #Predicate { $0.takenAt >= from }))) ?? [],
+            supplements: (try? context.fetch(FetchDescriptor<Supplement>())) ?? [],
+            workouts: workouts.filter { $0.date >= from })
+        let samples = nights.map { n in
+            SleepPatternFinder.Sample(night: n, score: SleepScoring.score(n, previous: health.sleepNights).total,
+                                      factors: inputs.factors(before: n.bedtime))
+        }
+
+        let lines = samples.suffix(14).map { s -> String in
+            let n = s.night, f = s.factors
+            var line = "· \(n.day): \(s.score)/100, \(Fmt.time(n.bedtime))–\(Fmt.time(n.wakeTime)), dormido \(Fmt.sleep(minutes: n.asleepMin))"
+            if n.hasStages { line += " (REM \(n.remMin), ligero \(n.coreMin), profundo \(n.deepMin) min)" }
+            if let awake = n.awakeMin, let count = n.awakenings { line += ", \(count) despertares (\(awake) min)" }
+            if let v = health.nightVitals[n.day] {
+                let vitals = [v.hrvMs.map { "VFC \(Fmt.decimal($0, places: 0)) ms" },
+                              v.heartRateAvg.map { "pulso \(Fmt.decimal($0, places: 0)) lpm" },
+                              v.respiratoryRate.map { "resp. \(Fmt.decimal($0)) rpm" },
+                              v.wristTempC.map { "temp. muñeca \(Fmt.decimal($0, places: 2)) °C" }].compactMap { $0 }
+                if !vitals.isEmpty { line += "; " + vitals.joined(separator: ", ") }
+            }
+            guard inputs.hasMeals(before: n.bedtime) else { return line + "; sin comidas apuntadas" }
+            var before = [f.dinner.map { "cena \(Fmt.time($0.time)) \($0.kcal) kcal (\($0.gapMin) min antes)" } ?? "sin cena"]
+            if f.dairy { before.append("lácteos") }
+            if let c = f.caffeine { before.append("cafeína \(c.gapMin) min antes") }
+            if !f.supplements.isEmpty { before.append(f.supplements.map(\.name).joined(separator: "+")) }
+            if let w = f.workout { before.append("entreno \(w.name) (acabó \(w.gapMin) min antes)") }
+            return line + "; antes: " + before.joined(separator: ", ")
+        }
+
+        let patterns = SleepPatternFinder.patterns(samples.filter { inputs.hasMeals(before: $0.night.bedtime) })
+            .filter(\.enoughNights)
+            .map { "· \(SleepPatternsCard.text($0.kind).title): \(Fmt.decimal($0.withScore, places: 0)) con (\($0.withCount) noches) frente a \(Fmt.decimal($0.withoutScore, places: 0)) sin (\($0.withoutCount))" }
+        return lines.joined(separator: "\n")
+            + (patterns.isEmpty ? "" : "\nPATRONES (puntuación media con y sin el factor):\n" + patterns.joined(separator: "\n"))
     }
 
     private func lifestyleSummary() -> String {

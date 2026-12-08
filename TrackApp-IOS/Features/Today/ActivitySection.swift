@@ -34,7 +34,7 @@ struct ActivitySection: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Muestra el análisis y la recomendación de descanso")
+                .accessibilityHint("Abre la pestaña Sueño")
                 divider
                 MiniStat(label: "Peso 7d", icon: "scalemass.fill", iconColor: .protein,
                          value: weighIn.averageKg.map { "\(Fmt.decimal($0, places: 1)) kg" } ?? Fmt.dash,

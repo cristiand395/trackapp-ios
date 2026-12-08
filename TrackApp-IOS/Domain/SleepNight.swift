@@ -17,7 +17,7 @@ nonisolated enum SleepStage: String, Codable, Sendable {
     var isStaged: Bool { self == .core || self == .deep || self == .rem }
 }
 
-nonisolated struct SleepSegment: Equatable, Sendable {
+nonisolated struct SleepSegment: Codable, Equatable, Sendable {
     var stage: SleepStage
     var start: Date
     var end: Date
@@ -25,7 +25,7 @@ nonisolated struct SleepSegment: Equatable, Sendable {
     var source: String
 }
 
-nonisolated struct SleepNight: Equatable, Sendable {
+nonisolated struct SleepNight: Codable, Equatable, Sendable {
     /// Día en que te despiertas, como el resto de la app (la noche del 7 al 8 es el 8).
     var day: String
     /// Primer tramo de la sesión (en la cama o despierto) y primer tramo dormido.
@@ -48,6 +48,20 @@ nonisolated struct SleepNight: Equatable, Sendable {
     var napMin: Int
     /// Tramos de la fuente elegida, para dibujar las fases.
     var segments: [SleepSegment]
+}
+
+/// Constantes de Salud medidas entre que te duermes y te despiertas.
+nonisolated struct NightVitals: Codable, Equatable, Sendable {
+    var hrvMs: Double?
+    /// VFC RMSSD, la que usa Apple para la preparación (iOS 27 o posterior).
+    var hrvRmssdMs: Double?
+    var heartRateAvg: Double?
+    var heartRateMin: Double?
+    var respiratoryRate: Double?
+    /// Temperatura absoluta de la muñeca; la desviación sale frente a tus noches anteriores.
+    var wristTempC: Double?
+    var spo2Pct: Double?
+    var breathingDisturbances: Double?
 }
 
 nonisolated enum SleepNightBuilder {

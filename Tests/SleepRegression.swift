@@ -31,6 +31,7 @@ struct SleepRegression {
     static func main() {
         nights()
         scores()
+        clock()
         readiness()
         factors()
         patterns()
@@ -107,6 +108,13 @@ struct SleepRegression {
         check(SleepScoring.onsetDeviationMin(n, previous: Array(previous.prefix(4)), calendar: cal) == nil, "4 noches no son base")
     }
 
+    static func clock() {
+        let bedtimes = [at(1, 23, 30), at(2, 0, 30), at(3, 23, 0), at(5, 1, 0)]
+        let mean = SleepScoring.meanClock(bedtimes, calendar: cal)
+        check(mean?.minuteOfDay == 0 && mean?.spreadMin == 47, "hora media de acostarse 0:00 ±47: \(String(describing: mean))")
+        check(SleepScoring.meanClock([], calendar: cal) == nil, "sin noches no hay hora media")
+    }
+
     static func readiness() {
         func recovery(hrv: Double?, hrvBase: Double?, hr: Double?, hrBase: Double?) -> RecoveryInsight {
             RecoveryInsight(restingHR: RecoveryMetric(latest: hr, baseline: hrBase, days: 10),
@@ -134,6 +142,12 @@ struct SleepRegression {
                                                  recovery: recovery(hrv: nil, hrvBase: nil, hr: nil, hrBase: nil),
                                                  wristTempDeltaC: nil, respirationDeltaPct: nil)
         check(none.state == .unknown, "sin datos: \(none)")
+
+        let temp = SleepReadinessRules.lastVersusBaseline([33.9, 34.1, 34.0, 34.0, 34.6])
+        check(temp.map { abs($0.delta - 0.6) < 0.001 } == true, "temperatura +0,6 °C sobre tu base: \(String(describing: temp))")
+        let resp = SleepReadinessRules.lastVersusBaseline([14, 14, 14, 15.4])
+        check(resp.map { abs($0.pct - 10) < 0.001 } == true, "respiración +10 %: \(String(describing: resp))")
+        check(SleepReadinessRules.lastVersusBaseline([34, 34.5]) == nil, "2 noches no son base")
     }
 
     static func factors() {

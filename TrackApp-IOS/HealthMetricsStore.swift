@@ -22,6 +22,10 @@ final class HealthMetricsStore {
     var waistSamples: [WaistSample] = []
     /// Lecturas de tensión arterial (Salud), ordenadas ascendente.
     var bloodPressureSamples: [BloodPressureReading] = []
+    /// Noches de los últimos 90 días con sus fases (pestaña Sueño), ascendentes,
+    /// y sus constantes nocturnas por día.
+    var sleepNights: [SleepNight] = []
+    var nightVitals: [String: NightVitals] = [:]
     var lastRefreshedAt: Date? = nil
 
     init() {}
@@ -102,6 +106,47 @@ final class HealthMetricsStore {
         } catch {
             print("Health fetch error: \(error)")
         }
+        await refreshSleep()
+    }
+
+    /// Aparte del resto: si fallan las fases, lo demás de Salud ya se ha cargado.
+    @MainActor
+    private func refreshSleep() async {
+        guard let segments = try? await service.fetchSleepSegments(daysBack: 90) else { return }
+        let nights = SleepNightBuilder.nights(from: segments)
+        // Las constantes llegan a Salud un rato después de despertar: las tres
+        // últimas noches se piden siempre; todas, solo si cambian las noches.
+        let changed = nights != sleepNights
+        var vitals = changed ? [:] : nightVitals
+        vitals.merge(await service.fetchNightVitals(for: changed ? nights : Array(nights.suffix(3)))) { $1 }
+        if changed { sleepNights = nights }
+        if vitals != nightVitals { nightVitals = vitals }
+    }
+
+    // MARK: - Sueño
+
+    func sleepNight(day: String) -> SleepNight? { sleepNights.last { $0.day == day } }
+
+    func sleepScore(day: String) -> SleepScore? {
+        sleepNight(day: day).map { SleepScoring.score($0, previous: sleepNights) }
+    }
+
+    /// Preparación de hoy: la noche de anoche, las tres últimas y la recuperación.
+    func sleepReadiness() -> SleepReadiness {
+        let today = DayKey.string(.now)
+        let recent = sleepNights.filter { $0.day <= today }
+        let lastNight = recent.last { $0.day == today }
+        // Solo si anoche tiene el dato: si no, se compararía una noche vieja.
+        func deviation(_ value: (NightVitals) -> Double?) -> (delta: Double, pct: Double)? {
+            guard let night = lastNight, nightVitals[night.day].flatMap(value) != nil else { return nil }
+            return SleepReadinessRules.lastVersusBaseline(recent.compactMap { nightVitals[$0.day].flatMap(value) })
+        }
+        return SleepReadinessRules.readiness(
+            lastScore: lastNight.map { SleepScoring.score($0, previous: sleepNights).total },
+            recentAsleepMin: recent.suffix(3).map(\.asleepMin),
+            recovery: recoveryInsight(),
+            wristTempDeltaC: deviation { $0.wristTempC }?.delta,
+            respirationDeltaPct: deviation { $0.respiratoryRate }?.pct)
     }
 
     // MARK: - Accessors (today)

@@ -71,7 +71,7 @@ idéntico resultado para el usuario salvo viajes). La "clave de día" es `YYYY-M
 HealthTracker/
 ├── App/
 │   ├── HealthTrackerApp.swift        // @main, ModelContainer, HealthStore en Environment
-│   └── RootTabView.swift             // TabView 4 tabs
+│   └── RootTabView.swift             // TabView 5 tabs
 ├── Models/                           // SwiftData @Model + tipos de dominio (enums, structs Codable)
 ├── Domain/                           // LÓGICA PURA portada 1:1 de la web (§6) — sin I/O, 100% testeable
 │   ├── Balance.swift                 // objetivo ajustado, balance semanal
@@ -427,14 +427,21 @@ attribute `.monospacedDigit()` donde aplique. Jerarquía observada: H1 34pt bold
 
 ## 8. Navegación
 
-`TabView` con 4 tabs (orden y nombres exactos; SF Symbols equivalentes a los iconos lucide web):
+`TabView` con 5 tabs (orden y nombres exactos). Cada una lleva su coach en el botón flotante:
 
 | Tab | Título | SF Symbol | Pantalla |
 |---|---|---|---|
-| 1 | **Hoy** | `house` / `house.fill` | §9 |
-| 2 | **Comidas** | `fork.knife` | §10 |
-| 3 | **Coach** | `message` / `message.fill` | §11 |
-| 4 | **Ajustes** | `gearshape` / `gearshape.fill` | §12 |
+| 1 | **Alimentación** | `fork.knife` | §9 (Hoy) y §10 (Comidas) |
+| 2 | **Entreno** | `dumbbell.fill` | `Features/Training` |
+| 3 | **Sueño** | `bed.double.fill` | `Features/Sleep`, mockup aprobado en `previews/2026-12-08-sueno.html` |
+| 4 | **Piel** | `face.smiling` | `Features/Skin` |
+| 5 | **Ajustes** | `gearshape.fill` | §12 |
+
+**Sueño**: semana con la puntuación propia de cada noche (0-100: duración 50, horario 30,
+despertares 20; `Domain/SleepScore.swift`), fases e hipnograma de la noche elegida,
+preparación de hoy y constantes nocturnas frente a la base, lo de antes de dormir (cena,
+lácteos, café, suplementos, entreno; `Domain/SleepFactors.swift`), patrones entre las
+últimas 60 noches con comidas apuntadas y las dos últimas semanas.
 
 Usar la tab bar **nativa** de iOS 26 (con su tratamiento Liquid Glass flotante, que ya se parece
 a la píldora flotante de la web). Tint activo: `Brand`. La web ocultaba el nav en /login — sin
@@ -567,10 +574,7 @@ Grid de 3 tarjetas stat:
 Label 11pt uppercase muted; valor 20pt bold display tabular. Sin dato (nil **o 0** en sueño —
 comportamiento web preservado) → "—".
 
-La tarjeta **Sueño** es tappable y muestra `chevron.right`. Al tocarla abre el modal
-**"Sueño y descanso"** con la antigua tarjeta de explicación: media de siete noches, última
-noche, número de noches cortas, regularidad y recomendación contextual. La tarjeta detallada
-ya no aparece como sección independiente en Hoy; el modal también conserva su estado sin datos.
+La tarjeta **Sueño** es tappable: cierra la hoja y abre la pestaña Sueño (§8).
 
 ### 9.7 Sección Comidas
 

@@ -36,10 +36,87 @@ final class HealthKitService {
         guard HKHealthStore.isHealthDataAvailable() else { return }
         let toShare: Set<HKSampleType> = [dietaryEnergyType, dietaryProteinType, dietaryCarbsType, dietaryFatType, dietaryFiberType,
                                           waistType, systolicType, diastolicType]
-        let toRead: Set<HKObjectType> = [activeEnergyType, basalEnergyType, stepsType, sleepType,
+        var toRead: Set<HKObjectType> = [activeEnergyType, basalEnergyType, stepsType, sleepType,
                                          restingHRType, hrvType, heartRateType, HKObjectType.workoutType(),
                                          bodyMassType, bodyFatType, waistType, systolicType, diastolicType]
+        for vital in nightVitalTypes { toRead.insert(vital.type) }
         try await healthStore.requestAuthorization(toShare: toShare, read: toRead)
+    }
+
+    // MARK: - Sueño por fases (pestaña Sueño)
+
+    /// Tramos de sueño de cada fuente, tal cual los guarda Salud: la noche se arma
+    /// en `SleepNightBuilder`, que elige una fuente por noche.
+    func fetchSleepSegments(daysBack: Int) async throws -> [SleepSegment] {
+        let start = Calendar.current.date(byAdding: .day, value: -daysBack, to: Calendar.current.startOfDay(for: .now)) ?? .distantPast
+        let query = HKSampleQueryDescriptor(
+            predicates: [.categorySample(type: sleepType, predicate: HKQuery.predicateForSamples(withStart: start, end: nil))],
+            sortDescriptors: [])
+        return try await query.result(for: healthStore).compactMap { sample in
+            let stage: SleepStage? = switch HKCategoryValueSleepAnalysis(rawValue: sample.value) {
+            case .inBed: .inBed
+            case .awake: .awake
+            case .asleepUnspecified: .asleep
+            case .asleepCore: .core
+            case .asleepDeep: .deep
+            case .asleepREM: .rem
+            default: nil
+            }
+            return stage.map { SleepSegment(stage: $0, start: sample.startDate, end: sample.endDate, source: sample.sourceRevision.source.name) }
+        }
+    }
+
+    private enum NightVital { case hrv, hrvRmssd, heartRate, respiratory, wristTemp, spo2, breathing }
+
+    /// Lo que el reloj mide de noche. La VFC RMSSD solo existe desde iOS 27.
+    private var nightVitalTypes: [(vital: NightVital, type: HKQuantityType, unit: HKUnit)] {
+        let perMinute = HKUnit.count().unitDivided(by: .minute())
+        var types: [(vital: NightVital, type: HKQuantityType, unit: HKUnit)] = [
+            (.hrv, hrvType, .secondUnit(with: .milli)),
+            (.heartRate, heartRateType, perMinute),
+            (.respiratory, HKQuantityType(.respiratoryRate), perMinute),
+            (.wristTemp, HKQuantityType(.appleSleepingWristTemperature), .degreeCelsius()),
+            (.spo2, HKQuantityType(.oxygenSaturation), .percent()),
+            (.breathing, HKQuantityType(.appleSleepingBreathingDisturbances), .count()),
+        ]
+        if #available(iOS 27.0, *) {
+            types.append((.hrvRmssd, HKQuantityType(.heartRateVariabilityRMSSD), .secondUnit(with: .milli)))
+        }
+        return types
+    }
+
+    /// Constantes de cada noche, entre que te duermes y te despiertas. Una consulta
+    /// por tipo con todas las noches: el pulso tiene miles de muestras al día y
+    /// así solo llegan las de la noche. Sin permiso, ese tipo queda vacío.
+    func fetchNightVitals(for nights: [SleepNight]) async -> [String: NightVitals] {
+        guard !nights.isEmpty else { return [:] }
+        let predicate = NSCompoundPredicate(orPredicateWithSubpredicates: nights.map {
+            HKQuery.predicateForSamples(withStart: $0.sleepOnset, end: $0.wakeTime)
+        })
+        var out = Dictionary(uniqueKeysWithValues: nights.map { ($0.day, NightVitals()) })
+        for (vital, type, unit) in nightVitalTypes {
+            let query = HKSampleQueryDescriptor(predicates: [.quantitySample(type: type, predicate: predicate)], sortDescriptors: [])
+            let samples = (try? await query.result(for: healthStore)) ?? []
+            for night in nights {
+                let values = samples
+                    .filter { $0.startDate < night.wakeTime && $0.endDate > night.sleepOnset }
+                    .map { $0.quantity.doubleValue(for: unit) }
+                guard !values.isEmpty else { continue }
+                let mean = values.reduce(0, +) / Double(values.count)
+                switch vital {
+                case .hrv: out[night.day]?.hrvMs = mean
+                case .hrvRmssd: out[night.day]?.hrvRmssdMs = mean
+                case .heartRate:
+                    out[night.day]?.heartRateAvg = mean
+                    out[night.day]?.heartRateMin = values.min()
+                case .respiratory: out[night.day]?.respiratoryRate = mean
+                case .wristTemp: out[night.day]?.wristTempC = mean
+                case .spo2: out[night.day]?.spo2Pct = mean * 100
+                case .breathing: out[night.day]?.breathingDisturbances = mean
+                }
+            }
+        }
+        return out
     }
 
     // MARK: - Escritura de nutrición (§13)
