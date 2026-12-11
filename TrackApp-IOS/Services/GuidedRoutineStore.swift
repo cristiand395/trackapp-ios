@@ -48,6 +48,27 @@ final class GuidedRoutineStore {
         guard routines.isEmpty, !FileManager.default.fileExists(atPath: Self.url.path()) else { return }
         let home = places.first { $0.name.localizedCaseInsensitiveContains("casa") }
         routines = PresetRoutine.all.map { GuidedRoutine(preset: $0, place: home) }
+        UserDefaults.standard.set(true, forKey: Self.lowBackKey)
+        persist()
+    }
+
+    private static let lowBackKey = "guidedRoutines.addedLowBack"
+
+    /// Una vez: añade el bloque de espalda baja a «Espalda en casa» si ya estaba sembrada sin él.
+    /// shortcut: parche de un solo uso; si las rutinas de serie cambian más, versionar las semillas.
+    func addLowBackIfNeeded() {
+        guard !UserDefaults.standard.bool(forKey: Self.lowBackKey) else { return }
+        UserDefaults.standard.set(true, forKey: Self.lowBackKey)
+        guard let i = routines.firstIndex(where: { $0.id == PresetRoutine.backHome.id }) else { return }
+        let fresh = GuidedRoutine(preset: .backHome, place: nil)
+        let have = Set(routines[i].items.map(\.bankName))
+        let missing = fresh.items.filter { !have.contains($0.bankName) }
+        guard !missing.isEmpty else { return }
+        routines[i].items += missing
+        routines[i].summary = fresh.summary
+        if !routines[i].notes.contains(where: { $0.hasPrefix("Espalda baja") }) {
+            routines[i].notes += fresh.notes.filter { $0.hasPrefix("Espalda baja") }
+        }
         persist()
     }
 

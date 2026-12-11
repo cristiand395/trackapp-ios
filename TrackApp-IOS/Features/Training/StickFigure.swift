@@ -426,6 +426,17 @@ extension ExerciseFigure {
                               prop: .dumbbellUpright, period: 4)
     }()
 
+    /// Superman: boca abajo con los brazos al frente; pecho, brazos y piernas se
+    /// despegan unos centímetros del suelo.
+    static let superman = ExerciseFigure(
+        start: Pose(head: pt(146, 102), shoulder: pt(130, 105), hip: pt(100, 106),
+                    nearArm: [pt(152, 106), pt(172, 107)], farArm: [pt(151, 107), pt(171, 108)],
+                    nearLeg: [pt(74, 107), pt(48, 108)], farLeg: [pt(73, 108), pt(47, 109)]),
+        end: Pose(head: pt(146, 94), shoulder: pt(130, 99), hip: pt(100, 104),
+                  nearArm: [pt(151, 95), pt(170, 91)], farArm: [pt(150, 96), pt(169, 92)],
+                  nearLeg: [pt(74, 103), pt(49, 98)], farLeg: [pt(73, 104), pt(48, 99)]),
+        period: 3)
+
     /// Crunch inverso: boca arriba, rodillas dobladas; las rodillas van al pecho y el
     /// culo se despega del suelo enrollando la pelvis.
     static let reverseCrunch = ExerciseFigure(
@@ -685,6 +696,7 @@ extension ExerciseFigure {
         case "gemelos-de-pie": calfRaise
         case "elevacion-rodillas-colgado": hangingKneeRaise
         case "pullover-mancuerna": floorPullover
+        case "superman": superman
         default: nil
         }
     }

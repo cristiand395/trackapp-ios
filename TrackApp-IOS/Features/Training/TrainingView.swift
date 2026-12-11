@@ -113,6 +113,7 @@ struct TrainingView: View {
         .onAppear {
             WatchLink.shared.publish() // estado del reloj al día y rutinas reenviadas
             GuidedRoutineStore.shared.seedIfNeeded(places: settings.training.places)
+            GuidedRoutineStore.shared.addLowBackIfNeeded()
             syncSessions()
         }
         .onChange(of: GuidedRoutineStore.shared.routines) { syncSessions() }

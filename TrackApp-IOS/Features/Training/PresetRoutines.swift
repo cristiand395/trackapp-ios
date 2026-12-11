@@ -332,8 +332,8 @@ extension PresetRoutine {
         id: "espalda-casa",
         name: "Espalda en casa",
         icon: "figure.strengthtraining.traditional",
-        summary: "Dorsal con pullover y espalda media con remo, en escalera.",
-        minutes: 19,
+        summary: "Dorsal con pullover y espalda media con remo, en escalera; espalda baja con bird dog y superman.",
+        minutes: 27,
         frequency: "1-2 por semana",
         equipment: "Una mancuerna con discos y una silla",
         blocks: [
@@ -368,11 +368,31 @@ extension PresetRoutine {
                          figure: .oneArmRow,
                          bank: BankRef(name: "Remo con mancuerna a una mano")),
             ]),
+            Block(title: "C · Espalda baja: bird dog y superman", note: "Unos 7 minutos, sin prisa y sin dolor.", exercises: [
+                Exercise(name: "Bird dog con pausa", dose: "3 × 6-8 por lado, 5 s arriba",
+                         target: .reps(6...8), sets: 3, restSeconds: 30, perSide: true,
+                         cues: ["A cuatro patas, manos bajo los hombros y rodillas bajo la cadera.",
+                                "Estira un brazo y la pierna contraria hasta la horizontal y aguanta 5 segundos.",
+                                "La espalda no se mueve: ni se arquea ni gira la cadera."],
+                         why: "Los erectores trabajan aguantando la espalda quieta, que es para lo que sirven. Es de lo más seguro con historial de lumbalgia.",
+                         weighted: birdDogWeighted,
+                         figure: .birdDog,
+                         bank: BankRef(name: "Bird dog", muscles: m((.erectores, 45), (.gluteoMayor, 35), (.oblicuos, 20)))),
+                Exercise(name: "Superman en el suelo", dose: "2 × 10-12, 2 s arriba",
+                         target: .reps(10...12), sets: 2, restSeconds: 45,
+                         cues: ["Boca abajo, brazos estirados al frente y la mirada al suelo.",
+                                "Levanta a la vez pecho, brazos y piernas solo unos centímetros, aguanta 2 segundos y baja despacio.",
+                                "Aprieta el glúteo; no eches la cabeza atrás ni fuerces el arco."],
+                         why: "Fortalece la espalda baja en extensión con poca carga. Si molesta la lumbar, déjalo y haz solo el bird dog.",
+                         figure: .superman,
+                         bank: BankRef(name: "Superman en el suelo")),
+            ]),
         ],
         rules: [
             "No la hagas el día antes de una clase con dominadas o remo: llegarías con la espalda cansada.",
             "Si sale la escalera entera las dos veces, la próxima sube peso: un disco más en la mancuerna.",
             "Dolor lumbar que pase de 3/10 en el remo: apoya también la rodilla en la silla.",
+            "Espalda baja: si el superman molesta, quítalo y deja solo el bird dog.",
         ])
 }
 
