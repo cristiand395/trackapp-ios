@@ -125,10 +125,8 @@ struct BlockLogPage: View {
         }
         .sheet(item: $historyFor) { e in ExerciseHistorySheet(exerciseName: e.name, title: e.name) }
         .sheet(item: $rmSheet) { e in
-            if let rm = referenceRM(e) {
-                RepMaxSheet(name: e.name, oneRM: rm.kg, date: rm.date, fromTest: rm.fromTest, grid: grid(e)) { kg in
-                    useWeight(kg, in: e)
-                }
+            if let id = e.bankID {
+                RepMaxSheet(exerciseID: id, name: e.name, grid: grid(e)) { kg in useWeight(kg, in: e) }
             }
         }
         .task(id: block.id) { loadHistory(autofill: true) }
@@ -278,7 +276,7 @@ struct BlockLogPage: View {
         if let t {
             let seed = bank.first { $0.id == e.bankID }?.seedID
             TodayTargetCard(target: t, last: e.bankID.flatMap { history[$0]?.last },
-                            placeName: settings.training.activePlace?.name,
+                            placeName: settings.training.activePlace?.name, withWeight: e.kind != .calistenia,
                             nextStep: t.kind == .harder
                                 ? TrainingHistory.nextStep(seedID: seed, bank: bank, place: settings.training.activePlace) : [],
                             onApply: { apply(t, to: e) },

@@ -423,6 +423,11 @@ struct TrainingEngineRegression {
         let rmFree = [s(10, [(100, 1)]), s(80, [(90, 1)]), s(95, [(60, 10)])]
         require(near(ExerciseRecords.referenceRM(rmFree, now: rmNow)?.kg, 90), "sin toma: el mejor de 8 semanas, no el día suave")
         require(ExerciseRecords.referenceRM([s(10, [(100, 1)])], now: rmNow) == nil, "nada reciente: sin RM")
+        require(near(ExerciseRecords.tableRM([s(10, [(100, 1)]), s(20, [(90, 1)])], now: rmNow)?.kg, 90),
+                "ficha sin nada reciente: el último resultado")
+        let rows = ExerciseRecords.rmHistory([s(10, [(100, 1)]), s(20, [(0, 10)]), s(30, [(60, 10), (70, 8)], test: true)])
+        require(rows.count == 2 && rows[0].reps == 8 && rows[0].isTest && near(rows[0].oneRM, 86.18) && rows[0].session == 2
+                && rows[1].weightKg == 100, "historial de RM: mejor serie de cada sesión, la más reciente primero, sin las de sin peso")
 
         // MARK: Rutina a medias guardada en disco
         let suite = "routine-backup-test"

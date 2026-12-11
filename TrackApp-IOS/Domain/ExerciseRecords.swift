@@ -59,6 +59,36 @@ enum ExerciseRecords {
         return recent.max { $0.kg < $1.kg }.map { ($0.kg, $0.date, false) }
     }
 
+    /// Una fila del historial de RM: la serie de una sesión que da el 1RM más alto.
+    struct RMRow: Equatable {
+        var date: Date
+        var reps: Int
+        var weightKg: Double
+        var oneRM: Double
+        var isTest: Bool
+        /// Posición de la sesión en la lista recibida.
+        var session: Int
+    }
+
+    /// Historial para la ficha de RM, del más reciente al más antiguo. Sesiones sin
+    /// series de 1 a 12 reps con peso no salen.
+    static func rmHistory(_ sessions: [ExerciseProgression.Session]) -> [RMRow] {
+        sessions.enumerated().compactMap { i, s in
+            s.sets.compactMap { set -> RMRow? in
+                guard let reps = set.reps, let kg = set.weightKg, let rm = e1rm(weightKg: kg, reps: reps) else { return nil }
+                return RMRow(date: s.date, reps: reps, weightKg: kg, oneRM: rm, isTest: s.isTest, session: i)
+            }
+            .max { $0.oneRM < $1.oneRM }
+        }
+        .reversed()
+    }
+
+    /// RM de la ficha: el de referencia; sin nada en 8 semanas, el último resultado aunque sea antiguo.
+    static func tableRM(_ sessions: [ExerciseProgression.Session], now: Date = .now)
+        -> (kg: Double, date: Date, fromTest: Bool)? {
+        referenceRM(sessions, now: now) ?? rmHistory(sessions).first.map { ($0.oneRM, $0.date, $0.isTest) }
+    }
+
     static func best1RM(_ points: [Point]) -> Double? {
         points.compactMap { e1rm(weightKg: $0.weightKg, reps: $0.reps) }.max()
     }

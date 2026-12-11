@@ -166,6 +166,7 @@ private struct ExerciseCard: View {
     let session: RoutineSession
     @Environment(\.modelContext) private var context
     @State private var showHistory = false
+    @State private var rmExerciseID: UUID?
 
     private var logs: [SetLog] { session.done(exercise) }
     private var finished: Bool { session.isFinished(exercise) }
@@ -243,7 +244,7 @@ private struct ExerciseCard: View {
 
                 if let t = session.target(exercise) {
                     TodayTargetCard(target: t, last: session.history[exercise.id]?.last,
-                                    placeName: withWeight ? session.place?.name : nil,
+                                    placeName: withWeight ? session.place?.name : nil, withWeight: withWeight,
                                     nextStep: session.nextStep[exercise.id] ?? [],
                                     onHistory: { showHistory = true })
                 }
@@ -254,11 +255,24 @@ private struct ExerciseCard: View {
                     RIRPicker(number: logs.count, rir: Binding(get: { session.done(exercise).last?.rir },
                                                                set: { session.setRIR(exercise, $0) }))
                 }
-                if !finished { controls }
+                if !finished {
+                    if withWeight, let rm = session.history[exercise.id].flatMap({ ExerciseRecords.tableRM($0) }) {
+                        Button {
+                            rmExerciseID = (try? WorkoutDraft.exactName(exercise.bank.name, context: context))?.id
+                        } label: { Label("RM \(Fmt.decimal(rm.kg)) kg", systemImage: "percent") }
+                        .buttonStyle(ChipButtonStyle())
+                    }
+                    controls
+                }
             }
         }
         .sheet(isPresented: $showHistory) {
             ExerciseHistorySheet(exerciseName: exercise.bank.name, title: exercise.name)
+        }
+        .sheet(item: Binding(get: { rmExerciseID.map(IdentifiedUUID.init) }, set: { rmExerciseID = $0?.id })) { ref in
+            RepMaxSheet(exerciseID: ref.id, name: exercise.bank.name, grid: session.grid(exercise)) { kg in
+                session.pickedWeight[exercise.id] = kg
+            }
         }
     }
 
@@ -530,4 +544,9 @@ struct ExerciseHistorySheet: View {
 
 #Preview {
     NavigationStack { PresetRoutineView(session: RoutineSession(routine: .coreHome)) }
+}
+
+/// UUID para `.sheet(item:)`.
+private struct IdentifiedUUID: Identifiable {
+    let id: UUID
 }

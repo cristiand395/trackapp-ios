@@ -101,6 +101,22 @@ struct TrainingView: View {
                 }
                 .buttonStyle(.plain)
 
+                NavigationLink { MyRMsView() } label: {
+                    Card {
+                        HStack(spacing: 12) {
+                            Image(systemName: "percent").font(.body(20)).foregroundStyle(Color.brand)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Mis RM").font(.body(16, weight: .semibold)).foregroundStyle(Color.appForeground)
+                                Text("El 1RM de cada ejercicio, con su tabla de porcentajes e historial")
+                                    .font(.body(13)).foregroundStyle(Color.mutedForeground)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(Color.mutedForeground)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+
                 SectionHeader("Mi banco")
                 bankLink
             }

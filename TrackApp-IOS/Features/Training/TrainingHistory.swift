@@ -14,21 +14,27 @@ enum TrainingHistory {
     /// Series de trabajo del ejercicio agrupadas por sesión, de la más antigua a la más reciente.
     /// `before`: solo sesiones anteriores a esa fecha (al corregir un entreno pasado).
     @MainActor
-    static func sessions(exerciseID: UUID, context: ModelContext, before: Date? = nil,
-                         limit: Int = 600) -> [ExerciseProgression.Session] {
+    /// Sesiones de un ejercicio con el entreno del que salen (la ficha de RM borra tomas de marcas).
+    static func sessionsWithWorkouts(exerciseID: UUID, context: ModelContext, before: Date? = nil, limit: Int = 600)
+        -> [(workout: Workout, session: ExerciseProgression.Session)] {
         var d = FetchDescriptor<WorkoutSetEntry>(
             predicate: #Predicate { $0.exerciseID == exerciseID && !$0.isWarmup },
             sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
         d.fetchLimit = limit
-        var groups: [PersistentIdentifier: (date: Date, test: Bool, sets: [WorkoutSetEntry])] = [:]
+        var groups: [PersistentIdentifier: (workout: Workout, sets: [WorkoutSetEntry])] = [:]
         for row in (try? context.fetch(d)) ?? [] {
             guard let w = row.workout, before.map({ w.date < $0 }) ?? true else { continue }
-            groups[w.persistentModelID, default: (w.date, w.kind == .marcas, [])].sets.append(row)
+            groups[w.persistentModelID, default: (w, [])].sets.append(row)
         }
-        return groups.values.sorted { $0.date < $1.date }.map { g in
-            ExerciseProgression.Session(date: g.date, sets: g.sets.sorted { $0.order < $1.order }.map(record),
-                                        isTest: g.test)
+        return groups.values.sorted { $0.workout.date < $1.workout.date }.map { g in
+            (g.workout, ExerciseProgression.Session(date: g.workout.date, sets: g.sets.sorted { $0.order < $1.order }.map(record),
+                                                    isTest: g.workout.kind == .marcas))
         }
+    }
+
+    static func sessions(exerciseID: UUID, context: ModelContext, before: Date? = nil,
+                         limit: Int = 600) -> [ExerciseProgression.Session] {
+        sessionsWithWorkouts(exerciseID: exerciseID, context: context, before: before, limit: limit).map(\.session)
     }
 
     /// Objetivo de hoy (el de la tarjeta «Hoy» y el que se manda al reloj).
@@ -96,6 +102,8 @@ struct TodayTargetCard: View {
     let target: ExerciseProgression.Target
     let last: ExerciseProgression.Session?
     var placeName: String?
+    /// Se apunta peso. Sin peso (corporal), la primera vez no hay peso que elegir.
+    var withWeight = true
     /// Variantes del escalón siguiente, cuando el objetivo pide algo más difícil.
     var nextStep: [GymExercise] = []
     var onApply: (() -> Void)?
@@ -182,7 +190,7 @@ struct TodayTargetCard: View {
         } else if let w = target.weightKg {
             text += "\(target.sets) × \(reps ?? "") con \(kg(w)) kg"
         } else {
-            text += "\(target.sets) × \(reps ?? "")" + (target.kind == .first ? " (elige el peso)" : " sin peso")
+            text += "\(target.sets) × \(reps ?? "")" + (target.kind == .first && withWeight ? " (elige el peso)" : " sin peso")
         }
         if let placeName, target.weightKg != nil { text += " · \(placeName)" }
         return text
