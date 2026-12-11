@@ -82,5 +82,6 @@ final class GuidedRoutineStore {
             self.error = "No se pudo guardar la rutina: \(error.localizedDescription)"
         }
         DataExporter.hasUnexportedChanges = true
+        WatchLink.shared.publish()
     }
 }

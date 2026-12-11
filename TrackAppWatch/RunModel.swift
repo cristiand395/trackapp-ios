@@ -108,7 +108,8 @@ final class RunModel {
             reps: hold ? nil : value, holdSeconds: hold ? value : nil,
             isWarmup: c.item.isWarmup(round: c.round),
             group: block.isSuperset ? block.id : nil,
-            plannedRest: block.rest(default: defaultRest))
+            plannedRest: block.rest(default: defaultRest),
+            ladder: c.item.plan?.reps != nil ? true : nil)
         results.append(r)
         tags.append(block.tag(c.index))
         if !r.isWarmup { pendingRIR.append(results.count - 1) }
@@ -198,6 +199,9 @@ final class RunModel {
         let work = round - (item.warmup ? 1 : 0)
         if let hold = plan?.holdSeconds {
             reps = Double(prev?.holdSeconds ?? hold)
+        } else if let ladder = plan?.reps, !ladder.isEmpty, work >= 0 {
+            // Escalera: cada serie tiene sus reps; no se arrastran las de la anterior.
+            reps = Double(ladder[min(work, ladder.count - 1)])
         } else {
             reps = Double(prev?.reps ?? plan?.repMax ?? 10)
         }

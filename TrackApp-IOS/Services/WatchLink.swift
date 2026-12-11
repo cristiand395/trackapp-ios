@@ -9,6 +9,7 @@
 //    guarda en cola hasta que el iPhone las recoge) y las guarda como entrenos.
 //
 
+import CryptoKit
 import Foundation
 import Observation
 import SwiftData
@@ -83,8 +84,12 @@ final class WatchLink: NSObject {
         let prefs = settings.training
         let bank = (try? context.fetch(FetchDescriptor<GymExercise>())) ?? []
         let store = RoutineStore.shared
-        let routines = ((store.oneOff.map { [$0] } ?? []) + store.routines)
-            .map { Self.withPlans($0, bank: bank, context: context, prefs: prefs) }
+        let byName = Dictionary(bank.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
+        let plans = { (r: SavedRoutine) in Self.withPlans(r, bank: bank, context: context, prefs: prefs) }
+        // La sesión del día primero; después las guiadas y las guardadas.
+        let routines = (store.oneOff.map { [$0] } ?? []).map(plans)
+            + GuidedRoutineStore.shared.routines.map { Self.watchRoutine($0, bank: byName, context: context, prefs: prefs) }
+            + store.routines.map(plans)
         guard let data = WatchMessage.encode(routines) else { return }
         try? WCSession.default.updateApplicationContext([WatchMessage.routinesKey: data,
                                                          WatchMessage.defaultRestKey: prefs.restSeconds])
@@ -118,6 +123,48 @@ final class WatchLink: NSObject {
                 oneRM: ExerciseRecords.referenceRM(sessions)?.kg)
         }
         return r
+    }
+
+    /// Rutina guiada (escalera, series o tiempo) como rutina del reloj: un bloque por
+    /// ejercicio, con el mismo peso de partida que propone la sesión del iPhone.
+    static func watchRoutine(_ g: GuidedRoutine, bank: [String: GymExercise], context: ModelContext,
+                             prefs: TrainingPreferences) -> SavedRoutine {
+        let preset = g.preset(bank: bank, tips: GuidedRoutineStore.shared.tips)
+        let session = RoutineSession(routine: preset)
+        session.loadHistory(context: context, prefs: prefs)
+        session.loadLastWeights(context: context)
+        let pattern = SetMethods.ladderPattern
+        let items = preset.exercises.map { ex -> SavedRoutine.Item in
+            let warm = preset.isWarmup(ex.id)
+            let range: ClosedRange<Int>
+            var hold: Int?
+            switch ex.target {
+            case .reps(let r): range = r
+            case .seconds(let r): range = r; hold = r.upperBound
+            }
+            let weighs = !warm && session.usesWeight(ex)
+            let kg = weighs ? session.weight(ex) : nil
+            let grid = session.grid(ex)
+            let side = ex.perSide ? " por \(ex.sideName)" : ""
+            let plan = SavedRoutine.Plan(
+                weights: Array(repeating: kg, count: max(1, ex.sets)),
+                repMin: range.lowerBound, repMax: range.upperBound, holdSeconds: hold,
+                usesWeight: ex.usesWeight || ex.weighted != nil,
+                grid: (grid?.count ?? 0) <= 400 ? grid : nil,
+                hint: warm ? "Calentamiento" : ex.ladder ? "Escalera\(side)" : side.isEmpty ? nil : "Series\(side)",
+                reps: ex.ladder ? (0..<ex.sets).map { pattern[$0 % pattern.count] } : nil,
+                rests: ex.ladder ? (0..<ex.sets).map { ($0 + 1) % pattern.count == 0 ? 150 : 15 } : nil)
+            return SavedRoutine.Item(exerciseID: bank[ex.bank.name]?.id, name: ex.name, sets: ex.sets,
+                                     restSeconds: ex.restSeconds, plan: plan, warmupOnly: warm ? true : nil)
+        }
+        return SavedRoutine(id: stableID(g.id), name: g.name, updatedAt: g.updatedAt, items: items)
+    }
+
+    /// UUID fijo a partir del id de texto de la rutina guiada (el reloj identifica las rutinas por UUID).
+    private static func stableID(_ text: String) -> UUID {
+        let h = Array(SHA256.hash(data: Data(text.utf8)))
+        return UUID(uuid: (h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7],
+                           h[8], h[9], h[10], h[11], h[12], h[13], h[14], h[15]))
     }
 
     private static func hint(_ kind: ExerciseProgression.Kind) -> String {
@@ -179,8 +226,10 @@ final class WatchLink: NSObject {
             var e = bank.first { $0.id == x.exerciseID }.map(DraftExercise.init(bank:))
                 ?? DraftExercise(name: x.name, kind: .pesas, involvement: [], sets: [])
             e.sets = x.sets.map { s in
-                DraftSet(reps: s.reps, weightKg: s.weightKg, holdSeconds: s.holdSeconds, isWarmup: s.isWarmup,
-                         restSeconds: s.restSeconds, rir: s.rir, plannedRest: s.group == nil ? s.plannedRest : nil)
+                var d = DraftSet(reps: s.reps, weightKg: s.weightKg, holdSeconds: s.holdSeconds, isWarmup: s.isWarmup,
+                                 restSeconds: s.restSeconds, rir: s.rir, plannedRest: s.group == nil ? s.plannedRest : nil)
+                if s.ladder == true { d.style = .escalera }
+                return d
             }
             e.supersetID = x.group
             return e

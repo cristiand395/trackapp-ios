@@ -337,6 +337,15 @@ struct TrainingEngineRegression {
         require(RoutineRun.steps(SavedRoutine(name: "x", items: [.init(name: "y", sets: 2)]).blocks[0], defaultRest: 75)[1]
                 == Step.rest(seconds: 75), "sin descanso propio: el de Ajustes")
         require(SavedRoutine.Plan(weights: [10, 8], repMin: 8, repMax: 12).weight(forSet: 5) == 8, "peso de una serie de más: el último")
+        // Escalera en el reloj: 15 s entre tramos, 150 s entre escaleras, sin descanso al final.
+        let ladderItem = SavedRoutine.Item(name: "Pullover", sets: 10, restSeconds: 90,
+                                           plan: .init(repMin: 3, repMax: 7, reps: [3, 4, 5, 6, 7, 3, 4, 5, 6, 7],
+                                                       rests: [15, 15, 15, 15, 150, 15, 15, 15, 15, 150]))
+        let ladderRests = RoutineRun.steps(SavedRoutine(name: "x", items: [ladderItem]).blocks[0], defaultRest: 90)
+            .compactMap { if case let .rest(s) = $0 { s } else { nil } }
+        require(ladderRests == [15, 15, 15, 15, 150, 15, 15, 15, 15], "escalera: tramos de 15 s y 150 s entre escaleras")
+        let warmItem = SavedRoutine.Item(name: "Pullover ligero", sets: 1, warmupOnly: true)
+        require(warmItem.isWarmup(round: 0) && warmItem.totalSets == 1, "calentamiento guiado: todas sus series son de calentamiento")
         let wire = WatchMessage.encode([routine])
         require(WatchMessage.decode([SavedRoutine].self, from: wire) == [routine], "rutinas: ida y vuelta en JSON")
         require(WatchMessage.decode([SavedRoutine].self, from: wire)?.first?.oneOff == nil, "rutinas guardadas antes: no son de un día")

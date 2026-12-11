@@ -34,9 +34,11 @@ nonisolated struct SavedRoutine: Codable, Identifiable, Equatable, Sendable {
         var restSeconds: Int?
         /// Objetivo de hoy; solo viaja al reloj (el iPhone lo calcula al enviar).
         var plan: Plan?
+        /// Ejercicio de calentamiento de una rutina guiada: todas sus series son de calentamiento.
+        var warmupOnly: Bool?
 
         var totalSets: Int { max(1, sets) + (warmup ? 1 : 0) }
-        func isWarmup(round: Int) -> Bool { warmup && round == 0 }
+        func isWarmup(round: Int) -> Bool { warmupOnly == true || (warmup && round == 0) }
     }
 
     struct Plan: Codable, Equatable, Sendable {
@@ -57,6 +59,10 @@ nonisolated struct SavedRoutine: Codable, Identifiable, Equatable, Sendable {
         var lastBest: Best?
         /// RM de referencia para los porcentajes (ver RepMax).
         var oneRM: Double?
+        /// Escalera: reps de cada serie de trabajo (3-4-5-6-7, 3-4-5-6-7…).
+        var reps: [Int]?
+        /// Escalera: descanso tras cada serie de trabajo (corto entre tramos, largo entre escaleras).
+        var rests: [Int]?
 
         /// La serie con más peso (a igual peso, más reps o segundos).
         struct Best: Codable, Equatable, Sendable {
@@ -124,11 +130,16 @@ nonisolated enum RoutineRun {
     static func steps(_ block: SavedRoutine.Block, defaultRest: Int) -> [Step] {
         var out: [Step] = []
         let rest = block.rest(default: defaultRest)
+        // Un ejercicio suelto puede traer un descanso por serie (escalera).
+        let item = block.items[0]
+        let rests = block.isSuperset ? nil : item.plan?.rests
         for r in 0..<block.rounds {
             for (i, item) in block.items.enumerated() where r < item.totalSets {
                 out.append(.set(item: i, round: r))
             }
-            if r < block.rounds - 1 { out.append(.rest(seconds: rest)) }
+            let work = r - (item.warmup ? 1 : 0)
+            let after = rests.flatMap { work >= 0 && work < $0.count ? $0[work] : nil } ?? rest
+            if r < block.rounds - 1 { out.append(.rest(seconds: after)) }
         }
         return out
     }
@@ -182,6 +193,8 @@ nonisolated struct WatchSessionResult: Codable, Identifiable, Equatable, Sendabl
         var plannedRest: Int?
         /// Descanso real tomado después de la serie (s).
         var restSeconds: Int?
+        /// Serie de una escalera.
+        var ladder: Bool?
     }
 
     var durationMin: Int { max(1, Int((end.timeIntervalSince(start) / 60).rounded())) }

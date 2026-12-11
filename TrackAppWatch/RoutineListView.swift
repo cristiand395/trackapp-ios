@@ -121,7 +121,9 @@ struct RoutineDetailView: View {
                                     .font(.system(size: 12)).foregroundStyle(Color.fitSecondary)
                             }
                         }
-                        Text("Descanso \(RunText.clock(block.rest(default: defaultRest)))\(block.isSuperset ? " al acabar la ronda" : " entre series")")
+                        Text(block.items[0].plan?.rests != nil && !block.isSuperset
+                             ? "15 s entre tramos · 2:30 entre escaleras"
+                             : "Descanso \(RunText.clock(block.rest(default: defaultRest)))\(block.isSuperset ? " al acabar la ronda" : " entre series")")
                             .font(.system(size: 11)).foregroundStyle(Color.fitStand)
                     }
                     .padding(10)
@@ -202,6 +204,7 @@ enum RunText {
         guard let p = item.plan else { return "\(item.sets) series" }
         let load = p.weight(forSet: set).map { "\(kg($0)) kg" } ?? (p.usesWeight ? "Peso a elegir" : "Corporal")
         if let hold = p.holdSeconds { return "\(load) · \(hold) s" }
+        if let ladder = p.reps { return "\(load) · escalera \(ladder.prefix(5).map(String.init).joined(separator: "-"))" }
         let reps = p.repMin == p.repMax ? "\(p.repMin)" : "\(p.repMin)-\(p.repMax)"
         return "\(load) · \(reps) reps"
     }
