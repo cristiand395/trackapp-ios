@@ -11,32 +11,6 @@ import Charts
 import SwiftUI
 import SwiftData
 
-struct PresetRoutineRow: View {
-    let routine: PresetRoutine
-    var inProgress = false
-
-    var body: some View {
-        Card {
-            HStack(spacing: 12) {
-                Image(systemName: routine.icon)
-                    .font(.body(18))
-                    .foregroundStyle(Color.brand)
-                    .frame(width: 40, height: 40)
-                    .background(Color.brand.opacity(0.12), in: .rect(cornerRadius: 12))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(routine.name).font(.body(15, weight: .semibold))
-                        .foregroundStyle(Color.appForeground)
-                    Text(inProgress ? "En curso · toca para seguir" : "\(routine.minutes) min · \(routine.summary)")
-                        .font(.body(12))
-                        .foregroundStyle(inProgress ? Color.brandText : Color.mutedForeground)
-                }
-                Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(Color.mutedForeground)
-            }
-        }
-    }
-}
-
 struct PresetRoutineView: View {
     @Bindable var session: RoutineSession
     @Environment(\.modelContext) private var context
@@ -209,10 +183,12 @@ private struct ExerciseCard: View {
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                StickFigureView(figure: weightedVariant?.figure ?? exercise.figure)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
-                    .background(Color.muted.opacity(0.5), in: .rect(cornerRadius: Radius.base))
+                if let figure = weightedVariant?.figure ?? exercise.figure {
+                    StickFigureView(figure: figure)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
+                        .background(Color.muted.opacity(0.5), in: .rect(cornerRadius: Radius.base))
+                }
 
                 HStack(alignment: .firstTextBaseline) {
                     Text(exercise.name).font(.body(18, weight: .semibold))
@@ -247,8 +223,10 @@ private struct ExerciseCard: View {
 
                 if let shares = session.muscles[exercise.id], !shares.isEmpty { ExerciseMuscleMap(shares: shares) }
 
-                Text(exercise.why).font(.body(14)).foregroundStyle(Color.mutedForeground)
-                    .fixedSize(horizontal: false, vertical: true)
+                if !exercise.why.isEmpty {
+                    Text(exercise.why).font(.body(14)).foregroundStyle(Color.mutedForeground)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let swap = exercise.swap {
                     Label(swap, systemImage: "arrow.triangle.swap")
                         .font(.body(14)).foregroundStyle(Color.brandText)

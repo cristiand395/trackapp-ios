@@ -41,15 +41,15 @@ struct GymPlace: Codable, Equatable, Hashable, Identifiable {
 
     var hasDiscDumbbells: Bool { dumbbellHandleKg != nil }
 
-    /// Lo que se puede llevar en una sola mano (paseo del granjero a una mano): una
-    /// mancuerna con todos los discos repartidos a los dos lados, las fijas, las
+    /// Lo que se puede llevar en una sola mano (paseo del granjero, remo a una mano): una
+    /// mancuerna con cualquier número de discos, hasta todos, las fijas, las
     /// kettlebells o un disco suelto cogido por el borde.
     var singleHandWeights: [Double] {
         var out = kettlebellsKg + platesKg
         if let handle = dumbbellHandleKg {
             let disc = dumbbellDiscKg ?? 2.5
-            let steps = disc > 0 ? max(0, (dumbbellDiscCount ?? 0) / 2) : 0
-            out += (0...steps).map { LoadGrid.round(handle + 2 * disc * Double($0)) }
+            let count = disc > 0 ? max(0, dumbbellDiscCount ?? 0) : 0
+            out += (0...count).map { LoadGrid.round(handle + disc * Double($0)) }
         } else {
             out += dumbbellsKg
         }
@@ -57,13 +57,14 @@ struct GymPlace: Codable, Equatable, Hashable, Identifiable {
     }
 
     /// Pesos por mano que se pueden montar: los fijos o, con barra y discos, la barra más
-    /// un disco a cada lado por escalón (las dos iguales) y un disco suelto en cada mano.
+    /// los discos que quepan con las dos iguales (también impares: dos a un lado y uno al
+    /// otro) y un disco suelto en cada mano.
     var dumbbellWeights: [Double] {
         guard let handle = dumbbellHandleKg else { return dumbbellsKg }
         let disc = dumbbellDiscKg ?? 2.5
-        let steps = disc > 0 ? max(0, (dumbbellDiscCount ?? 0) / 4) : 0
+        let steps = disc > 0 ? max(0, (dumbbellDiscCount ?? 0) / 2) : 0
         let loose = (dumbbellDiscCount ?? 0) >= 2 ? [disc] : []
-        return Array(Set((0...steps).map { LoadGrid.round(handle + 2 * disc * Double($0)) } + loose)).sorted()
+        return Array(Set((0...steps).map { LoadGrid.round(handle + disc * Double($0)) } + loose)).sorted()
     }
 
     /// Casa: el material que tiene el usuario (mancuernas de discos de 2,5 kg hasta 10 kg por mano).

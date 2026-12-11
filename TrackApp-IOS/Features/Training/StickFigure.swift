@@ -276,6 +276,188 @@ extension ExerciseFigure {
 }
 
 extension ExerciseFigure {
+    // Rutinas en escalera de casa. Mismas proporciones que el peso muerto: muslo 25,
+    // espinilla 24, tronco 27, brazo 17 + 17.
+
+    /// De pie, de frente: las elevaciones laterales de la rutina de hombro.
+    private static func standFront(arms: (near: [CGPoint], far: [CGPoint])) -> Pose {
+        Pose(head: pt(100, 20), shoulder: pt(88, 34), hip: pt(93, 61),
+             nearArm: arms.near, farArm: arms.far,
+             nearLeg: [pt(92, 86), pt(91, 110)], farLeg: [pt(108, 86), pt(109, 110)],
+             farShoulder: pt(112, 34), farHip: pt(107, 61))
+    }
+
+    static let lateralRaiseStanding = ExerciseFigure(
+        start: standFront(arms: ([pt(86, 51), pt(85, 68)], [pt(114, 51), pt(115, 68)])),
+        mid: standFront(arms: ([pt(74, 46), pt(61, 57)], [pt(126, 46), pt(139, 57)])),
+        end: standFront(arms: ([pt(72, 36), pt(55, 38)], [pt(128, 36), pt(145, 38)])),
+        prop: .dumbbell, propOnBothHands: true, period: 3.5)
+
+    /// De lado: el brazo estirado sube por delante hasta la altura del hombro.
+    static let frontRaise: ExerciseFigure = {
+        func stand(_ near: [CGPoint]) -> Pose {
+            Pose(head: pt(101, 20), shoulder: pt(100, 34), hip: pt(100, 61),
+                 nearArm: near, farArm: [pt(99.5, 51), pt(100, 68)],
+                 nearLeg: [pt(101, 86), pt(100, 110)], farLeg: [pt(99, 86), pt(97, 110)])
+        }
+        return ExerciseFigure(start: stand([pt(102, 51), pt(104, 68)]),
+                              mid: stand([pt(112, 46), pt(124, 58)]),
+                              end: stand([pt(117, 34), pt(134, 34)]),
+                              prop: .dumbbell, period: 3.5)
+    }()
+
+    /// Remo a una mano: la otra mano apoyada en una silla, tronco casi horizontal y
+    /// el codo sube pegado al cuerpo hasta pasar la espalda.
+    static let oneArmRow: ExerciseFigure = {
+        func bent(_ near: [CGPoint]) -> Pose {
+            Pose(head: pt(120, 66), shoulder: pt(107, 72), hip: pt(82, 62),
+                 nearArm: near, farArm: [pt(120.5, 82), pt(134, 92)],
+                 nearLeg: [pt(70, 86), pt(62, 110)], farLeg: [pt(96, 85), pt(98, 110)])
+        }
+        return ExerciseFigure(start: bent([pt(107, 89), pt(107, 106)]),
+                              mid: bent([pt(92.3, 80.5), pt(93, 97.5)]),
+                              end: bent([pt(93, 64), pt(95, 81)]),
+                              prop: .dumbbell,
+                              scenery: [[pt(126, 92), pt(152, 92), pt(152, 66)], [pt(128, 92), pt(128, 112)], [pt(150, 92), pt(150, 112)]],
+                              period: 3.5)
+    }()
+
+    /// Flexiones, de lado: cuerpo recto de los talones a la cabeza; abajo, el pecho
+    /// casi toca el suelo y los codos van atrás, no abiertos.
+    static let pushUp = ExerciseFigure(
+        start: Pose(head: pt(143, 74.5), shoulder: pt(130, 80), hip: pt(105.2, 90.5),
+                    nearArm: [pt(130.5, 94), pt(131, 108)], farArm: [pt(129.5, 94), pt(130, 108)],
+                    nearLeg: [pt(82.2, 100.3), pt(60, 110)], farLeg: [pt(82.2, 100.3), pt(58, 110)]),
+        end: Pose(head: pt(148.7, 94.6), shoulder: pt(134.9, 97), hip: pt(108.3, 101.6),
+                  nearArm: [pt(120, 92), pt(131, 108)], farArm: [pt(119, 92), pt(130, 108)],
+                  nearLeg: [pt(83.7, 105.9), pt(60, 110)], farLeg: [pt(83.7, 105.9), pt(58, 110)]),
+        period: 3)
+    static let pushUpWeighted = pushUp.with(.plate(0.7))
+
+    /// Flexiones con los pies en una silla: carga más la parte alta del pecho.
+    static let declinePushUp = ExerciseFigure(
+        start: Pose(head: pt(139, 72), shoulder: pt(125.3, 78), hip: pt(98.5, 81.6),
+                    nearArm: [pt(125.6, 93), pt(126, 108)], farArm: [pt(124.6, 93), pt(125, 108)],
+                    nearLeg: [pt(73.8, 84.9), pt(50, 88)], farLeg: [pt(73.8, 84.9), pt(48, 88)]),
+        end: Pose(head: pt(139, 93), shoulder: pt(125.6, 96), hip: pt(98.7, 93.2),
+                  nearArm: [pt(113, 90), pt(126, 108)], farArm: [pt(112, 90), pt(125, 108)],
+                  nearLeg: [pt(73.8, 90.6), pt(50, 88)], farLeg: [pt(73.8, 90.6), pt(48, 88)]),
+        scenery: [[pt(28, 90), pt(58, 90)], [pt(30, 90), pt(30, 112)], [pt(56, 90), pt(56, 112)]],
+        period: 3)
+
+    /// Sentadilla búlgara: empeine de atrás sobre una silla; baja en vertical hasta
+    /// que la rodilla de atrás casi toca el suelo.
+    static let bulgarianSplitSquat: ExerciseFigure = {
+        func body(hip: CGPoint, shoulder: CGPoint, head: CGPoint, front: CGPoint, back: CGPoint) -> Pose {
+            Pose(head: head, shoulder: shoulder, hip: hip,
+                 nearArm: [pt(shoulder.x, shoulder.y + 17), pt(shoulder.x, shoulder.y + 34)],
+                 farArm: [pt(shoulder.x - 1, shoulder.y + 17), pt(shoulder.x - 1, shoulder.y + 34)],
+                 nearLeg: [front, pt(112, 110)], farLeg: [back, pt(50, 88)])
+        }
+        return ExerciseFigure(
+            start: body(hip: pt(92, 63), shoulder: pt(95, 36), head: pt(97, 22), front: pt(104, 86), back: pt(74, 84)),
+            end: body(hip: pt(88, 84), shoulder: pt(93, 57), head: pt(97, 44), front: pt(114, 86), back: pt(68, 99)),
+            prop: .dumbbell,
+            scenery: [[pt(36, 90), pt(62, 90)], [pt(38, 90), pt(38, 112)], [pt(60, 90), pt(60, 112)]],
+            period: 4)
+    }()
+
+    /// Curl femoral con toalla: boca arriba, talones sobre una toalla y cadera arriba;
+    /// los talones vienen hacia el culo sin dejar caer la cadera.
+    static let sliderLegCurl = ExerciseFigure(
+        start: Pose(head: pt(146, 101), shoulder: pt(130, 104), hip: pt(104, 96),
+                    nearArm: [pt(114, 107), pt(97, 109)], farArm: [pt(113, 107), pt(96, 109)],
+                    nearLeg: [pt(79.5, 101), pt(55, 107)], farLeg: [pt(79.5, 102), pt(55, 108)]),
+        end: Pose(head: pt(146, 101), shoulder: pt(130, 104), hip: pt(106, 88),
+                  nearArm: [pt(114, 107), pt(97, 109)], farArm: [pt(113, 107), pt(96, 109)],
+                  nearLeg: [pt(81.9, 83.6), pt(84, 108)], farLeg: [pt(80.9, 84.6), pt(83, 108)]),
+        period: 3.5)
+
+    /// Elevación de gemelos a una pierna, de lado, con la otra mano en la pared.
+    static let calfRaise: ExerciseFigure = {
+        func stand(_ y: CGFloat) -> Pose {
+            Pose(head: pt(101, 22 + y), shoulder: pt(100, 36 + y), hip: pt(100, 63 + y),
+                 nearArm: [pt(100, 53 + y), pt(100, 70 + y)], farArm: [pt(110, 48 + y), pt(122, 40 + y)],
+                 nearLeg: [pt(101, 87 + y), pt(100, 110 + y)], farLeg: [pt(97, 87 + y), pt(82, 97 + y)])
+        }
+        return ExerciseFigure(start: stand(0), end: stand(-5), prop: .dumbbell,
+                              scenery: [[pt(124, 8), pt(124, 112)]], period: 2.5)
+    }()
+
+    /// Puente de glúteo a una pierna: boca arriba, un pie en el suelo y la otra
+    /// pierna estirada; la cadera sube hasta quedar en línea con el muslo.
+    static let singleLegBridge = ExerciseFigure(
+        start: Pose(head: pt(146, 101), shoulder: pt(130, 104), hip: pt(106, 104),
+                    nearArm: [pt(116, 108), pt(99, 109)], farArm: [pt(115, 108), pt(98, 109)],
+                    nearLeg: [pt(88.4, 87), pt(80, 110)], farLeg: [pt(84, 96), pt(61, 88)]),
+        end: Pose(head: pt(146, 101), shoulder: pt(130, 104), hip: pt(104, 88),
+                  nearArm: [pt(116, 108), pt(99, 109)], farArm: [pt(115, 108), pt(98, 109)],
+                  nearLeg: [pt(79.7, 85.5), pt(80, 110)], farLeg: [pt(84, 76), pt(63, 64)]),
+        period: 3)
+    static let singleLegBridgeWeighted = singleLegBridge.with(.plate(0.05))
+
+    /// Abducción tumbado de lado: la pierna de arriba sube recta, un poco hacia atrás.
+    static let sideLyingAbduction: ExerciseFigure = {
+        func lying(_ top: [CGPoint]) -> Pose {
+            Pose(head: pt(150, 96), shoulder: pt(134, 100), hip: pt(88, 100),
+                 nearArm: [pt(118, 95), pt(101, 97)], farArm: [pt(146, 106), pt(160, 104)],
+                 nearLeg: top, farLeg: [pt(64, 104), pt(40, 108)])
+        }
+        return ExerciseFigure(start: lying([pt(64, 101), pt(40, 103)]),
+                              end: lying([pt(66, 89), pt(44, 77)]), period: 3)
+    }()
+    static let sideLyingAbductionWeighted: ExerciseFigure = {
+        var copy = sideLyingAbduction.with(.endOn(4))
+        copy.propAtFeet = true
+        return copy
+    }()
+
+    /// Pullover tumbado en el suelo, rodillas dobladas: la mancuerna va de detrás de la
+    /// cabeza (casi tocando el suelo) a encima del pecho con los brazos casi estirados.
+    static let floorPullover: ExerciseFigure = {
+        func lying(_ arm: [CGPoint]) -> Pose {
+            Pose(head: pt(144, 101), shoulder: pt(130, 104), hip: pt(103, 104),
+                 nearArm: arm, farArm: arm.map { pt($0.x - 1, $0.y + 1) },
+                 nearLeg: [pt(88, 84), pt(78, 110)], farLeg: [pt(87, 85), pt(76, 110)])
+        }
+        return ExerciseFigure(start: lying([pt(146.5, 100), pt(163, 97)]),
+                              mid: lying([pt(142, 92), pt(154, 80)]),
+                              end: lying([pt(131, 87), pt(132, 70)]),
+                              prop: .dumbbellUpright, period: 4)
+    }()
+
+    /// Crunch inverso: boca arriba, rodillas dobladas; las rodillas van al pecho y el
+    /// culo se despega del suelo enrollando la pelvis.
+    static let reverseCrunch = ExerciseFigure(
+        start: Pose(head: pt(146, 101), shoulder: pt(130, 104), hip: pt(104, 104),
+                    nearArm: [pt(114, 108), pt(97, 109)], farArm: [pt(113, 108), pt(96, 109)],
+                    nearLeg: [pt(104, 79), pt(80, 79)], farLeg: [pt(103, 80), pt(79, 80)]),
+        end: Pose(head: pt(146, 101), shoulder: pt(130, 104), hip: pt(101, 98),
+                  nearArm: [pt(114, 108), pt(97, 109)], farArm: [pt(113, 108), pt(96, 109)],
+                  nearLeg: [pt(118, 82), pt(96, 76)], farLeg: [pt(117, 83), pt(95, 77)]),
+        period: 3)
+    static let reverseCrunchWeighted: ExerciseFigure = {
+        var copy = reverseCrunch.with(.dumbbell)
+        copy.propAtFeet = true
+        return copy
+    }()
+
+    /// Colgado de la barra: las rodillas suben al pecho y la pelvis se enrolla.
+    static let hangingKneeRaise: ExerciseFigure = {
+        func hang(_ hip: CGPoint, near: [CGPoint], far: [CGPoint]) -> Pose {
+            Pose(head: pt(108, 30), shoulder: pt(100, 40), hip: hip,
+                 nearArm: [pt(99, 26), pt(98, 12)], farArm: [pt(97, 26), pt(96, 12)],
+                 nearLeg: near, farLeg: far)
+        }
+        return ExerciseFigure(
+            start: hang(pt(100, 67), near: [pt(101, 89), pt(101, 109)], far: [pt(99, 89), pt(98, 109)]),
+            mid: hang(pt(100, 66), near: [pt(116.7, 82.7), pt(114, 104)], far: [pt(115.7, 83.7), pt(113, 105)]),
+            end: hang(pt(103, 62), near: [pt(126, 56), pt(122, 78)], far: [pt(125, 58), pt(121, 80)]),
+            scenery: [[pt(86, 12), pt(112, 12)]], period: 3)
+    }()
+}
+
+extension ExerciseFigure {
     // Peso muerto, vista lateral mirando a la derecha. Proporciones reales (las
     // piernas importan aquí): muslo 25, espinilla 24, tronco 27, brazo 34. La barra
     // sube en vertical sobre el medio del pie (x = 103); un disco de 45 cm mide r = 12.
@@ -495,6 +677,14 @@ extension ExerciseFigure {
         case "curl-concentrado": concentrationCurl
         case "elevaciones-laterales-mancuernas": lateralRaiseSeated
         case "pajaros-mancuernas": rearDeltSeated
+        case "elevaciones-frontales": frontRaise
+        case "remo-mancuerna-una-mano": oneArmRow
+        case "flexiones": pushUp
+        case "flexiones-declinadas": declinePushUp
+        case "sentadilla-bulgara": bulgarianSplitSquat
+        case "gemelos-de-pie": calfRaise
+        case "elevacion-rodillas-colgado": hangingKneeRaise
+        case "pullover-mancuerna": floorPullover
         default: nil
         }
     }
@@ -528,7 +718,10 @@ extension ExerciseFigure {
 /// Dibuja la figura animada entre sus dos posturas.
 struct StickFigureView: View {
     let figure: ExerciseFigure
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Quieto en la postura final (miniaturas de las listas).
+    var still = false
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    private var reduceMotion: Bool { still || systemReduceMotion }
     // Recorta el lienzo a y = 10…115: la cabeza más alta (de pie) está en y = 20.
     private static let top: CGFloat = 10
     private static let visibleHeight: CGFloat = 105

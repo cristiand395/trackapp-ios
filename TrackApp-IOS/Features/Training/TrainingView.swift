@@ -18,9 +18,12 @@ struct TrainingView: View {
     @State private var draft: WorkoutDraft?
     @State private var selectedWorkout: Workout?
     @State private var routineToDelete: SavedRoutine?
+    @Environment(AppSettings.self) private var settings
     /// Rutinas en curso: viven aquí para no perder las series al salir de la pantalla.
-    @State private var routineSessions = Dictionary(uniqueKeysWithValues:
-        PresetRoutine.all.map { ($0.id, RoutineSession(routine: $0)) })
+    @State private var routineSessions: [String: RoutineSession] = [:]
+    /// Rutina guiada abierta en el editor (nueva o existente).
+    @State private var editingRoutine: (routine: GuidedRoutine, isNew: Bool)?
+    @State private var editingList = false
 
     var body: some View {
         ScrollView {
@@ -38,28 +41,25 @@ struct TrainingView: View {
                 }
                 .buttonStyle(PrimaryButtonStyle())
 
-                SectionHeader("Rutinas")
-                if let today = RoutineStore.shared.oneOff { oneOffRow(today) }
-                ForEach(RoutineStore.shared.routines) { savedRoutineRow($0) }
-                if let error = RoutineStore.shared.error {
-                    Text(error).font(.body(13)).foregroundStyle(Color.destructive)
-                }
-                Button {
-                    let d = WorkoutDraft(name: "", kind: .fuerza)
-                    d.isRoutine = true
-                    draft = d
-                } label: {
-                    Label("Nueva rutina", systemImage: "plus.rectangle.on.rectangle").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(SecondaryButtonStyle())
-                ForEach(PresetRoutine.all) { r in
-                    if let session = routineSessions[r.id] {
-                        NavigationLink { PresetRoutineView(session: session) } label: {
-                            PresetRoutineRow(routine: r, inProgress: session.hasLogs || session.timer != nil)
-                        }
-                        .buttonStyle(.plain)
+                SectionHeader("Mis rutinas") {
+                    if !GuidedRoutineStore.shared.routines.isEmpty {
+                        Button(editingList ? "Listo" : "Editar") { editingList.toggle() }
+                            .font(.body(15, weight: .medium)).foregroundStyle(Color.brandText)
                     }
                 }
+                if let today = RoutineStore.shared.oneOff { oneOffRow(today) }
+                ForEach(GuidedRoutineStore.shared.routines) { guidedRow($0) }
+                ForEach(RoutineStore.shared.routines) { savedRoutineRow($0) }
+                ForEach([RoutineStore.shared.error, GuidedRoutineStore.shared.error].compactMap { $0 }, id: \.self) {
+                    Text($0).font(.body(13)).foregroundStyle(Color.destructive)
+                }
+                Button {
+                    editingRoutine = (GuidedRoutine(name: "", placeID: settings.training.activePlace?.id,
+                                                    placeName: settings.training.activePlace?.name), true)
+                } label: {
+                    Label("Nueva rutina", systemImage: "plus").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(SecondaryButtonStyle())
 
                 if !workouts.isEmpty {
                     SectionHeader("Semana por músculo")
@@ -110,7 +110,18 @@ struct TrainingView: View {
             .padding(.vertical, 20)
         }
         .screenBackground()
-        .onAppear { WatchLink.shared.publish() } // estado del reloj al día y rutinas reenviadas
+        .onAppear {
+            WatchLink.shared.publish() // estado del reloj al día y rutinas reenviadas
+            GuidedRoutineStore.shared.seedIfNeeded(places: settings.training.places)
+            syncSessions()
+        }
+        .onChange(of: GuidedRoutineStore.shared.routines) { syncSessions() }
+        .onChange(of: GuidedRoutineStore.shared.tips) { syncSessions() }
+        .sheet(isPresented: Binding(get: { editingRoutine != nil }, set: { if !$0 { editingRoutine = nil } })) {
+            if let e = editingRoutine {
+                GuidedRoutineEditor(routine: e.routine, isNew: e.isNew) { editingRoutine = nil }
+            }
+        }
         // "Nuevo entreno", y "Repetir" o "Corregir" desde el detalle de una sesión del historial.
         .sheet(item: $draft) { d in
             WorkoutPreviewSheet(draft: d, onSaved: { draft = nil }, onDiscard: { draft = nil })
@@ -131,6 +142,47 @@ struct TrainingView: View {
                                    draft = WorkoutDraft.editing(w, context: context)
                                },
                                onDeleted: { selectedWorkout = nil })
+        }
+    }
+
+    private var bank: [String: GymExercise] {
+        Dictionary(exercises.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    /// Una sesión por rutina guiada. La que está a medias se queda como está; el resto
+    /// se rehace con la rutina, el banco y los consejos de ahora.
+    private func syncSessions() {
+        let store = GuidedRoutineStore.shared
+        let bank = bank
+        var out: [String: RoutineSession] = [:]
+        for r in store.routines {
+            if let s = routineSessions[r.id], s.hasLogs || s.timer != nil {
+                out[r.id] = s
+            } else {
+                out[r.id] = RoutineSession(routine: r.preset(bank: bank, tips: store.tips))
+            }
+        }
+        routineSessions = out
+    }
+
+    /// Rutina guiada: tocar la abre para hacerla; en modo Editar, abre el editor.
+    @ViewBuilder
+    private func guidedRow(_ r: GuidedRoutine) -> some View {
+        let figure = (r.items.first ?? r.warmup.first).flatMap { item in
+            ExerciseDefaults.figure(bankName: item.bankName, seedID: bank[item.bankName]?.seedID)
+        }
+        let session = routineSessions[r.id]
+        let row = GuidedRoutineRow(routine: r, figure: figure,
+                                   inProgress: session.map { $0.hasLogs || $0.timer != nil } ?? false,
+                                   editing: editingList)
+        if editingList || session == nil {
+            Button { editingRoutine = (r, false) } label: { row }.buttonStyle(.plain)
+        } else if let session {
+            NavigationLink { PresetRoutineView(session: session) } label: { row }
+                .buttonStyle(.plain)
+                .contextMenu {
+                    Button("Editar", systemImage: "pencil") { editingRoutine = (r, false) }
+                }
         }
     }
 

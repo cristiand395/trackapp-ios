@@ -2,10 +2,10 @@
 //  PresetRoutines.swift
 //  TrackApp-IOS
 //
-//  Rutinas predefinidas de solo lectura (calentamiento, bloques y reglas).
-//  Viven en código, no en SwiftData: no hay nada que migrar. Lo que se guarda
-//  es la sesión hecha (Workout + series), ver `RoutineSession`.
-//  Para añadir otra, crea un `PresetRoutine` y súmalo a `all`.
+//  Rutina guiada lista para hacer (calentamiento, bloques y reglas) y las rutinas
+//  de casa de serie. Las de serie solo sirven de punto de partida: se copian una
+//  vez a las rutinas editables (`GuidedRoutine`) y de aquí salen también el dibujo,
+//  los consejos y el porqué por defecto de sus ejercicios del banco.
 //
 
 import Foundation
@@ -41,7 +41,7 @@ struct PresetRoutine: Identifiable {
     struct Weighted {
         /// Cómo poner el peso, paso a paso.
         let how: String
-        let figure: ExerciseFigure
+        var figure: ExerciseFigure?
         /// Tope con sentido para este ejercicio. Un peso mayor en el historial es de otro
         /// ejercicio apuntado aquí por error y no se usa para proponer carga.
         var maxKg: Double = 60
@@ -72,6 +72,7 @@ struct PresetRoutine: Identifiable {
         /// Se lleva en una sola mano: vale cualquier peso que quepa en una mano (ver GymPlace.singleHandWeights).
         var oneHand = false
         /// Escalera 3-4-5-6-7 (SetMethods.ladder): `sets` = tramos; 15 s entre tramos y 150 s entre escaleras.
+        /// Por lado: cada tramo se hace con un lado y luego con el otro.
         var ladder = false
         /// Opción por si molesta la espalda: no se anuncia como "siguiente".
         var isAlternative = false
@@ -82,11 +83,12 @@ struct PresetRoutine: Identifiable {
         var weighted: Weighted? = nil
         /// La versión con peso viene activada al abrir la rutina.
         var startWeighted = false
-        let figure: ExerciseFigure
+        /// nil = el ejercicio del banco aún no tiene dibujo.
+        var figure: ExerciseFigure?
         let bank: BankRef
     }
 
-    static let all: [PresetRoutine] = [coreHome, bicepsHome, shouldersHome]
+    static let all: [PresetRoutine] = [backHome, chestHome, shouldersHome, bicepsHome, legsHome, glutesHome, coreHome]
 
     var exercises: [Exercise] { blocks.flatMap(\.exercises) }
 
@@ -112,15 +114,24 @@ private let birdDogWeighted = PresetRoutine.Weighted(
     how: "Sujeta una mancuerna ligera (2,5 kg) en la mano que estiras. Si la cadera gira o la espalda se arquea, quita peso.",
     figure: .birdDogWeighted, maxKg: 5.5)
 
+/// Dos escaleras de 3-4-5-6-7: 50 repeticiones en unos 7 minutos (por lado, el doble).
+private let ladderSets = 2 * SetMethods.ladderPattern.count
+
+/// Cómo se hace una escalera, igual en todas las rutinas.
+let ladderHow = "3 reps, 15 s de descanso, 4 reps, 15 s… hasta 7. Luego 2,5 min y otra escalera igual."
+let ladderHowPerSide = "3 reps con un lado y 3 con el otro, 15 s, 4 y 4… hasta 7. Luego 2,5 min y otra escalera igual."
+private let ladderWhy = "El mismo estímulo que 3 × 10 cerca del fallo en menos tiempo: los descansos cortos te acercan al fallo en los últimos tramos (Stragier et al. 2019)."
+
 extension PresetRoutine {
+    /// Corta e intensa: un ejercicio por zona, dos en escalera.
     static let coreHome = PresetRoutine(
         id: "core-casa-20",
         name: "Core en casa",
         icon: "figure.core.training",
-        summary: "Abdominales, oblicuos y lumbar fuertes sin castigar la espalda.",
-        minutes: 20,
+        summary: "Abdomen, abdomen inferior y oblicuos en unos 18 minutos, sin castigar la espalda.",
+        minutes: 18,
         frequency: "2 por semana",
-        equipment: "Rueda abdominal, mancuerna o disco, suelo",
+        equipment: "Rueda abdominal, disco de 20 kg o mancuerna, suelo",
         blocks: [
             Block(title: "Calentamiento", note: "2 minutos. Solo movilizar, sin forzar.", isWarmup: true, exercises: [
                 Exercise(name: "Cat-camel", dose: "6-8 repeticiones lentas", target: .reps(6...8),
@@ -138,55 +149,39 @@ extension PresetRoutine {
                          figure: .birdDog,
                          bank: BankRef(name: "Bird dog", muscles: m((.erectores, 45), (.gluteoMayor, 35), (.oblicuos, 20)))),
             ]),
-            Block(title: "A · Antiextensión", note: "Unos 5 minutos. Haz uno de los tres.", exercises: [
-                Exercise(name: "Rueda abdominal desde rodillas", dose: "3 × 6-12", target: .reps(6...12),
-                         sets: 3, restSeconds: 60,
-                         cues: ["Pelvis metida y glúteos apretados todo el recorrido.",
-                                "Rueda solo hasta donde la zona lumbar no se arquee.",
-                                "Vuelve tirando con el abdomen, no con la cadera."],
-                         why: "De los ejercicios con más activación de recto abdominal y oblicuos.",
-                         swap: "Si la lumbar molesta: plancha RKC o dead bug.",
-                         weighted: Weighted(how: "Mete 1 o 2 discos de 2,5 kg en una mochila bien ajustada (o usa un chaleco lastrado). Empieza con 2,5 kg; si la zona lumbar se arquea, quita peso o acorta el recorrido.", figure: .abWheel, maxKg: 20),
+            Block(title: "A · Abdomen: rueda en escalera", note: "Unos 7 minutos: 2 escaleras de 3-4-5-6-7.", exercises: [
+                Exercise(name: "Rueda abdominal desde rodillas", dose: "2 escaleras: 3-4-5-6-7 reps",
+                         target: .reps(10...12), sets: ladderSets, restSeconds: 15, ladder: true,
+                         cues: ["Peso en la mochila con el que harías 10-12 repeticiones como máximo.",
+                                ladderHow,
+                                "Pelvis metida y glúteos apretados todo el recorrido.",
+                                "Rueda solo hasta donde la zona lumbar no se arquee y vuelve tirando con el abdomen."],
+                         why: "De los ejercicios con más activación de recto abdominal y oblicuos. " + ladderWhy,
+                         swap: "Si la lumbar molesta: quita el peso y acorta el recorrido.",
+                         weighted: Weighted(how: "Mete 1 o 2 discos de 2,5 kg en una mochila bien ajustada (o usa un chaleco lastrado). Si la zona lumbar se arquea, quita peso o acorta el recorrido.", figure: .abWheel, maxKg: 20),
                          startWeighted: true,
                          figure: .abWheel,
                          bank: BankRef(name: "Rueda abdominal")),
-                Exercise(name: "Plancha RKC (alternativa)", dose: "3 × 10-20 s", target: .seconds(10...20),
-                         sets: 3, restSeconds: 60, isAlternative: true,
-                         cues: ["Antebrazos en el suelo, codos bajo hombros.",
-                                "Aprieta glúteos, abdomen y cuádriceps al máximo.",
-                                "Tira de los codos hacia los pies sin moverlos."],
-                         why: "Activa mucho más que la plancha normal.",
-                         weighted: Weighted(how: "Ponte primero de rodillas y apoya un disco de 2,5-5 kg en la parte alta de la espalda, entre los omóplatos, nunca en la zona lumbar. Luego estira las piernas. Si tienes ayuda, que te lo coloquen.", figure: .rkcPlankWeighted, maxKg: 25),
-                         figure: .rkcPlank,
-                         bank: BankRef(name: "Plancha")),
-                Exercise(name: "Dead bug (alternativa)", dose: "3 × 6 por lado", target: .reps(6...6),
-                         sets: 3, restSeconds: 45, perSide: true, isAlternative: true,
-                         cues: ["Boca arriba, brazos al techo y rodillas a 90°.",
-                                "Baja brazo y pierna contraria sin despegar la lumbar del suelo."],
-                         why: "Antiextensión sin carga axial: la opción segura con dolor lumbar.",
-                         weighted: Weighted(how: "Sujeta una mancuerna de 2,5-5 kg en la mano que baja. Si la zona lumbar se despega del suelo, quita peso.", figure: .deadBugWeighted, maxKg: 10.5),
-                         figure: .deadBug,
-                         bank: BankRef(name: "Dead bug (bicho muerto)")),
             ]),
-            Block(title: "B · Antiflexión lateral", note: "Unos 4 minutos.", exercises: [
-                Exercise(name: "Plancha lateral", dose: "3 × 20-40 s por lado", target: .seconds(20...40),
-                         sets: 3, restSeconds: 15, perSide: true,
-                         cues: ["Codo bajo el hombro y cuerpo en línea recta.",
-                                "Sube la cadera y no dejes que caiga.",
-                                "Respira normal durante el aguante."],
-                         why: "Oblicuos y cuadrado lumbar con poca compresión.",
-                         weighted: Weighted(how: "Ponte primero en la plancha. Con la mano libre, apoya la mancuerna (o un disco de 2,5-5 kg) sobre la cadera de arriba y sujétala ahí. Al cambiar de lado, cambia el peso de mano.", figure: .sidePlankWeighted, maxKg: 20.5),
-                         startWeighted: true,
-                         figure: .sidePlank,
-                         bank: BankRef(name: "Plancha lateral")),
+            Block(title: "B · Abdomen inferior: crunch inverso en escalera", note: "Unos 6 minutos: 2 escaleras de 3-4-5-6-7.", exercises: [
+                Exercise(name: "Crunch inverso", dose: "2 escaleras: 3-4-5-6-7 reps",
+                         target: .reps(10...12), sets: ladderSets, restSeconds: 15, ladder: true,
+                         cues: [ladderHow,
+                                "Boca arriba, brazos en el suelo y rodillas dobladas por encima de la cadera.",
+                                "Lleva las rodillas al pecho y despega el culo del suelo enrollando la pelvis: ahí trabaja el abdomen de abajo.",
+                                "Baja en 2 segundos sin dar impulso con las piernas."],
+                         why: "Enrollar la pelvis es lo que carga la parte baja del recto abdominal; subir solo las piernas lo hace la cadera.",
+                         weighted: Weighted(how: "Tobilleras lastradas, o una mancuerna ligera sujeta entre los pies. Empieza con 2,5 kg.", figure: .reverseCrunchWeighted, maxKg: 10.5),
+                         figure: .reverseCrunch,
+                         bank: BankRef(name: "Crunch inverso", muscles: m((.rectoAbdominal, 80), (.oblicuos, 20)))),
             ]),
-            Block(title: "C · Carga en una mano", note: "Unos 5 minutos.", exercises: [
-                Exercise(name: "Suitcase carry", dose: "3 × 30-40 s por lado", target: .seconds(30...40),
-                         sets: 3, restSeconds: 30, perSide: true, usesWeight: true, oneHand: true,
+            Block(title: "C · Oblicuos: carga en una mano", note: "Unos 3 minutos.", exercises: [
+                Exercise(name: "Suitcase carry", dose: "2 × 30-40 s por lado", target: .seconds(30...40),
+                         sets: 2, restSeconds: 30, perSide: true, usesWeight: true, oneHand: true,
                          cues: ["Peso pesado en una sola mano: la mancuerna con todos los discos o un disco de 20 kg cogido por el borde.",
                                 "Camina erguido sin inclinarte hacia ningún lado.",
                                 "Si no tienes espacio, marcha en el sitio."],
-                         why: "Oblicuos y cuadrado lumbar contra la flexión lateral.",
+                         why: "Oblicuos y cuadrado lumbar contra la flexión lateral, con la espalda recta.",
                          figure: .suitcaseCarry,
                          bank: BankRef(name: "Suitcase carry (paseo con una mano)",
                                        muscles: m((.oblicuos, 45), (.antebrazo, 25), (.erectores, 15), (.trapecioSuperior, 15)),
@@ -194,11 +189,10 @@ extension PresetRoutine {
             ]),
         ],
         rules: [
-            "Progresa primero en segundos o repeticiones, luego en recorrido con la rueda y al final rueda de pie.",
+            "Si sale la escalera entera las dos veces, la próxima sube peso (rueda) o baja más lento (crunch inverso).",
             "Días no consecutivos. Nunca justo antes de una clase con peso muerto: un core cansado protege peor la espalda.",
             "Nada de flexión lumbar en la primera hora después de levantarte.",
             "Dolor máximo 3/10, y a la mañana siguiente igual o mejor. Si no, quita la rueda dos semanas.",
-            "Unas 8-10 series duras por sesión. Con 2 sesiones por semana llegas a una dosis útil.",
             "El six-pack visible depende de la grasa corporal: entrenar el abdomen no quema la grasa de esa zona.",
         ])
 }
@@ -270,78 +264,281 @@ extension PresetRoutine {
 }
 
 extension PresetRoutine {
-    /// El press ya lo hace en clase (press militar sentado): aquí, deltoide lateral y
-    /// posterior, más el manguito rotador. Todo sentado o sujeto, sin cargar la lumbar.
+    /// El press ya lo hace en clase, pero aquí cada cabeza del hombro tiene su escalera.
+    /// Todo de pie o sentado con el pecho apoyado, sin cargar la lumbar.
     static let shouldersHome = PresetRoutine(
         id: "hombros-casa-20",
         name: "Hombros en casa",
         icon: "figure.arms.open",
-        summary: "Hombro lateral y posterior con mancuernas: más anchura y hombros sanos.",
-        minutes: 20,
-        frequency: "2 por semana",
-        equipment: "Mancuernas con discos de 2,5 kg, una silla y el marco de una puerta",
+        summary: "Hombro lateral, posterior y frontal, una escalera por zona.",
+        minutes: 24,
+        frequency: "1-2 por semana",
+        equipment: "Mancuernas con discos de 2,5 kg y una silla",
         blocks: [
             Block(title: "Calentamiento", note: "1-2 minutos.", isWarmup: true, exercises: [
                 Exercise(name: "Elevación lateral ligera", dose: "1 × 15, muy ligero", target: .reps(12...15), usesWeight: true,
                          cues: ["Un disco de 2,5 kg en cada mano, o solo la barra de la mancuerna.",
                                 "Antes, 10 círculos amplios con cada brazo."],
                          why: "Calienta el hombro antes de cargarlo.",
-                         figure: .lateralRaiseSeated,
+                         figure: .lateralRaiseStanding,
                          bank: BankRef(name: "Elevaciones laterales con mancuernas")),
             ]),
-            Block(title: "A · Elevación lateral sentado", note: "Unos 5 minutos.", exercises: [
-                Exercise(name: "Elevación lateral sentado", dose: "3 × 12-20", target: .reps(12...20),
-                         sets: 3, restSeconds: 60, usesWeight: true,
-                         cues: ["Sentado en el borde de la silla, tronco un poco inclinado hacia delante.",
-                                "Sube con los codos por delante y un poco doblados, hasta la altura del hombro.",
-                                "Baja en 2-3 segundos sin dejar caer el peso.",
-                                "Para a 1-2 repeticiones del fallo."],
-                         why: "El deltoide lateral da la anchura del hombro y crece bien con pesos ligeros y muchas repeticiones.",
-                         figure: .lateralRaiseSeated,
+            Block(title: "A · Lateral: elevación de pie en escalera", note: "Unos 7 minutos: 2 escaleras de 3-4-5-6-7.", exercises: [
+                Exercise(name: "Elevación lateral de pie", dose: "2 escaleras: 3-4-5-6-7 reps",
+                         target: .reps(10...12), sets: ladderSets, restSeconds: 15, usesWeight: true, ladder: true,
+                         cues: ["Peso con el que harías 10-12 repeticiones como máximo.",
+                                ladderHow,
+                                "De pie, rodillas un poco flojas y tronco un pelo inclinado hacia delante.",
+                                "Sube con los codos por delante y un poco doblados, hasta la altura del hombro. Baja en 2 segundos."],
+                         why: "El deltoide lateral da la anchura del hombro. " + ladderWhy,
+                         figure: .lateralRaiseStanding,
                          bank: BankRef(name: "Elevaciones laterales con mancuernas")),
             ]),
-            Block(title: "B · Elevación lateral inclinado", note: "Unos 5 minutos. Mientras un brazo trabaja, el otro descansa.", exercises: [
-                Exercise(name: "Elevación lateral inclinado en la puerta", dose: "3 × 12-20 por brazo", target: .reps(12...20),
-                         sets: 3, restSeconds: 30, perSide: true, sideName: "brazo", usesWeight: true,
-                         cues: ["De pie junto al marco de una puerta, agárralo con una mano y deja caer el cuerpo hacia fuera.",
-                                "Con la otra mano sube la mancuerna hacia un lado hasta la altura del hombro.",
-                                "Abajo, deja que el brazo cruce por delante del cuerpo: ahí el hombro está estirado.",
-                                "En la última serie, al no poder más, sigue con medias repeticiones en la parte de abajo."],
-                         why: "Al inclinarte, el hombro trabaja también en su tramo estirado, el que más hace crecer.",
-                         figure: .leanAwayLateral,
-                         bank: BankRef(name: "Elevaciones laterales con mancuernas")),
-            ]),
-            Block(title: "C · Pájaros sentado", note: "Unos 5 minutos.", exercises: [
-                Exercise(name: "Pájaros sentado", dose: "3 × 15-25", target: .reps(15...25),
-                         sets: 3, restSeconds: 45, usesWeight: true,
-                         cues: ["Sentado en el borde de la silla, pecho apoyado sobre los muslos.",
-                                "Brazos colgando y codos un poco doblados.",
-                                "Abre los brazos hacia los lados como alas, sin juntar los omóplatos del todo.",
-                                "Baja despacio. Con 2,5-5 kg basta."],
-                         why: "El deltoide posterior equilibra todo el empuje de tus clases y con el pecho apoyado la espalda no trabaja.",
+            Block(title: "B · Posterior: pájaros sentado en escalera", note: "Unos 7 minutos: 2 escaleras de 3-4-5-6-7.", exercises: [
+                Exercise(name: "Pájaros sentado", dose: "2 escaleras: 3-4-5-6-7 reps",
+                         target: .reps(10...12), sets: ladderSets, restSeconds: 15, usesWeight: true, ladder: true,
+                         cues: [ladderHow,
+                                "Sentado en el borde de la silla, pecho apoyado sobre los muslos.",
+                                "Brazos colgando y codos un poco doblados: ábrelos hacia los lados como alas.",
+                                "No juntes los omóplatos del todo y baja despacio."],
+                         why: "El deltoide posterior equilibra todo el empuje de tus clases, y con el pecho apoyado la espalda no trabaja.",
                          figure: .rearDeltSeated,
                          bank: BankRef(name: "Pájaros (elevaciones posteriores) con mancuernas")),
             ]),
-            Block(title: "D · Manguito rotador", note: "Unos 3 minutos.", exercises: [
-                Exercise(name: "Rotación externa tumbado de lado", dose: "2 × 12-15 por brazo", target: .reps(12...15),
-                         sets: 2, restSeconds: 20, perSide: true, sideName: "brazo", usesWeight: true,
-                         cues: ["Tumbado de lado, la cabeza sobre el brazo de abajo.",
-                                "Codo de arriba doblado a 90° y pegado a la cintura (pon una toalla enrollada debajo).",
-                                "Gira el antebrazo desde el suelo hasta el techo sin despegar el codo.",
-                                "Peso muy ligero: 2,5 kg o solo la barra."],
-                         why: "Fortalece los rotadores del hombro, que trabajan mucho con dominadas, fondos y press.",
-                         figure: .externalRotationSideLying,
-                         bank: BankRef(name: "Rotación externa tumbado de lado",
-                                       muscles: m((.deltoidePosterior, 70), (.trapecioMedio, 30)),
-                                       equipment: .mancuernas)),
+            Block(title: "C · Frontal: elevación frontal en escalera", note: "Unos 7 minutos: 2 escaleras de 3-4-5-6-7.", exercises: [
+                Exercise(name: "Elevación frontal de pie", dose: "2 escaleras: 3-4-5-6-7 reps",
+                         target: .reps(10...12), sets: ladderSets, restSeconds: 15, usesWeight: true, ladder: true,
+                         cues: [ladderHow,
+                                "De pie, una mancuerna en cada mano delante de los muslos.",
+                                "Sube los dos brazos casi estirados por delante hasta la altura del hombro, sin balancear el tronco.",
+                                "Si el último tramo no sale, alterna brazos."],
+                         why: "El deltoide anterior ya trabaja en los press de clase: aquí basta una escalera para completarlo.",
+                         figure: .frontRaise,
+                         bank: BankRef(name: "Elevaciones frontales con mancuernas",
+                                       muscles: m((.deltoideAnterior, 80), (.pechoSuperior, 20)), equipment: .mancuernas)),
             ]),
         ],
         rules: [
-            "No hay press: ya lo haces en clase. Aquí se trabaja lo que la clase deja corto.",
-            "Pesos ligeros: 2,5-5 kg en laterales y pájaros es normal. Si necesitas impulso, sobra peso.",
-            "Sube hasta la altura del hombro, no más arriba.",
-            "Si molesta la parte de delante del hombro, gira un poco el pulgar hacia arriba al subir.",
-            "Progresión: repeticiones hasta el tope, luego bajada de 3 s, y solo entonces un disco más.",
-            "Mejor 2 días por semana que todo en uno: al hombro le va bien la frecuencia.",
+            "Pesos ligeros: 2,5-5 kg por mancuerna en laterales y pájaros es normal. Si necesitas impulso, sobra peso.",
+            "Sube hasta la altura del hombro, no más arriba. Si molesta la parte de delante del hombro, gira un poco el pulgar hacia arriba.",
+            "Si sale la escalera entera las dos veces, la próxima sube un disco (en la app, el siguiente peso de tus mancuernas).",
+            "Si falta tiempo, quita la frontal: es la que más trabaja ya en clase.",
+        ])
+}
+
+extension PresetRoutine {
+    /// Lo que la clase deja corto: dorsal y espalda media, una escalera para cada uno. Sin barra.
+    static let backHome = PresetRoutine(
+        id: "espalda-casa",
+        name: "Espalda en casa",
+        icon: "figure.strengthtraining.traditional",
+        summary: "Dorsal con pullover y espalda media con remo, en escalera.",
+        minutes: 19,
+        frequency: "1-2 por semana",
+        equipment: "Una mancuerna con discos y una silla",
+        blocks: [
+            Block(title: "Calentamiento", note: "1-2 minutos.", isWarmup: true, exercises: [
+                Exercise(name: "Pullover ligero", dose: "1 × 12, muy ligero", target: .reps(10...12), usesWeight: true, oneHand: true,
+                         cues: ["Una mancuerna ligera cogida con las dos manos.",
+                                "Antes, 10 círculos amplios con cada brazo."],
+                         why: "Calienta hombros y dorsal antes de cargarlos.",
+                         figure: .floorPullover,
+                         bank: BankRef(name: "Pullover con mancuerna")),
+            ]),
+            Block(title: "A · Dorsal: pullover en el suelo en escalera", note: "Unos 7 minutos: 2 escaleras de 3-4-5-6-7.", exercises: [
+                Exercise(name: "Pullover en el suelo", dose: "2 escaleras: 3-4-5-6-7 reps",
+                         target: .reps(10...12), sets: ladderSets, restSeconds: 15, usesWeight: true, oneHand: true, ladder: true,
+                         cues: ["Una sola mancuerna cogida con las dos manos por un disco, con el peso que harías 10-12 veces como máximo.",
+                                ladderHow,
+                                "Tumbado boca arriba, rodillas dobladas y la zona lumbar pegada al suelo.",
+                                "Brazos casi estirados: baja la mancuerna por detrás de la cabeza hasta casi tocar el suelo y súbela hasta encima del pecho tirando con los dorsales."],
+                         why: "Sin barra para colgarte, es el ejercicio de casa que más trabaja el dorsal estirado. " + ladderWhy,
+                         figure: .floorPullover,
+                         bank: BankRef(name: "Pullover con mancuerna")),
+            ]),
+            Block(title: "B · Espalda media: remo a una mano en escalera", note: "Unos 10 minutos: 2 escaleras por brazo.", exercises: [
+                Exercise(name: "Remo a una mano apoyado en la silla", dose: "2 escaleras: 3-4-5-6-7 por brazo",
+                         target: .reps(10...12), sets: ladderSets, restSeconds: 15, perSide: true, sideName: "brazo",
+                         usesWeight: true, oneHand: true, ladder: true,
+                         cues: ["Una sola mancuerna con los discos que hagan falta: con todos, unos 20 kg.",
+                                ladderHowPerSide,
+                                "Mano libre en el asiento de la silla, espalda recta y casi horizontal.",
+                                "Lleva el codo hacia la cadera, pegado al cuerpo, y aprieta un segundo arriba. Baja hasta estirar el brazo."],
+                         why: "Carga el dorsal y la espalda media (romboides y trapecio) sin cargar la lumbar, porque la mano apoyada sujeta el tronco.",
+                         figure: .oneArmRow,
+                         bank: BankRef(name: "Remo con mancuerna a una mano")),
+            ]),
+        ],
+        rules: [
+            "No la hagas el día antes de una clase con dominadas o remo: llegarías con la espalda cansada.",
+            "Si sale la escalera entera las dos veces, la próxima sube peso: un disco más en la mancuerna.",
+            "Dolor lumbar que pase de 3/10 en el remo: apoya también la rodilla en la silla.",
+        ])
+}
+
+extension PresetRoutine {
+    /// Sin banco: flexiones con lastre para el pecho medio y con los pies en alto para el superior.
+    static let chestHome = PresetRoutine(
+        id: "pecho-casa",
+        name: "Pecho en casa",
+        icon: "figure.strengthtraining.functional",
+        summary: "Pecho medio y superior con flexiones en escalera.",
+        minutes: 17,
+        frequency: "1-2 por semana",
+        equipment: "Agarraderas de flexiones, disco de 20 kg o discos de 2,5 kg y una silla",
+        blocks: [
+            Block(title: "Calentamiento", note: "1-2 minutos.", isWarmup: true, exercises: [
+                Exercise(name: "Flexiones suaves", dose: "1 × 10, sin llegar al fallo", target: .reps(8...10),
+                         cues: ["Flexiones normales, a medio ritmo.",
+                                "Antes, 10 círculos amplios con cada brazo."],
+                         why: "Calienta hombros, codos y pecho antes de cargarlos.",
+                         figure: .pushUp,
+                         bank: BankRef(name: "Flexiones")),
+            ]),
+            Block(title: "A · Pecho medio: flexiones con lastre en escalera", note: "Unos 7 minutos: 2 escaleras de 3-4-5-6-7.", exercises: [
+                Exercise(name: "Flexiones con lastre", dose: "2 escaleras: 3-4-5-6-7 reps",
+                         target: .reps(10...12), sets: ladderSets, restSeconds: 15, ladder: true,
+                         cues: ["Peso en la espalda con el que harías 10-12 flexiones como máximo.",
+                                ladderHow,
+                                "Manos en las agarraderas, un poco más abiertas que los hombros: bajas más y el pecho estira más.",
+                                "Cuerpo recto y codos a unos 45° del cuerpo, no abiertos en cruz."],
+                         why: "Con peso, la flexión es como un press de banca: el pecho medio crece igual. " + ladderWhy,
+                         weighted: Weighted(how: "Ponte en posición de flexión de rodillas y apoya el disco en la parte alta de la espalda, entre los omóplatos. Si tienes ayuda, que te lo coloquen. Luego estira las piernas.", figure: .pushUpWeighted, maxKg: 25),
+                         startWeighted: true,
+                         figure: .pushUp,
+                         bank: BankRef(name: "Flexiones")),
+            ]),
+            Block(title: "B · Pecho superior: flexiones con los pies en la silla", note: "Unos 7 minutos: 2 escaleras de 3-4-5-6-7.", exercises: [
+                Exercise(name: "Flexiones con los pies en la silla", dose: "2 escaleras: 3-4-5-6-7 reps",
+                         target: .reps(10...12), sets: ladderSets, restSeconds: 15, ladder: true,
+                         cues: [ladderHow,
+                                "Empeines sobre la silla y manos en las agarraderas.",
+                                "Baja hasta que la cabeza quede casi a la altura de las manos, con el cuerpo recto."],
+                         why: "Con los pies en alto, el empuje va hacia arriba y carga la parte alta del pecho.",
+                         weighted: Weighted(how: "Un disco de 2,5-5 kg en la parte alta de la espalda, como en las de antes.", figure: .declinePushUp.with(.plate(0.7)), maxKg: 20.5),
+                         figure: .declinePushUp,
+                         bank: BankRef(name: "Flexiones declinadas (pies elevados)")),
+            ]),
+        ],
+        rules: [
+            "No la hagas el día antes de una clase con press o fondos.",
+            "Si sale la escalera entera las dos veces, la próxima sube 2,5 kg en la espalda.",
+            "Molestia en el hombro: cierra un poco los codos y no bajes tanto.",
+        ])
+}
+
+extension PresetRoutine {
+    /// Cuádriceps, isquios y gemelos: lo que la clase no hace (flexión de rodilla y gemelo).
+    static let legsHome = PresetRoutine(
+        id: "piernas-casa",
+        name: "Piernas en casa",
+        icon: "figure.step.training",
+        summary: "Cuádriceps, isquios y gemelos, una escalera por zona.",
+        minutes: 24,
+        frequency: "1 por semana",
+        equipment: "Mancuernas con discos de 2,5 kg, una silla, una toalla y un escalón",
+        blocks: [
+            Block(title: "Calentamiento", note: "1-2 minutos.", isWarmup: true, exercises: [
+                Exercise(name: "Zancada atrás sin peso", dose: "6 por pierna", target: .reps(6...6), perSide: true, sideName: "pierna",
+                         cues: ["Paso atrás largo y baja hasta que la rodilla de atrás casi toque el suelo.",
+                                "Tronco recto, sin prisa."],
+                         why: "Calienta rodillas y cadera antes de la búlgara.",
+                         figure: .reverseLunge,
+                         bank: BankRef(name: "Zancada inversa")),
+            ]),
+            Block(title: "A · Cuádriceps: sentadilla búlgara en escalera", note: "Unos 10 minutos: 2 escaleras por pierna.", exercises: [
+                Exercise(name: "Sentadilla búlgara", dose: "2 escaleras: 3-4-5-6-7 por pierna",
+                         target: .reps(10...12), sets: ladderSets, restSeconds: 15, perSide: true, sideName: "pierna",
+                         usesWeight: true, ladder: true,
+                         cues: ["Una mancuerna en cada mano, con el peso que harías 10-12 veces como máximo.",
+                                ladderHowPerSide,
+                                "Empeine de atrás sobre la silla. Baja en vertical hasta que la rodilla de atrás casi toque el suelo.",
+                                "Tronco recto: así trabaja más el cuádriceps. Inclinado hacia delante, más el glúteo."],
+                         why: "A una pierna, con poco peso ya cuesta: es la forma de cargar el cuádriceps en casa sin barra.",
+                         figure: .bulgarianSplitSquat,
+                         bank: BankRef(name: "Sentadilla búlgara con mancuernas")),
+            ]),
+            Block(title: "B · Isquios: curl femoral con toalla en escalera", note: "Unos 6 minutos: 2 escaleras de 3-4-5-6-7.", exercises: [
+                Exercise(name: "Curl femoral con toalla", dose: "2 escaleras: 3-4-5-6-7 reps",
+                         target: .reps(10...12), sets: ladderSets, restSeconds: 15, ladder: true,
+                         cues: [ladderHow,
+                                "Boca arriba en un suelo liso, talones sobre una toalla y cadera arriba.",
+                                "Trae los talones hacia el culo sin dejar caer la cadera, y estira despacio.",
+                                "Si sale fácil, hazlo con una pierna y la otra en el aire."],
+                         why: "Tus clases solo trabajan el isquio doblando la cadera (peso muerto); este lo trabaja doblando la rodilla.",
+                         figure: .sliderLegCurl,
+                         bank: BankRef(name: "Curl femoral con toalla", muscles: m((.isquios, 85), (.gluteoMayor, 15)))),
+            ]),
+            Block(title: "C · Gemelos: elevación a una pierna en escalera", note: "Unos 6 minutos: 2 escaleras por pierna.", exercises: [
+                Exercise(name: "Elevación de gemelos a una pierna", dose: "2 escaleras: 3-4-5-6-7 por pierna",
+                         target: .reps(10...12), sets: ladderSets, restSeconds: 15, perSide: true, sideName: "pierna",
+                         usesWeight: true, oneHand: true, ladder: true,
+                         cues: [ladderHowPerSide,
+                                "Punta del pie en el borde de un escalón y la otra mano en la pared.",
+                                "Baja el talón todo lo que puedas, para un segundo abajo y sube hasta ponerte de puntillas.",
+                                "La mancuerna, en la mano del lado de la pierna que trabaja."],
+                         why: "El gemelo crece sobre todo en la parte estirada: por eso el talón baja del escalón.",
+                         figure: .calfRaise,
+                         bank: BankRef(name: "Elevación de gemelos de pie")),
+            ]),
+        ],
+        rules: [
+            "No la hagas el día antes de una clase de pierna o de HIIT con saltos.",
+            "Si sale la escalera entera las dos veces, la próxima sube peso (búlgara y gemelos) o hazlo a una pierna (toalla).",
+            "Dolor de rodilla que no sea agujeta: acorta el recorrido de la búlgara.",
+        ])
+}
+
+extension PresetRoutine {
+    /// Glúteo mayor y medio, todo en el suelo: sin carga en la espalda.
+    static let glutesHome = PresetRoutine(
+        id: "gluteos-casa",
+        name: "Glúteos en casa",
+        icon: "figure.cooldown",
+        summary: "Glúteo mayor y medio en el suelo, una escalera por zona.",
+        minutes: 20,
+        frequency: "1-2 por semana",
+        equipment: "Disco de 20 kg o mancuerna, tobilleras lastradas y una esterilla",
+        blocks: [
+            Block(title: "Calentamiento", note: "1-2 minutos.", isWarmup: true, exercises: [
+                Exercise(name: "Bird dog", dose: "5 por lado", target: .reps(5...5), perSide: true,
+                         cues: ["Estira un brazo y la pierna contraria a la vez.",
+                                "Aprieta el glúteo de la pierna que estiras."],
+                         why: "Activa el glúteo sin carga.",
+                         figure: .birdDog,
+                         bank: BankRef(name: "Bird dog", muscles: m((.erectores, 45), (.gluteoMayor, 35), (.oblicuos, 20)))),
+            ]),
+            Block(title: "A · Glúteo mayor: puente a una pierna en escalera", note: "Unos 10 minutos: 2 escaleras por pierna.", exercises: [
+                Exercise(name: "Puente de glúteo a una pierna", dose: "2 escaleras: 3-4-5-6-7 por pierna",
+                         target: .reps(10...12), sets: ladderSets, restSeconds: 15, perSide: true, sideName: "pierna", ladder: true,
+                         cues: ["Peso sobre la cadera con el que harías 10-12 como máximo.",
+                                ladderHowPerSide,
+                                "Boca arriba, un pie en el suelo cerca del culo y la otra pierna estirada.",
+                                "Empuja con el talón hasta que cadera y muslo queden en línea, y aprieta un segundo arriba."],
+                         why: "A una pierna, el disco que tienes en casa ya es peso de verdad para el glúteo. " + ladderWhy,
+                         weighted: Weighted(how: "Apoya el disco (o una mancuerna) sobre la cadera y sujétalo con las dos manos.", figure: .singleLegBridgeWeighted, maxKg: 20.5),
+                         startWeighted: true,
+                         figure: .singleLegBridge,
+                         bank: BankRef(name: "Puente de glúteo a una pierna",
+                                       muscles: m((.gluteoMayor, 65), (.isquios, 20), (.gluteoMedio, 15)))),
+            ]),
+            Block(title: "B · Glúteo medio: abducción tumbado en escalera", note: "Unos 7 minutos: 2 escaleras por pierna.", exercises: [
+                Exercise(name: "Abducción tumbado de lado", dose: "2 escaleras: 3-4-5-6-7 por pierna",
+                         target: .reps(10...12), sets: ladderSets, restSeconds: 15, perSide: true, sideName: "pierna", ladder: true,
+                         cues: [ladderHowPerSide,
+                                "Tumbado de lado, la pierna de abajo un poco doblada.",
+                                "Sube la de arriba recta y un pelo hacia atrás, con la punta del pie mirando al frente, no al techo.",
+                                "Baja en 2 segundos sin apoyarla."],
+                         why: "El glúteo medio da la parte alta y lateral del glúteo y estabiliza la rodilla; las clases casi no lo trabajan.",
+                         weighted: Weighted(how: "Tobillera lastrada en el tobillo de la pierna que sube.", figure: .sideLyingAbductionWeighted, maxKg: 10),
+                         startWeighted: true,
+                         figure: .sideLyingAbduction,
+                         bank: BankRef(name: "Abducción de cadera tumbado de lado",
+                                       muscles: m((.gluteoMedio, 85), (.gluteoMayor, 15)))),
+            ]),
+        ],
+        rules: [
+            "Si sale la escalera entera las dos veces, la próxima sube peso.",
+            "Puedes hacerla el mismo día que la de piernas, justo después, o en otro día.",
         ])
 }

@@ -271,15 +271,15 @@ struct TrainingEngineRegression {
         discHome.dumbbellHandleKg = 0.5
         discHome.dumbbellDiscKg = 2.5
         discHome.dumbbellDiscCount = 8
-        require(discHome.dumbbellWeights == [0.5, 2.5, 5.5, 10.5], "barra de 0,5 y 8 discos de 2,5, o un disco en cada mano")
-        require(LoadGrid.weights(equipment: .mancuernas, exerciseID: nil, isBodyweight: false, at: discHome) == [0.5, 2.5, 5.5, 10.5],
+        require(discHome.dumbbellWeights == [0.5, 2.5, 3, 5.5, 8, 10.5], "barra de 0,5 y 8 discos de 2,5: de disco en disco, o un disco en cada mano")
+        require(LoadGrid.weights(equipment: .mancuernas, exerciseID: nil, isBodyweight: false, at: discHome) == [0.5, 2.5, 3, 5.5, 8, 10.5],
                 "la rejilla usa las mancuernas de discos")
-        require(discHome.singleHandWeights == [0.5, 2.5, 5.5, 10.5, 15.5, 20, 20.5],
-                "a una mano: la mancuerna con los 8 discos (20,5) o un disco suelto de 20")
+        require(discHome.singleHandWeights == [0.5, 2.5, 3, 5.5, 8, 10.5, 13, 15.5, 18, 20, 20.5],
+                "a una mano: la mancuerna con 0 a 8 discos (hasta 20,5) o un disco suelto de 20")
         let lastre = LoadGrid.weights(equipment: .pesoCorporal, exerciseID: nil, isBodyweight: true, at: discHome) ?? []
-        require(Array(lastre.prefix(6)) == [0.5, 2.5, 5, 5.5, 7.5, 10], "lastre: discos sumados o una mancuerna, no pasos de 0,5 kg")
+        require(Array(lastre.prefix(6)) == [0.5, 2.5, 3, 5, 5.5, 7.5], "lastre: discos sumados o una mancuerna, no pasos de 0,5 kg")
         discHome.dumbbellDiscCount = 6
-        require(discHome.dumbbellWeights == [0.5, 2.5, 5.5], "6 discos: solo un escalón con las dos iguales")
+        require(discHome.dumbbellWeights == [0.5, 2.5, 3, 5.5, 8], "6 discos: hasta 3 por mancuerna con las dos iguales")
         let discStep = P.next(history: [session(0, [(5.5, 12), (5.5, 12), (5.5, 12)])], rule: rule,
                               grid: [0.5, 5.5, 10.5], increment: 2.5)
         require(discStep.kind == .addHeavySet && discStep.weightKg == 10.5, "tope con 5,5: serie a serie a 10,5")
@@ -437,6 +437,26 @@ struct TrainingEngineRegression {
         require(RoutineBackup.minutes(start: t0, lastSet: t0.addingTimeInterval(1200), now: t0.addingTimeInterval(1260)) == 21
                 && RoutineBackup.minutes(start: t0, lastSet: t0.addingTimeInterval(1200), now: t0.addingTimeInterval(86_400)) == 20,
                 "recuperada al día siguiente: dura hasta la última serie")
+
+
+        // MARK: Rutina guiada editable
+        var gPull = GuidedRoutine.Item(bankName: "Pullover con mancuerna", name: "Pullover", method: .ladder, rounds: 2)
+        require(gPull.sets == 10 && gPull.rest(warmup: false) == 15 && gPull.dose == "2 escaleras: 3-4-5-6-7 reps",
+                "escalera: 5 tramos por escalera, 15 s entre tramos")
+        require(gPull.seconds(warmup: false) == 480, "2 escaleras: unos 8 minutos con el cambio")
+        gPull.perSide = true
+        gPull.sideName = "brazo"
+        require(gPull.dose == "2 escaleras: 3-4-5-6-7 por brazo" && gPull.seconds(warmup: false) == 630,
+                "por lado: el doble de trabajo, mismos descansos")
+        let gCarry = GuidedRoutine.Item(bankName: "Suitcase gCarry", name: "Suitcase gCarry", method: .time, rounds: 2,
+                                       low: 30, high: 40, perSide: true)
+        require(gCarry.dose == "2 × 30-40 s por lado" && gCarry.sets == 2 && gCarry.rest(warmup: false) == 30,
+                "tiempo: segundos por lado y 30 s de descanso")
+        let gLight = GuidedRoutine.Item(bankName: "X", name: "X", rounds: 1, low: 12, high: 12)
+        require(gLight.dose == "1 × 12" && gLight.rest(warmup: true) == 0, "calentamiento: sin descanso")
+        let gBack = GuidedRoutine(name: "Espalda", warmup: [gLight], items: [gPull])
+        require(gBack.minutes == 13 && gBack.hasLadder && gBack.subtitle == "13 min · 1 ejercicio · Pullover",
+                "minutos de la rutina con el calentamiento")
 
         print("OK: \(checks) comprobaciones del motor de entreno")
     }
