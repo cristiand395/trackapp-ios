@@ -235,8 +235,8 @@ Implementación nativa:
 - **[DECISIÓN] Ventana TDEE = 90 días**: la web promediaba TODO su histórico porque su BD nacía
   con el primer sync; HealthKit puede tener años de datos que sesgarían el TDEE. 90 días replica
   el espíritu ("tu gasto real reciente") con datos acotados.
-- `lastRefreshedAt: Date?` — sustituye al `last_sync_at` web. El header de Hoy muestra
-  "Actualizado {relativo}" (**[DECISIÓN]**: la línea "Sincronizado hace X" cambia de significado:
+- `lastRefreshedAt: Date?` — sustituye al `last_sync_at` web. La tira de semana de Alimentación muestra
+  "Actualizado {hora}" junto a las fechas, como Sueño (sin cabecera desde 2026-12-11) (**[DECISIÓN]**: la línea "Sincronizado hace X" cambia de significado:
   ahora es la última lectura de HealthKit completada).
 - **Observer queries + background delivery**: `HKObserverQuery` por tipo, con
   `enableBackgroundDelivery` — frecuencia `.hourly` para steps/energía, `.immediate` para

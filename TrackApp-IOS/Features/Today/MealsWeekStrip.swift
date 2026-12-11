@@ -53,6 +53,7 @@ enum MealsWeekRange {
 }
 
 struct MealsWeekStrip: View {
+    @Environment(HealthMetricsStore.self) private var health
     /// Inicio (00:00) del día seleccionado.
     @Binding var selectedDay: Date
 
@@ -98,7 +99,7 @@ struct MealsWeekStrip: View {
                     Text(weekTitle(offset))
                         .font(.body(14, weight: .semibold))
                         .foregroundStyle(Color.appForeground)
-                    Text(weekRangeText)
+                    subtitle(weekRangeText)
                         .font(.body(11))
                         .foregroundStyle(Color.mutedForeground)
                 }
@@ -120,6 +121,21 @@ struct MealsWeekStrip: View {
                     .buttonStyle(.plain)
             }
         }
+    }
+
+    /// "7 – 13 dic · Actualizado 07:12", como en Sueño: sin fila de cabecera, la
+    /// hora del último refresco y el aviso de caducidad de la firma van aquí.
+    private func subtitle(_ range: String) -> Text {
+        var text = Text(range)
+        if let last = health.lastRefreshedAt {
+            text = text + Text(" · Actualizado " + (cal.isDateInToday(last) ? Fmt.time(last) : Fmt.shortDate(last)))
+        }
+        // Solo cuando toca renovarla: el resto de días no aporta nada.
+        if let days = BuildExpiry.daysLeft(), days <= BuildExpiry.warningThresholdDays {
+            let label = days < 0 ? "Firma caducada" : days == 0 ? "Caduca hoy" : "Caduca en \(days) d"
+            text = text + Text(" · " + label).foregroundStyle(Color.destructive)
+        }
+        return text
     }
 
     private func arrow(_ symbol: String, label: String, delta: Int, enabled: Bool) -> some View {

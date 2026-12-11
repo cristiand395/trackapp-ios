@@ -135,8 +135,6 @@ struct TodayView: View {
         let baseGoalKcal = baseGoalKcal, macros = macros
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
-                header
-
                 if let warning = StoreRecovery.warning {
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: "exclamationmark.triangle.fill")
@@ -224,73 +222,6 @@ struct TodayView: View {
         await health.refresh()
         await foodTotals.refreshToday()
         await foodTotals.refreshRecent(daysBack: 90)
-    }
-
-    // MARK: - Header (§9.1)
-
-    /// Cuánto le queda a la firma. Solo grita cuando de verdad toca renovarla.
-    @ViewBuilder
-    private var expiryBadge: some View {
-        if let days = BuildExpiry.daysLeft() {
-            let urgent = days <= BuildExpiry.warningThresholdDays
-            let label = days < 0 ? "caducada"
-                      : (days == 0 ? "caduca hoy" : "\(days) d")
-            Text(label.uppercased())
-                .font(.body(10, weight: .bold))
-                .tracking(0.6)
-                .foregroundStyle(urgent ? Color.destructive : Color.mutedForeground)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background((urgent ? Color.destructive : Color.mutedForeground).opacity(0.12),
-                            in: .capsule)
-                .accessibilityLabel(days < 0 ? "La firma ha caducado"
-                                             : "Quedan \(days) días de firma")
-        }
-    }
-
-    private var header: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 8) {
-                    Text(Fmt.longDate(Date()).uppercased())
-                        .font(.body(12, weight: .medium))
-                        .tracking(1.2)
-                        .foregroundStyle(Color.mutedForeground)
-                    expiryBadge
-                }
-                LastRefreshedText()
-            }
-            Spacer()
-            HStack(spacing: 10) {
-                Button { showFoodSettings = true } label: {
-                    Image(systemName: "gearshape.fill")
-                        .font(.body(17, weight: .semibold))
-                        .foregroundStyle(Color.appForeground)
-                        .frame(width: 40, height: 40)
-                        .background(Color.card, in: .circle)
-                        .overlay(Circle().strokeBorder(Color.hairline))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Ajustes de alimentación")
-                AppearanceButton()
-                AvatarButton()
-            }
-        }
-    }
-}
-
-/// "Actualizado hace…" lee la hora del último refresco por su cuenta: cambia en
-/// cada sincronización y, leída desde TodayView, repintaba la pantalla entera.
-private struct LastRefreshedText: View {
-    @Environment(HealthMetricsStore.self) private var health
-
-    var body: some View {
-        if let last = health.lastRefreshedAt {
-            // "hace un momento" para refrescos recientes; relativo para el resto.
-            Text("Actualizado \(-last.timeIntervalSinceNow < 60 ? "hace un momento" : Fmt.relative(last))")
-                .font(.body(12))
-                .foregroundStyle(Color.mutedForeground)
-        }
     }
 }
 
