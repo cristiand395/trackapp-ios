@@ -11,5 +11,5 @@ resign.log
 # Datos de salud personales (analíticas precargadas): solo en local
 TrackApp-IOS/Resources/LabSeed.json
 
-# Supabase (URL y clave publicable del proyecto «salud»): solo en local
+# Supabase (URL y clave publicable de tu proyecto): solo en local
 TrackApp-IOS/Resources/Supabase.json

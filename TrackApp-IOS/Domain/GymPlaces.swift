@@ -67,7 +67,7 @@ struct GymPlace: Codable, Equatable, Hashable, Identifiable {
         return Array(Set((0...steps).map { LoadGrid.round(handle + disc * Double($0)) } + loose)).sorted()
     }
 
-    /// Casa: el material que tiene el usuario (mancuernas de discos de 2,5 kg hasta 10 kg por mano).
+    /// Casa: material de ejemplo (mancuernas de discos de 2,5 kg hasta 10 kg por mano).
     static func home() -> GymPlace {
         GymPlace(name: "Casa", equipment: [.mancuernas, .ruedaAbdominal], dumbbellsKg: [5, 10],
                  barKg: 5, platesKg: [20, 2.5])

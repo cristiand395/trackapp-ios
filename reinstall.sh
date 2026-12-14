@@ -6,8 +6,8 @@ set -e
 set -o pipefail   # si xcodebuild falla, aborta (sin esto, el grep del pipe tapaba el fallo y se instalaba un binario viejo)
 cd "$(dirname "$0")"
 
-DEVICE="YOUR-DEVICE-UDID"   # my-iphone
-BUNDLE="dev.cristiandavila.track.TrackApp-IOS"
+DEVICE="${TRACKAPP_DEVICE:?Set TRACKAPP_DEVICE to your iPhone UDID (xcrun devicectl list devices)}"
+BUNDLE="${TRACKAPP_BUNDLE:-dev.cristiandavila.track.TrackApp-IOS}"
 
 # Copia de seguridad de los datos ANTES de instalar: un cambio de esquema que no
 # migre aparta el almacén en el iPhone. No bloquea la instalación si falla.
@@ -25,7 +25,11 @@ done
 # iPhone. La re-firma semanal (resign-auto.sh) compila lo que haya en la carpeta,
 # con o sin commit: si un cambio en Models/ no migra, aquí se para.
 echo "▸ Comprobando la migración con los datos reales…"
-tools/verify-migration.sh | tail -3 || { echo "✗ La migración falla: no se instala"; exit 1; }
+if [[ -f "${TRACKAPP_DATA:-$HOME/TrackAppData}/latest/trackapp.sqlite" ]]; then
+  tools/verify-migration.sh | tail -3 || { echo "✗ La migración falla: no se instala"; exit 1; }
+else
+  echo "  · sin copia de datos todavía: se salta la comprobación"
+fi
 
 # Fuerza un perfil de firma NUEVO (reinicia de verdad los 7 días de la cuenta gratuita).
 # Xcode reutiliza el perfil vigente si existe; al borrar el de esta app, -allowProvisioningUpdates

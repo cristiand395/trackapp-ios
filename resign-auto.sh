@@ -3,7 +3,7 @@
 # Lo llama el LaunchAgent com.cristiandavila.trackapp.resign los miércoles a las 22:30,
 # y también puedes lanzarlo a mano:  ./resign-auto.sh
 export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin"
-PROJECT="$HOME/Development/TrackApp-IOS"
+PROJECT="$(cd "$(dirname "$0")" && pwd)"
 LOG="$PROJECT/resign.log"
 cd "$PROJECT" || exit 1
 

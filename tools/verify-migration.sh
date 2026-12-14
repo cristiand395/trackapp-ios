@@ -9,7 +9,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 SIM="${TRACKAPP_SIM:-7787D56E-7A00-4C48-893B-8EA3C7DE7182}"   # iPhone 18 Pro (iOS 27)
-BUNDLE="dev.cristiandavila.track.TrackApp-IOS"
+BUNDLE="${TRACKAPP_BUNDLE:-dev.cristiandavila.track.TrackApp-IOS}"
 SRC="${TRACKAPP_DATA:-$HOME/TrackAppData}/latest/trackapp.sqlite"
 [[ -f "$SRC" ]] || { echo "✗ No existe $SRC (ejecuta tools/pull-data.sh)"; exit 1; }
 

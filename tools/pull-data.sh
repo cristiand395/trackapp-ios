@@ -8,8 +8,8 @@
 set -euo pipefail
 export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin"   # launchd arranca con un PATH mínimo
 
-DEVICE="${TRACKAPP_DEVICE:-YOUR-DEVICE-UDID}"   # my-iphone
-BUNDLE="dev.cristiandavila.track.TrackApp-IOS"
+DEVICE="${TRACKAPP_DEVICE:?Set TRACKAPP_DEVICE to your iPhone UDID}"
+BUNDLE="${TRACKAPP_BUNDLE:-dev.cristiandavila.track.TrackApp-IOS}"
 ROOT="${TRACKAPP_DATA:-$HOME/TrackAppData}"
 KEEP_DAYS=90   # copias diarias más antiguas se borran; la del día 1 de cada mes se conserva
 

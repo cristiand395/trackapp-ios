@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrackApp · Previsualización</title>
+<!--
+  Plantilla de previsualización de TrackApp. Copia este archivo, cambia el título
+  y el contenido de las plantillas "antes" y "despues"; el script las
+  pinta en claro y en oscuro, cada uno en un iPhone de 402 × 874 pt.
+  Los valores salen de TrackApp-IOS/DesignSystem (Theme.swift, Components.swift,
+  AppBackground.swift) y de Features/Today. Si cambian allí, cámbialos aquí.
+  Los iconos son Phosphor, lo más parecido a SF Symbols en la web: <i class="ph-fill ph-gear-six"></i>
+  para los SF Symbols ".fill" y <i class="ph-bold ph-caret-right"></i> para los de trazo.
+-->
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
+<style>
+/* ---------- Tokens: Theme.swift (paleta §7.1, radios y métricas §7.3) ---------- */
+.light {
+  --bg: #f2f2f7; --fg: #0e1116; --card: #ffffff;
+  --brand: #ff2d55; --brand-text: #d70040; --on-brand: #ffffff;
+  --muted: #e9e9ee; --muted-fg: #6c6c70; --accent-tinted: #ffedf1;
+  --destructive: #e5484d; --hairline: #e4e8ef;
+  --kcal: #ff6a2b; --protein: #6d5df6; --carbs: #f5a524; --fat: #ff4d8d;
+  --awake: #ff6a55; --rem: #36b9e8; --core: #3478f6; --deep: #4b3fc4;
+  --grad-warm: rgba(255,176,138,.7); --grad-mid: rgba(217,165,245,.7); --grad-cool: rgba(169,224,238,.7);
+  --bg-rgb: 242,242,247; --tabbar: rgba(255,255,255,.72); --tab-selected: rgba(120,120,128,.14);
+  color-scheme: light;
+}
+.dark {
+  --bg: #0b0b0d; --fg: #f5f5f7; --card: #1c1c1e;
+  --brand: #ff375f; --brand-text: #ff6482; --on-brand: #ffffff;
+  --muted: #2c2c2e; --muted-fg: #98989f; --accent-tinted: #2c1219;
+  --destructive: #ff5c60; --hairline: rgba(255,255,255,.086);
+  --kcal: #ff7a3d; --protein: #8b7cff; --carbs: #ffbe3d; --fat: #ff6aa0;
+  --awake: #ff7a66; --rem: #5ad1f5; --core: #4a8bff; --deep: #7468ff;
+  --grad-warm: rgba(255,106,61,.55); --grad-mid: rgba(177,75,244,.5); --grad-cool: rgba(47,184,217,.5);
+  --bg-rgb: 11,11,13; --tabbar: rgba(44,44,46,.78); --tab-selected: rgba(255,255,255,.10);
+  color-scheme: dark;
+}
+:root {
+  --radius-base: 17.6px; --radius-card: 24px; --h-padding: 20px; --section-spacing: 20px;
+  --font-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  /* Font.display = .system(design: .rounded). Safari usa SF Pro Rounded; otros navegadores, la normal. */
+  --font-display: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* ---------- Página de comparación ---------- */
+* { box-sizing: border-box; margin: 0; }
+body { font-family: var(--font-body); background: #d9d9de; color: #111; padding: 24px; }
+.page-title { font: 600 20px var(--font-body); margin-bottom: 4px; }
+.page-notes { font: 14px/1.45 var(--font-body); color: #444; max-width: 900px; margin-bottom: 20px; }
+.grid { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+.col-label { font: 600 13px var(--font-body); letter-spacing: .6px; text-transform: uppercase; color: #555; margin: 0 0 8px 6px; }
+
+/* ---------- iPhone 18 Pro: 402 × 874 pt ---------- */
+.phone { width: 402px; height: 874px; border-radius: 56px; overflow: hidden; position: relative;
+  background: var(--bg); color: var(--fg); font-family: var(--font-body);
+  box-shadow: 0 0 0 10px #1b1b1d, 0 20px 50px rgba(0,0,0,.25); }
+.screen { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; }
+.screen::-webkit-scrollbar { display: none; }
+/* AppGradientBackground: degradado horizontal difuminado hacia abajo, 400 pt */
+.screen-bg { position: absolute; top: 0; left: 0; right: 0; height: 400px; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(var(--bg-rgb),0) 0%, rgba(var(--bg-rgb),.6) 45%, rgb(var(--bg-rgb)) 100%),
+              linear-gradient(to right, var(--grad-warm), var(--grad-mid), var(--grad-cool)); }
+.status-bar { position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 5;
+  display: flex; justify-content: space-between; align-items: center; padding: 6px 48px 0 58px;
+  font: 600 17px var(--font-body); }
+.status-bar .icons { display: flex; gap: 6px; align-items: center; }
+.status-bar .battery { width: 27px; height: 13px; border-radius: 4px; background: var(--fg); }
+.content { position: relative; padding: 82px var(--h-padding) 130px; display: flex; flex-direction: column; gap: var(--section-spacing); }
+
+/* Barra de pestañas flotante de iOS 26+ */
+.tabbar { position: absolute; left: 21px; right: 21px; bottom: 21px; height: 62px; z-index: 5;
+  border-radius: 31px; background: var(--tabbar); backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6); border: 1px solid var(--hairline);
+  display: grid; grid-template-columns: repeat(5, 1fr); padding: 4px 10px; }
+.tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font: 600 10px var(--font-body); color: var(--fg); position: relative; }
+.tab i { font-size: 25px; }
+.tab.selected { color: var(--brand); }
+.tab.selected::before { content: ""; position: absolute; inset: 0 -4px; border-radius: 27px; background: var(--tab-selected); z-index: -1; }
+/* Botón del coach (CoachFab): 54 pt, brand */
+.coach-fab { position: absolute; right: 16px; bottom: 99px; z-index: 5; width: 54px; height: 54px; border-radius: 50%;
+  background: var(--brand); color: var(--on-brand); display: grid; place-items: center;
+  box-shadow: 0 6px 16px rgba(255,45,85,.35); }
+.coach-fab i { font-size: 22px; }
+
+/* ---------- Componentes (Components.swift) ---------- */
+[class^="ph-"], [class*=" ph-"] { line-height: 1; }
+.card { background: var(--card); border-radius: var(--radius-card); padding: 16px; }
+.card.bordered { border: 1px solid var(--hairline); }
+.section-header { display: flex; justify-content: space-between; align-items: center;
+  font: 600 12px var(--font-body); letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted-fg); }
+.pill { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border-radius: 999px;
+  font: 600 12px var(--font-body); color: var(--c, var(--brand)); position: relative; isolation: isolate; }
+.pill::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--c, var(--brand)); opacity: .12; z-index: -1; }
+.progress { height: 8px; border-radius: 4px; background: var(--muted); overflow: hidden; }
+.progress > span { display: block; height: 100%; border-radius: inherit; background: var(--c, var(--brand)); }
+.dashed-box { border: 1px dashed var(--hairline); border-radius: var(--radius-base); padding: 24px 16px; text-align: center; }
+.dashed-box .title { font: 500 14px var(--font-body); }
+.dashed-box .subtitle { font: 12px var(--font-body); color: var(--muted-fg); margin-top: 4px; }
+.btn-primary, .btn-secondary { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px;
+  width: 100%; border: 0; border-radius: 999px; font: 600 16px var(--font-body); }
+.btn-primary { background: var(--brand); color: var(--on-brand); }
+.btn-secondary { background: var(--muted); color: var(--fg); font-weight: 500; }
+.chip { display: inline-flex; padding: 8px 14px; border-radius: 999px; background: var(--muted); color: var(--fg); font: 500 13px var(--font-body); }
+.chip.selected { color: var(--brand-text); background: color-mix(in srgb, var(--brand) 12%, transparent); }
+/* Botón circular del encabezado (ajustes, apariencia, avatar): 40 pt */
+.circle-btn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--muted); color: var(--fg); }
+.circle-btn.on-card { background: var(--card); border: 1px solid var(--hairline); }
+.circle-btn i { font-size: 18px; }
+.avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--muted-fg); position: relative; overflow: hidden; }
+.avatar::before { content: ""; position: absolute; width: 15px; height: 15px; border-radius: 50%; background: var(--muted); left: 12.5px; top: 8px; }
+.avatar::after { content: ""; position: absolute; width: 28px; height: 20px; border-radius: 50%; background: var(--muted); left: 6px; top: 26px; }
+/* Icono en cuadro tintado (CheckTile, DayActions): 40-44 pt, radio 12 */
+.icon-box { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--c, var(--brand));
+  background: color-mix(in srgb, var(--c, var(--brand)) 12%, transparent); flex: none; }
+.icon-box.lg { width: 44px; height: 44px; }
+.icon-box i { font-size: 20px; }
+.tile.action .icon-box i { font-size: 18px; }
+/* Fila grande que se marca (CheckTile) y botón de acción (DayActions) */
+.tile { display: flex; align-items: center; gap: 12px; padding: 10px; min-height: 64px; background: var(--card);
+  border: 1px solid var(--hairline); border-radius: var(--radius-card); }
+.tile .text { flex: 1; min-width: 0; }
+.tile .title { font: 600 16px var(--font-body); white-space: nowrap; overflow: hidden; }
+.tile .subtitle { font: 12px var(--font-body); color: var(--brand-text); margin-top: 3px; }
+.tile .check { font-size: 28px; color: color-mix(in srgb, var(--muted-fg) 60%, transparent); }
+.tile.done { background: color-mix(in srgb, var(--protein) 10%, var(--card)); border-color: color-mix(in srgb, var(--protein) 40%, transparent); }
+.tile.done .subtitle, .tile.done .check { color: var(--protein); }
+.tile.dimmed { opacity: .55; } .tile.dimmed .subtitle { color: var(--muted-fg); }
+.tile.action { gap: 8px; } .tile.action .title { font-size: 15px; }
+.row2 { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; }
+
+/* ---------- Piezas de Alimentación (Features/Today) ---------- */
+.today-header { display: flex; justify-content: space-between; align-items: flex-start; }
+.today-header .date { font: 500 12px var(--font-body); letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted-fg); }
+.today-header .updated { font: 12px var(--font-body); color: var(--muted-fg); margin-top: 5px; }
+.today-header .buttons { display: flex; gap: 10px; }
+.week { display: flex; flex-direction: column; gap: 10px; }
+.week-nav { display: flex; justify-content: space-between; align-items: center; }
+.week-nav .circle-btn { width: 36px; height: 36px; background: var(--card); }
+.week-nav .circle-btn i { font-size: 15px; }
+.week-nav .label { text-align: center; } .week-nav .label b { display: block; font: 600 14px var(--font-body); }
+.week-nav .label span { font: 11px var(--font-body); color: var(--muted-fg); }
+.week-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.day { background: var(--card); border-radius: var(--radius-base); padding: 8px 0; text-align: center; display: flex; flex-direction: column; gap: 3px; }
+/* Alto de línea de SwiftUI: unas 1,2 veces el tamaño de la fuente. */
+.day .wd { font: 500 11px/13px var(--font-body); } .day .n { font: 600 16px/20px var(--font-body); font-variant-numeric: tabular-nums; } .day .dot { font: 9px/11px var(--font-body); opacity: .7; }
+.day.selected { background: var(--brand); color: var(--on-brand); } .day.selected .dot { color: var(--on-brand); }
+.energy-card { position: relative; overflow: hidden; display: flex; align-items: center; gap: 16px; }
+.energy-card::before { content: ""; position: absolute; width: 300px; height: 300px; left: -120px; top: -130px; pointer-events: none;
+  background: radial-gradient(circle 150px at center,color-mix(in srgb, var(--brand) 15%, transparent) 0, color-mix(in srgb, var(--brand) 11%, transparent) 35%, color-mix(in srgb, var(--brand) 4%, transparent) 70%, transparent 100%); }
+.energy-card > * { position: relative; flex: 1; }
+.energy-card .left { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.energy-card .chev { position: absolute; top: 16px; right: 16px; color: var(--muted-fg); font-size: 13px; flex: none; }
+.ring { width: 128px; height: 128px; position: relative; }
+.ring svg { position: absolute; inset: 0; transform: rotate(-90deg); overflow: visible; }
+.ring .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.ring .big { font: 700 30px var(--font-display); } .ring .small { font: 11px var(--font-body); color: var(--muted-fg); }
+.macros { display: flex; flex-direction: column; gap: 9px; padding-top: 4px; }
+.macros .head { font: 500 11px var(--font-body); letter-spacing: .6px; color: var(--muted-fg); }
+.macro .line { display: flex; justify-content: space-between; align-items: center; font: 500 10px var(--font-body); margin-bottom: 4px; }
+.macro .line i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--c); margin-right: 6px; }
+.macro .line span:last-child { color: var(--muted-fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.macro .progress { height: 5px; }
+
+/* ---------- Piezas de Sueño (Features/Sleep): semana con puntuación, anillo de tres tramos, hipnograma, constantes, factores, patrones y tendencia ---------- */
+.sleep-week .day .dot { font: 600 10px/12px var(--font-body); opacity: 1; color: var(--c, var(--muted-fg)); }
+.sleep-week .day.selected .dot { color: var(--on-brand); }
+.score-card { display: flex; gap: 16px; align-items: center; }
+.score-ring { width: 128px; height: 128px; position: relative; flex: none; }
+.score-ring svg { position: absolute; inset: 0; overflow: visible; }
+.score-ring .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.score-ring .big { font: 700 36px/1 var(--font-display); }
+.score-ring .small { font: 600 12px var(--font-body); color: var(--protein); }
+.score-text .kicker { font: 500 11px var(--font-body); letter-spacing: .6px; text-transform: uppercase; color: var(--muted-fg); }
+.score-text h2 { font: 700 20px/24px var(--font-display); margin: 2px 0 6px; }
+.score-text p { font: 13px/17px var(--font-body); color: var(--muted-fg); }
+.parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hairline); }
+.part .name { font: 500 11px var(--font-body); color: var(--muted-fg); display: flex; align-items: center; gap: 5px; }
+.part .name i { width: 6px; height: 6px; border-radius: 50%; background: var(--c); display: inline-block; }
+.part .val { font: 600 15px/18px var(--font-body); font-variant-numeric: tabular-nums; margin: 3px 0 5px; }
+.part .val span { font-weight: 400; color: var(--muted-fg); font-size: 12px; }
+.part .progress { height: 5px; }
+.card-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+.card-head b { font: 600 15px var(--font-body); }
+.card-head span { font: 12px var(--font-body); color: var(--muted-fg); }
+.hypno svg { display: block; width: 100%; height: 96px; }
+.hypno .axis { display: flex; justify-content: space-between; font: 10px var(--font-body); color: var(--muted-fg); margin-top: 4px; }
+.stages { display: grid; grid-template-columns: 1fr auto auto; gap: 7px 14px; margin-top: 12px; font: 13px var(--font-body); align-items: center; }
+.stages .n { display: flex; align-items: center; gap: 7px; color: var(--c); font-weight: 600; }
+.stages .n i { width: 8px; height: 8px; border-radius: 2px; background: var(--c); display: inline-block; }
+.stages .v { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.stages .m { color: var(--muted-fg); font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; }
+.metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.metric { background: color-mix(in srgb, var(--muted) 70%, transparent); border-radius: 14px; padding: 10px 12px; }
+.metric .k { font: 500 11px var(--font-body); color: var(--muted-fg); }
+.metric .v { font: 600 17px/21px var(--font-body); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.metric .v span { font: 400 11px var(--font-body); color: var(--muted-fg); }
+.metric .d { font: 600 11px var(--font-body); color: var(--c, var(--muted-fg)); margin-top: 1px; }
+.note { font: 13px/17px var(--font-body); color: var(--fg); margin-top: 12px; }
+.note.muted { color: var(--muted-fg); font-size: 11px; line-height: 15px; }
+.factor { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--hairline); }
+.factor:first-of-type { border-top: 0; padding-top: 0; }
+.factor .icon-box { width: 36px; height: 36px; border-radius: 11px; } .factor .icon-box i { font-size: 17px; }
+.factor .text { flex: 1; min-width: 0; }
+.factor .t { font: 600 14px/17px var(--font-body); }
+.factor .s { font: 12px/15px var(--font-body); color: var(--muted-fg); margin-top: 2px; }
+.pattern { padding: 10px 0; border-top: 1px solid var(--hairline); }
+.pattern:first-of-type { border-top: 0; padding-top: 0; }
+.pattern .t { font: 600 14px/17px var(--font-body); display: flex; justify-content: space-between; gap: 8px; }
+.pattern .t span { color: var(--c); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pattern .s { font: 12px/15px var(--font-body); color: var(--muted-fg); margin-top: 3px; }
+.pattern .cmp { display: grid; grid-template-columns: 64px 1fr 30px; gap: 4px 8px; align-items: center; margin-top: 7px; font: 11px var(--font-body); color: var(--muted-fg); }
+.pattern .cmp .progress { height: 6px; } .pattern .cmp b { font-weight: 600; color: var(--fg); text-align: right; font-variant-numeric: tabular-nums; }
+.trend svg { display: block; width: 100%; height: 120px; }
+.trend .axis { display: flex; justify-content: space-between; font: 10px var(--font-body); color: var(--muted-fg); margin-top: 4px; }
+.stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.stats3 div { text-align: center; } .stats3 b { display: block; font: 600 15px var(--font-body); font-variant-numeric: tabular-nums; }
+.stats3 span { font: 11px var(--font-body); color: var(--muted-fg); }
+
+
+/* Novedades de la propuesta: márcalas con .new para que se vean en el "después" */
+.show-changes .new { outline: 2px dashed var(--brand); outline-offset: 3px; }
+</style>
+</head>
+<body>
+
+<h1 class="page-title">Alimentación · ejemplo de la plantilla</h1>
+<p class="page-notes">Qué cambia y por qué, en dos o tres frases. Datos inventados: nunca los reales (el repo es público).</p>
+
+<!-- ANTES: la pantalla tal y como está hoy (copia fiel del código SwiftUI). -->
+<template id="antes">
+  <div class="today-header">
+    <div><div class="date">Domingo, 6 de diciembre</div><div class="updated">Actualizado hace un momento</div></div>
+    <div class="buttons">
+      <div class="circle-btn on-card"><i class="ph-fill ph-gear-six"></i></div>
+      <div class="circle-btn"><i class="ph-fill ph-sun if-light"></i><i class="ph-fill ph-moon if-dark"></i></div>
+      <div class="avatar"></div>
+    </div>
+  </div>
+
+  <div class="week">
+    <div class="week-nav">
+      <div class="circle-btn"><i class="ph-bold ph-caret-left"></i></div>
+      <div class="label"><b>Esta semana</b><span>30 nov – 6 dic</span></div>
+      <div class="circle-btn"><i class="ph-bold ph-caret-right"></i></div>
+    </div>
+    <div class="week-days">
+      <div class="day"><span class="wd">Lu</span><span class="n">30</span><span class="dot">·</span></div>
+      <div class="day"><span class="wd">Ma</span><span class="n">1</span><span class="dot">·</span></div>
+      <div class="day"><span class="wd">Mi</span><span class="n">2</span><span class="dot">·</span></div>
+      <div class="day"><span class="wd">Ju</span><span class="n">3</span><span class="dot">·</span></div>
+      <div class="day"><span class="wd">Vi</span><span class="n">4</span><span class="dot">·</span></div>
+      <div class="day"><span class="wd">Sá</span><span class="n">5</span><span class="dot">·</span></div>
+      <div class="day selected"><span class="wd">Do</span><span class="n">6</span><span class="dot">·</span></div>
+    </div>
+  </div>
+
+  <div class="card energy-card">
+    <i class="ph-bold ph-caret-right chev"></i>
+    <div class="left">
+      <div class="ring" data-ring="0.45">
+        <div class="center"><span class="big">1.120</span><span class="small">de 2500 kcal</span></div>
+      </div>
+      <span class="pill">1380 restantes</span>
+    </div>
+    <div class="macros">
+      <div class="head">MACROS</div>
+      <div class="macro" style="--c: var(--protein)"><div class="line"><span><i></i>Proteína</span><span>62/130 g</span></div><div class="progress"><span style="width:48%"></span></div></div>
+      <div class="macro" style="--c: var(--carbs)"><div class="line"><span><i></i>Carbos</span><span>140/320 g</span></div><div class="progress"><span style="width:44%"></span></div></div>
+      <div class="macro" style="--c: var(--fat)"><div class="line"><span><i></i>Grasas</span><span>35/75 g</span></div><div class="progress"><span style="width:47%"></span></div></div>
+      <div class="macro" style="--c: var(--brand)"><div class="line"><span><i></i>Fibra</span><span>14/35 g</span></div><div class="progress"><span style="width:40%"></span></div></div>
+    </div>
+  </div>
+
+  <div class="row2">
+    <div class="tile action"><div class="icon-box"><i class="ph-fill ph-fork-knife"></i></div>
+      <div class="text"><div class="title">Comida</div><div class="subtitle">Añadir</div></div></div>
+    <div class="tile action"><div class="icon-box"><i class="ph-fill ph-pill"></i></div>
+      <div class="text"><div class="title">Suplementos</div><div class="subtitle">2 de 6</div></div>
+      <i class="ph-bold ph-caret-down" style="font-size:13px;color:var(--muted-fg)"></i></div>
+  </div>
+
+  <div class="section-header">Comidas</div>
+  <div class="dashed-box"><div class="title">Sin comidas registradas</div><div class="subtitle">Toca para añadir la primera</div></div>
+</template>
+
+<!-- DESPUÉS: la propuesta. Marca con class="new" lo que cambia. -->
+<template id="despues">
+  <!-- Copia aquí el "antes" y aplica los cambios. -->
+</template>
+
+<!-- Pestaña activa: food | training | sleep | skin | settings. Con data-tabbar="none" no se pinta (hojas, pantallas de detalle). -->
+<div id="config" data-tab="food" data-tabbar="show" data-coach="show"></div>
+
+<div class="grid" id="grid"></div>
+
+<script>
+const TABS = [["food","ph-fill ph-fork-knife","Alimentación"],["training","ph-fill ph-barbell","Entreno"],["sleep","ph-fill ph-bed","Sueño"],["skin","ph-bold ph-smiley","Piel"],["settings","ph-fill ph-gear-six","Ajustes"]];
+const cfg = document.getElementById("config").dataset;
+
+function phone(templateId, theme) {
+  const tpl = document.getElementById(templateId);
+  if (!tpl || !tpl.content.textContent.trim() && !tpl.content.querySelector("*:not(template)")) return null;
+  const el = document.createElement("div");
+  el.className = `phone ${theme}` + (templateId === "despues" ? " show-changes" : "");
+  el.innerHTML = `<div class="screen"><div class="screen-bg"></div><div class="content"></div></div>
+    <div class="status-bar"><span>9:41</span><span class="icons"><i class="ph-fill ph-cell-signal-full"></i><i class="ph-bold ph-wifi-high"></i><span class="battery"></span></span></div>`;
+  el.querySelector(".content").append(tpl.content.cloneNode(true));
+  el.querySelectorAll(theme === "light" ? ".if-dark" : ".if-light").forEach(n => n.remove());
+  if (cfg.coach !== "hide") el.insertAdjacentHTML("beforeend",
+    `<div class="coach-fab"><i class="ph-fill ph-chat-circle"></i></div>`);
+  if (cfg.tabbar !== "none") el.insertAdjacentHTML("beforeend",
+    `<div class="tabbar">${TABS.map(([id, icon, label]) =>
+      `<div class="tab${id === cfg.tab ? " selected" : ""}"><i class="${icon}"></i>${label}</div>`).join("")}</div>`);
+  return el;
+}
+
+// Anillo de energía (EnergyRing): 128 pt, trazo 12, degradado kcal → brand.
+function drawRings(root) {
+  root.querySelectorAll("[data-ring]").forEach((ring, i) => {
+    const f = Math.max(0, Math.min(1, parseFloat(ring.dataset.ring))), r = 64, c = 2 * Math.PI * r;
+    ring.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 128 128">
+      <defs><linearGradient id="rg${i}${Math.random().toString(36).slice(2,6)}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--kcal)"/><stop offset="1" stop-color="var(--brand)"/></linearGradient></defs>
+      <circle cx="64" cy="64" r="${r}" fill="none" stroke="var(--muted)" stroke-width="12"/>
+      <circle cx="64" cy="64" r="${r}" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="${f * c} ${c}" ${f > 0 ? "" : 'visibility="hidden"'}/></svg>`);
+    const svg = ring.querySelector("svg"), id = svg.querySelector("linearGradient").id;
+    svg.lastElementChild.setAttribute("stroke", `url(#${id})`);
+  });
+}
+
+// .lineLimit(1).minimumScaleFactor(x): encoge el texto hasta que cabe, como SwiftUI.
+function fitText(root) {
+  root.querySelectorAll(".tile .title, [data-min-scale]").forEach(el => {
+    const size = parseFloat(getComputedStyle(el).fontSize), min = size * parseFloat(el.dataset.minScale || 0.65);
+    for (let f = size; el.scrollWidth > el.clientWidth && f > min; f -= 0.25) el.style.fontSize = f + "px";
+  });
+}
+
+// Anillo de puntuación: tres tramos (duración 50, horario 30, despertares 20) con hueco entre ellos.
+function drawScores(root) {
+  root.querySelectorAll("[data-score]").forEach(el => {
+    const parts = el.dataset.score.split(",").map(p => p.split("/").map(Number));
+    const colors = ["var(--core)", "var(--rem)", "var(--awake)"], r = 58, c = 2 * Math.PI * r, gap = 0.012 * c;
+    let offset = 0, svg = "";
+    parts.forEach(([got, max], i) => {
+      const len = max / 100 * c - gap, fill = got / max * len;
+      const rot = -90 + offset / c * 360;
+      svg += `<circle cx="64" cy="64" r="${r}" fill="none" stroke="var(--muted)" stroke-width="12" stroke-dasharray="${len} ${c}" transform="rotate(${rot} 64 64)"/>`;
+      svg += `<circle cx="64" cy="64" r="${r}" fill="none" stroke="${colors[i]}" stroke-width="12" stroke-dasharray="${fill} ${c}" transform="rotate(${rot} 64 64)"/>`;
+      offset += max / 100 * c;
+    });
+    el.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 128 128">${svg}</svg>`);
+  });
+}
+
+// Hipnograma: cada tramo en su fila (despierto arriba, profundo abajo), como en Salud.
+function drawHypno(root) {
+  root.querySelectorAll("[data-hypno]").forEach(el => {
+    const segs = el.dataset.hypno.split(",").map(s => { const [k, m] = s.split(" "); return [k, +m]; });
+    const total = segs.reduce((a, s) => a + s[1], 0), W = 330, rowH = 24, rows = { awake: 0, rem: 1, core: 2, deep: 3 };
+    let x = 0, out = "";
+    for (let i = 0; i < 4; i++) out += `<line x1="0" x2="${W}" y1="${i * rowH + rowH / 2}" y2="${i * rowH + rowH / 2}" stroke="var(--hairline)" stroke-width="1"/>`;
+    segs.forEach(([k, m]) => {
+      const w = m / total * W, y = rows[k] * rowH + 4;
+      out += `<rect x="${x + 0.5}" y="${y}" width="${Math.max(w - 1, 1.5)}" height="${rowH - 8}" rx="3" fill="var(--${k})"/>`;
+      x += w;
+    });
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${4 * rowH}" preserveAspectRatio="none">${out}</svg>`;
+  });
+}
+
+// Barras de 14 noches con la franja de 7 a 9 h.
+function drawTrend(root) {
+  root.querySelectorAll("[data-trend]").forEach(el => {
+    const v = el.dataset.trend.split(",").map(Number), W = 330, H = 120, max = 600, n = v.length, bw = W / n;
+    const y = m => H - m / max * H;
+    let out = `<rect x="0" y="${y(540)}" width="${W}" height="${y(420) - y(540)}" fill="var(--protein)" opacity=".10" rx="4"/>`;
+    out += `<line x1="0" x2="${W}" y1="${y(420)}" y2="${y(420)}" stroke="var(--protein)" stroke-dasharray="3 3" opacity=".6"/>`;
+    v.forEach((m, i) => {
+      const col = i === n - 1 ? "var(--brand)" : m < 420 ? "var(--carbs)" : "var(--core)";
+      out += `<rect x="${i * bw + 4}" y="${y(m)}" width="${bw - 8}" height="${H - y(m)}" rx="4" fill="${col}"/>`;
+    });
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${out}</svg>`;
+  });
+}
+
+const grid = document.getElementById("grid");
+for (const [id, label] of [["antes","Antes"],["despues","Después"]]) {
+  for (const theme of ["light","dark"]) {
+    const p = phone(id, theme);
+    if (!p) continue;
+    const col = document.createElement("div");
+    col.innerHTML = `<div class="col-label">${label} · ${theme === "light" ? "claro" : "oscuro"}</div>`;
+    col.append(p); grid.append(col); drawRings(p); drawScores(p); drawHypno(p); drawTrend(p); document.fonts.ready.then(() => fitText(p));
+  }
+}
+</script>
+</body>
+</html>

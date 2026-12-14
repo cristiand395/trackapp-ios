@@ -22,7 +22,7 @@ enum MealSlot: String, CaseIterable {
         }
     }
 
-    /// Hora habitual del usuario (gimnasio de lunes a viernes a las 19:30).
+    /// Horario por defecto (gimnasio de lunes a viernes a las 19:30).
     var defaultTime: String {
         switch self {
         case .desayuno: "07:30"
