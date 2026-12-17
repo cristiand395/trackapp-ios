@@ -6,7 +6,9 @@
 //  - manda las rutinas guardadas con el objetivo de hoy de cada ejercicio
 //    (applicationContext: el reloj se queda la última copia y entrena sin iPhone);
 //  - recibe las sesiones hechas en el reloj (transferUserInfo: el sistema las
-//    guarda en cola hasta que el iPhone las recoge) y las guarda como entrenos.
+//    guarda en cola hasta que el iPhone las recoge) y las guarda como entrenos;
+//  - compara el build del reloj con el que lleva dentro la app del iPhone y
+//    avisa si el reloj quedó desactualizado (tools/watch-stamp.sh).
 //
 
 import CryptoKit
@@ -24,6 +26,19 @@ final class WatchLink: NSObject {
     /// Reloj emparejado y con TrackApp instalada.
     var watchReady: Bool { watchProblem == nil }
 
+    /// Build que mandó el reloj la última vez que se abrió TrackApp en él.
+    private(set) var reportedWatchBuild = UserDefaults.standard.string(forKey: WatchLink.reportedBuildKey)
+    /// El reloj tiene otro código que el que va dentro de esta app del iPhone.
+    var watchOutdated: Bool {
+        watchReady && WatchMessage.watchIsOutdated(expected: Self.expectedWatchBuild, reported: reportedWatchBuild)
+    }
+
+    /// Build de la app del reloj que va dentro de la del iPhone (la que debería tener el reloj).
+    static let expectedWatchBuild: String? = {
+        let embedded = Bundle(url: Bundle.main.bundleURL.appending(path: "Watch/TrackAppWatch.app"))
+        return (embedded ?? Bundle.main).object(forInfoDictionaryKey: "CFBundleVersion") as? String
+    }()
+
     @ObservationIgnored private var context: ModelContext?
     @ObservationIgnored private var settings: AppSettings?
     @ObservationIgnored private var publishTask: Task<Void, Never>?
@@ -31,6 +46,7 @@ final class WatchLink: NSObject {
 
     private static let pendingKey = "watch.pendingResults"
     private static let importedKey = "watch.importedResults"
+    private static let reportedBuildKey = "watch.reportedBuild"
 
     /// Pronto al arrancar (AppDelegate): así el sistema entrega lo que esperaba en cola.
     func activate() {
@@ -179,6 +195,15 @@ final class WatchLink: NSObject {
         }
     }
 
+    // MARK: Versión del reloj
+
+    /// Guarda el build que mandó el reloj (el sistema conserva el último hasta que mande otro).
+    fileprivate func receive(watchBuild: String?) {
+        guard let watchBuild, watchBuild != reportedWatchBuild else { return }
+        reportedWatchBuild = watchBuild
+        UserDefaults.standard.set(watchBuild, forKey: Self.reportedBuildKey)
+    }
+
     // MARK: Sesiones que llegan del reloj
 
     private func enqueue(_ data: Data) {
@@ -259,7 +284,16 @@ final class WatchLink: NSObject {
 extension WatchLink: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState,
                              error: Error?) {
-        Task { @MainActor in self.publish() }
+        let build = session.receivedApplicationContext[WatchMessage.buildKey] as? String
+        Task { @MainActor in
+            self.receive(watchBuild: build)
+            self.publish()
+        }
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+        let build = applicationContext[WatchMessage.buildKey] as? String
+        Task { @MainActor in self.receive(watchBuild: build) }
     }
 
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}

@@ -31,6 +31,7 @@ struct TrainingView: View {
                 header
                 PlacePickerChip()
                 DeloadCard(workouts: workouts)
+                WatchOutdatedCard()
 
                 PendingWorkoutRows { draft = $0 }
 

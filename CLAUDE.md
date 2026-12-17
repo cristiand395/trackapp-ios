@@ -62,7 +62,7 @@ Cuándo: el del área que toques, siempre; todos antes de un commit que toque `D
 - `Shared/`: código común al iPhone y al reloj (rutinas guardadas, 1RM).
 - `TrackAppWatch/`: app del Apple Watch.
 - `Tests/`: un `*Regression.swift` por cada `verify-*.sh`.
-- `tools/`: `pull-data.sh`, `replay-goal.sh` (con `replay/`), `verify-migration.sh`, `install-watch.sh`.
+- `tools/`: `pull-data.sh`, `replay-goal.sh` (con `replay/`), `verify-migration.sh`, `install-watch.sh`, `watch-stamp.sh`.
 - `previews/`: mockups HTML aprobados de features con interfaz (skill `previsualizacion`), con datos inventados.
 - `ExerciseMediaSource/`: fuentes de Blender y el pipeline en Python para generar los vídeos de ejercicios.
 
@@ -111,6 +111,7 @@ Herramientas:
 - `tools/replay-goal.sh [export.json] [semanas]`: reproduce el motor de objetivo cada lunes con el histórico real, compilando el código de `Domain/` tal cual. Úsalo antes y después de tocar el motor para ver el efecto con sus números.
 - `./verify-goal-math.sh` y `./verify-body-trends.sh`: tests de regresión del motor de objetivo y de la composición/pesaje semanal (datos sintéticos, sin datos reales).
 - `tools/install-watch.sh`: compila e instala la app del Apple Watch (`TrackAppWatch/`, rutinas guardadas con superseries; el código común está en `Shared/`). Va dentro de la app del iPhone (si no, el iPhone no la reconoce y no le manda las rutinas); `reinstall.sh` la llama al final para instalarla también directamente en el reloj, sin fallar si no está disponible.
+- `tools/watch-stamp.sh`: número de build de las dos apps, sacado de la huella del código del reloj (`Shared/` y `TrackAppWatch/`). `reinstall.sh` e `install-watch.sh` lo pasan como `CURRENT_PROJECT_VERSION`; el reloj lo manda al iPhone al abrirse y Entreno muestra «El reloj no está al día» si no coincide con el de la app del reloj que va dentro del iPhone. Compilar desde Xcode deja el build en `1` (sin huella): con el iPhone así, no se avisa.
 - Probar en el simulador sin tocar Supabase: `SIMCTL_CHILD_TRACKAPP_OFFLINE=1 xcrun simctl launch booted dev.cristiandavila.track.TrackApp-IOS` (sin cliente no sube ni baja nada).
 - `tools/verify-migration.sh`: compila para el simulador, abre la app con la última base real y comprueba que no aparta el almacén ni pierde filas. **Ejecútalo antes de instalar en el iPhone cualquier cambio en `Models/`** (un fallo de migración aparta el almacén en el iPhone). Deja el almacén del simulador como estaba.
 

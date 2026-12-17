@@ -5,7 +5,8 @@
 //  Rutinas que manda el iPhone (con el objetivo de hoy) y envío de las sesiones
 //  hechas. Se guarda la última copia: se entrena aunque el iPhone no esté cerca.
 //  Las sesiones van con transferUserInfo: el sistema las guarda en cola hasta
-//  que el iPhone las recoge.
+//  que el iPhone las recoge. Al arrancar manda su número de build: el iPhone
+//  avisa si no es el de la app del reloj que lleva dentro.
 //
 
 import Foundation
@@ -84,6 +85,10 @@ final class WatchStore: NSObject {
 extension WatchStore: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState,
                              error: Error?) {
+        if activationState == .activated {
+            let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? WatchMessage.unstampedBuild
+            try? session.updateApplicationContext([WatchMessage.buildKey: build])
+        }
         let context = session.receivedApplicationContext
         let data = context[WatchMessage.routinesKey] as? Data
         let rest = context[WatchMessage.defaultRestKey] as? Int
