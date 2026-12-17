@@ -413,6 +413,7 @@ struct TrainingEngineRegression {
         require(RepMax.nearest(76.5, grid: [70, 72.5, 75, 77.5, 80]) == 77.5 && RepMax.nearest(76.4, grid: nil) == 76.5,
                 "peso montable más cercano")
         require(RepMax.percent(of: 76.5, oneRM: 90) == 85, "76,5 de 90 = 85 %")
+        require(RepMax.percents == [100, 95, 90, 85, 80, 75, 70, 65, 60, 55, 50, 45, 40], "Tabla del 100 al 40 % de 5 en 5")
         let rmNow = t0.addingTimeInterval(100 * day)
         func s(_ d: Double, _ sets: [(Double, Int)], test: Bool = false) -> P.Session {
             .init(date: t0.addingTimeInterval(d * day), sets: sets.map { .init(weightKg: $0.0, reps: $0.1) }, isTest: test)

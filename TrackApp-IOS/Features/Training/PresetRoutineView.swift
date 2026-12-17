@@ -423,11 +423,15 @@ private struct ExerciseCard: View {
 /// Series guardadas de un ejercicio del banco (de esta rutina o de cualquier sesión),
 /// agrupadas por entreno, de la más reciente a la más antigua.
 struct ExerciseHistorySheet: View {
+    let exerciseName: String
     let title: String
     @Query private var sets: [WorkoutSetEntry]
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @Environment(AppSettings.self) private var settings
 
     init(exerciseName: String, title: String) {
+        self.exerciseName = exerciseName
         self.title = title
         _sets = Query(filter: #Predicate<WorkoutSetEntry> { $0.exerciseName == exerciseName },
                       sort: \.createdAt, order: .reverse)
@@ -514,6 +518,17 @@ struct ExerciseHistorySheet: View {
                         .frame(height: 140)
                         Text("1RM estimado (Epley) de cada sesión: si sube, estás ganando fuerza aunque cambien reps y peso.")
                             .font(.body(11)).foregroundStyle(Color.mutedForeground)
+                    }
+                    if heaviest != nil, let ex = try? WorkoutDraft.exactName(exerciseName, context: context) {
+                        NavigationLink {
+                            RepMaxView(exerciseID: ex.id, name: ex.name,
+                                       grid: LoadGrid.weights(equipment: ex.equipment, exerciseID: ex.id,
+                                                              isBodyweight: ex.kind == .calistenia,
+                                                              at: settings.training.activePlace))
+                        } label: {
+                            Label("Tabla de porcentajes del RM", systemImage: "percent")
+                        }
+                        .buttonStyle(SecondaryButtonStyle())
                     }
                 }
             }
