@@ -51,7 +51,7 @@ echo "▸ Compilando (Release)…"
 build_once() {
   xcodebuild -project TrackApp-IOS.xcodeproj -scheme TrackApp-IOS \
     -destination "platform=iOS,id=$DEVICE" -configuration Release \
-    -allowProvisioningUpdates build 2>&1
+    -allowProvisioningUpdates ${TRACKAPP_TEAM:+DEVELOPMENT_TEAM=$TRACKAPP_TEAM} build 2>&1
 }
 OUT="$(build_once || true)"
 if ! echo "$OUT" | grep -q "BUILD SUCCEEDED"; then

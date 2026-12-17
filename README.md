@@ -82,6 +82,7 @@ You can also just press Run in Xcode. The script exists so the weekly renewal ca
 | Variable | Used by | Meaning |
 | --- | --- | --- |
 | `TRACKAPP_DEVICE` | `reinstall.sh`, `tools/pull-data.sh` | iPhone identifier from `xcrun devicectl list devices`. Required. |
+| `TRACKAPP_TEAM` | `reinstall.sh`, `tools/install-watch.sh` | Your signing team ID (the `OU` of your Apple Development certificate). Needed unless you set a team in Xcode. |
 | `TRACKAPP_BUNDLE` | `reinstall.sh`, `tools/*.sh` | Your bundle identifier. |
 | `TRACKAPP_DATA` | `tools/pull-data.sh`, `tools/verify-migration.sh` | Where backups go. Default `~/TrackAppData`. |
 | `TRACKAPP_SIM` | `tools/verify-migration.sh` | Simulator to test migrations on (`xcrun simctl list devices`). |
