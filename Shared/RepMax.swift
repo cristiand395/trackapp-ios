@@ -10,8 +10,8 @@
 import Foundation
 
 nonisolated enum RepMax {
-    /// Porcentajes de la tabla (como en la pizarra: 70, 85, 90, 95, 100…).
-    static let percents = [100, 95, 90, 85, 80, 75, 70, 65, 60, 55, 50]
+    /// Porcentajes de la tabla, de 5 en 5 del 100 al 40 (la pizarra pide desde un 40 %).
+    static let percents = Array(stride(from: 100, through: 40, by: -5))
 
     /// 1RM estimado de una serie.
     static func oneRM(weightKg: Double, reps: Int) -> Double? {
