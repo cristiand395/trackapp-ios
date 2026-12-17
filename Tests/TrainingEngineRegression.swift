@@ -473,6 +473,13 @@ struct TrainingEngineRegression {
         require(gBack.minutes == 13 && gBack.hasLadder && gBack.subtitle == "13 min · 1 ejercicio · Pullover",
                 "minutos de la rutina con el calentamiento")
 
+        // MARK: Versión del reloj
+        require(!WatchMessage.watchIsOutdated(expected: "86511390", reported: "86511390"), "misma huella: al día")
+        require(WatchMessage.watchIsOutdated(expected: "86511390", reported: "12345"), "otra huella: desactualizado")
+        require(WatchMessage.watchIsOutdated(expected: "86511390", reported: "1"), "reloj sin huella: de antes, avisa")
+        require(!WatchMessage.watchIsOutdated(expected: "1", reported: "12345"), "iPhone desde Xcode: no se sabe")
+        require(!WatchMessage.watchIsOutdated(expected: "86511390", reported: nil), "el reloj aún no ha dicho nada")
+
         print("OK: \(checks) comprobaciones del motor de entreno")
     }
 }

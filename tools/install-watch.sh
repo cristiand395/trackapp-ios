@@ -37,7 +37,8 @@ fi
 echo "▸ Compilando la app del reloj (Release)…"
 OUT="$(xcodebuild -project TrackApp-IOS.xcodeproj -scheme TrackAppWatch \
   -destination "platform=watchOS,id=$WATCH" -configuration Release \
-  -allowProvisioningUpdates ${TRACKAPP_TEAM:+DEVELOPMENT_TEAM=$TRACKAPP_TEAM} build 2>&1 || true)"
+  -allowProvisioningUpdates ${TRACKAPP_TEAM:+DEVELOPMENT_TEAM=$TRACKAPP_TEAM} \
+  CURRENT_PROJECT_VERSION="$(tools/watch-stamp.sh)" build 2>&1 || true)"
 echo "$OUT" | grep -E "BUILD SUCCEEDED|BUILD FAILED|error:" | tail -3
 echo "$OUT" | grep -q "BUILD SUCCEEDED" || { echo "✗ No compiló la app del reloj"; exit 1; }
 

@@ -46,12 +46,15 @@ for PROV_DIR in \
 done
 
 echo "▸ Compilando (Release)…"
+# Build = huella del código del reloj: el iPhone la compara con la del reloj y avisa si no coincide.
+STAMP="$(tools/watch-stamp.sh)"
 # Reintento: tras purgar el perfil, la 1ª compilación a veces falla mientras Xcode
 # regenera el perfil ("No profiles found"); el 2º intento ya lo encuentra.
 build_once() {
   xcodebuild -project TrackApp-IOS.xcodeproj -scheme TrackApp-IOS \
     -destination "platform=iOS,id=$DEVICE" -configuration Release \
-    -allowProvisioningUpdates ${TRACKAPP_TEAM:+DEVELOPMENT_TEAM=$TRACKAPP_TEAM} build 2>&1
+    -allowProvisioningUpdates ${TRACKAPP_TEAM:+DEVELOPMENT_TEAM=$TRACKAPP_TEAM} \
+    CURRENT_PROJECT_VERSION="$STAMP" build 2>&1
 }
 OUT="$(build_once || true)"
 if ! echo "$OUT" | grep -q "BUILD SUCCEEDED"; then

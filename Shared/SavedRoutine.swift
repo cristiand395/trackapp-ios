@@ -154,6 +154,18 @@ nonisolated enum WatchMessage {
     static let defaultRestKey = "defaultRest"
     /// userInfo del reloj: `WatchSessionResult` en JSON.
     static let resultKey = "result"
+    /// applicationContext del reloj: su número de build (huella de su código, tools/watch-stamp.sh).
+    static let buildKey = "build"
+    /// Build sin huella: compilada desde Xcode en vez de con reinstall.sh o install-watch.sh.
+    static let unstampedBuild = "1"
+
+    /// El reloj trae otro código que el que va dentro de la app del iPhone. Sin respuesta
+    /// del reloj, o con el iPhone compilado desde Xcode (sin huella), no se sabe: no se avisa.
+    /// Un reloj sin huella frente a un iPhone con ella sí avisa: es de antes o de Xcode.
+    static func watchIsOutdated(expected: String?, reported: String?) -> Bool {
+        guard let expected, let reported, expected != unstampedBuild else { return false }
+        return expected != reported
+    }
 
     /// Fechas como número (exactas al volver; ISO 8601 pierde los milisegundos).
     static func encode<T: Encodable>(_ value: T) -> Data? {
