@@ -10,6 +10,14 @@ health data never goes into this repository.
 
 The app's interface is in Spanish.
 
+## Screenshots
+
+Sample data from the simulator, not real health data.
+
+| Food | Training | Sleep | Skin |
+|---|---|---|---|
+| ![Food: today's energy ring, macros and meals](docs/screenshots/food.png) | ![Training: saved routines](docs/screenshots/training.png) | ![Sleep: nightly score and stages](docs/screenshots/sleep.png) | ![Skin: morning and evening routine](docs/screenshots/skin.png) |
+
 ## What it does
 
 - **Today**: energy ring (food vs a goal adjusted to the day's activity), macros, meals,
