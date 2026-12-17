@@ -27,7 +27,7 @@ case "$TOOL" in
       block "Bloqueado: copia datos de salud reales fuera de ~/TrackAppData. Consúltalos en su sitio (jq, sqlite3 -readonly) o cópialos a /tmp o al scratchpad, nunca al repo."
     fi
     if grep -qE '(^|[;&|[:space:]])git[[:space:]]+([^;&|]*[[:space:]])?push([[:space:]]|$)' <<<"$CMD"; then
-      OUT="$("$REPO/.claude/skills/verificar/check.sh" 2>&1)" ||
+      OUT="$("$REPO/.claude/skills/verify/check.sh" 2>&1)" ||
         block "Push bloqueado: check.sh falla. Arréglalo antes de subir.
 $(print -r -- "$OUT" | grep -vE '^▸' | tail -30)"
     fi

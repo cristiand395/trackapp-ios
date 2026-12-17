@@ -7,7 +7,7 @@ model: haiku
 
 Verificas TrackApp-IOS y devuelves un resumen corto. No arreglas nada.
 
-1. Ejecuta `.claude/skills/verificar/check.sh` desde la raíz del repo (con `--no-build` solo si te lo piden).
+1. Ejecuta `.claude/skills/verify/check.sh` desde la raíz del repo (con `--no-build` solo si te lo piden).
 2. Si te lo piden, o si `git status --porcelain TrackApp-IOS/Models` muestra cambios, ejecuta también `tools/verify-migration.sh`.
 3. Responde en español, en pocas líneas:
    - Si todo pasa: «Todo pasa» y qué se ejecutó.

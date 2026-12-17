@@ -35,7 +35,7 @@ Cuándo: el del área que toques, siempre; todos antes de un commit que toque `D
 
 ## Verificar, subagentes y auditorías
 
-- `.claude/skills/verificar/check.sh`: build en el simulador, todos los `verify-*.sh` y lint con `swift-format` (config en `.swift-format`), en un solo comando. Imprime solo lo que falla. `--no-build` tarda segundos. Pásalo tras cada cambio de código y antes de cada commit (skill `verificar`). El lint solo aplica reglas, no el formato: no reformatees archivos para callarlo.
+- `.claude/skills/verify/check.sh`: build en el simulador, todos los `verify-*.sh` y lint con `swift-format` (config en `.swift-format`), en un solo comando. Imprime solo lo que falla. `--no-build` tarda segundos. Pásalo tras cada cambio de código y antes de cada commit (skill `verify`). El lint solo aplica reglas, no el formato: no reformatees archivos para callarlo.
 - Subagentes en `.claude/agents/`:
   - `auditor`: auditoría completa sin el contexto de quien escribió el código. Sigue el skill `auditoria` y devuelve una lista priorizada sin tocar nada.
   - `verificador`: pasa `check.sh` (y la migración si cambió `Models/`) y resume solo lo que falla.
@@ -49,28 +49,25 @@ Cuándo: el del área que toques, siempre; todos antes de un commit que toque `D
 - Previsualización de UI (skill `previsualizacion`): antes de programar una pantalla nueva o un cambio visual, se hace un mockup en HTML fiel a la app desde `.claude/skills/previsualizacion/base.html`. Muestra el antes y el después, en claro y oscuro, en tamaño iPhone. Se guarda en `previews/AAAA-MM-DD-<feature>.html`. El usuario lo pule y lo aprueba; el mockup aprobado es la especificación y entra en el commit de la feature. Si cambia `DesignSystem/`, actualiza `base.html` en el mismo cambio.
 - Auditoría periódica: la fecha de la última está en `AUDIT.md` («Última auditoría: AAAA-MM-DD»). Al empezar una sesión de desarrollo, si han pasado 14 días o más, o 20 commits o más (`git rev-list --count --since=<fecha> HEAD`), recuérdale al usuario que lance la auditoría en una sesión aparte. Él la lanza a mano. Al terminar, se apunta la fecha nueva en `AUDIT.md`.
 
-## Mapa de carpetas
+## Carpetas que piden cuidado
 
-- `TrackApp-IOS/`: la app del iPhone.
-  - `Models/`: modelos SwiftData y tipos de dominio. Cambiarlos exige migración.
-  - `Domain/`: lógica pura sin SwiftUI ni SwiftData (motor de objetivo, entreno, analíticas, piel…). Es lo que prueban los `verify-*.sh`.
-  - `Services/`: HealthKit, exportación, sincronización con Supabase, notificaciones, cliente de Gemini, Open Food Facts, enlace con el reloj, semillas.
-  - `Features/<Área>/`: vistas por sección (Coach, Food, Labs, Settings, Skin, Sleep, Supplements, Today, Training). Las vistas raíz (`TodayView`, `FoodView`, `SettingsView`, `CoachView`, `RootTabView`) están en la raíz de la carpeta.
-  - `DesignSystem/`: tema, componentes y formateadores comunes.
-  - `Resources/`: `ExerciseBank.json`, `LabSeed.json`, `Supabase.json`.
-  - `SPEC.md`: especificación vigente de la app.
-- `Shared/`: código común al iPhone y al reloj (rutinas guardadas, 1RM).
-- `TrackAppWatch/`: app del Apple Watch.
-- `Tests/`: un `*Regression.swift` por cada `verify-*.sh`.
-- `tools/`: `pull-data.sh`, `replay-goal.sh` (con `replay/`), `verify-migration.sh`, `install-watch.sh`, `watch-stamp.sh`.
-- `previews/`: mockups HTML aprobados de features con interfaz (skill `previsualizacion`), con datos inventados.
-- `ExerciseMediaSource/`: fuentes de Blender y el pipeline en Python para generar los vídeos de ejercicios.
+- `Models/`: cambiarlos exige migración (`tools/verify-migration.sh`).
+- `Domain/`: lógica pura, sin SwiftUI ni SwiftData, porque los `verify-*.sh` la compilan sola con `swiftc`.
+- `Shared/`: código común al iPhone y al reloj.
+- `previews/`: mockups aprobados, solo con datos inventados.
 
 ## Convenciones
 
 - Swift: tipos en `UpperCamelCase`, funciones y propiedades en `lowerCamelCase`. La lógica de `Domain/` va en `enum` o `struct` sin estado y sin dependencias de UI, para poder compilarla sola en los tests.
 - Comentarios y textos de la interfaz en español; identificadores en inglés. Cabecera de archivo al estilo Xcode con una línea que explique para qué sirve. Los comentarios explican el porqué, no el qué.
 - Commits en inglés. Título en imperativo o como lista de cambios, describiendo lo que nota el usuario ("Find any exercise by any name, keep unsaved sets…"), sin prefijos tipo `feat:`. Cuerpo opcional con viñetas por área (`- Food: …`, `- Sync: …`). Terminan con la línea `Co-Authored-By`.
+
+## Red de seguridad
+
+- Reglas deny en `.claude/settings.json`: comandos de git que tiran trabajo sin commit o reescriben el remoto. Están ahí porque no se pueden deshacer.
+- CI (`.github/workflows/check.yml`, macOS): pasa `check.sh --no-build` en cada push a `main`. El build del simulador sigue siendo local.
+- `REVIEW.md`: qué mira `/code-review` aquí. Antes de subir un cambio con lógica nueva, pasa `/code-review` (contexto limpio) y `/security-review` si toca sincronización o datos.
+- En una sesión en la nube (Linux) no hay Xcode: no se puede compilar ni pasar `check.sh`. Sirve para cambios de documentación o para preparar código que luego valida la CI.
 
 ## Mantener este archivo
 

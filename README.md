@@ -201,7 +201,7 @@ The repository is set up for [Claude Code](https://claude.com/claude-code):
   pull the latest commits at session start and remind you of unpushed commits.
 - `.claude/agents/`: an `auditor` that reviews the code without the author's context, and a
   `verificador` that runs the checks and reports only failures.
-- `.claude/skills/`: `verificar` (build, every `verify-*.sh` and lint in one command),
+- `.claude/skills/`: `verify` (build, every `verify-*.sh` and lint in one command),
   `previsualizacion` (an HTML mockup faithful to the app, approved before coding a screen) and
   `auditoria` (the full audit procedure).
 
@@ -220,7 +220,7 @@ Each `verify-*.sh` compiles the code it tests from `Domain/` with `swiftc` toget
 for s in verify-*.sh; do ./$s || { echo "FAILS: $s"; break; }; done
 ```
 
-`.claude/skills/verificar/check.sh` adds the simulator build and the lint.
+`.claude/skills/verify/check.sh` adds the simulator build and the lint.
 
 ## Privacy
 

@@ -1,4 +1,17 @@
 {
+  "permissions": {
+    "deny": [
+      "Bash(git * --hard*)",
+      "Bash(git clean *)",
+      "Bash(git restore *)",
+      "Bash(git checkout -- *)",
+      "Bash(git stash drop *)",
+      "Bash(git push --force*)",
+      "Bash(git push -f *)",
+      "Bash(gh repo delete *)",
+      "Bash(gh release delete *)"
+    ]
+  },
   "hooks": {
     "PreToolUse": [
       {

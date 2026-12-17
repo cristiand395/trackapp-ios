@@ -11,7 +11,7 @@ cd "$REPO"
 [[ "$(jq -r '.stop_hook_active // false' <<<"$INPUT")" == "true" ]] && exit 0
 [[ -n "$(git status --porcelain -- '*.swift' '*.json' 'verify-*.sh')" ]] || exit 0
 
-OUT="$(.claude/skills/verificar/check.sh --no-build 2>&1)" && exit 0
+OUT="$(.claude/skills/verify/check.sh --no-build 2>&1)" && exit 0
 echo "La verificación falla con los cambios sin commit (check.sh --no-build):
 $(print -r -- "$OUT" | grep -vE '^▸' | tail -30)" >&2
 exit 2

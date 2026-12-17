@@ -1,6 +1,6 @@
 ---
-name: verificar
-description: Comprueba TrackApp tras un cambio de código con un solo comando (build en el simulador, los verify-*.sh y lint con swift-format). Úsalo después de cada cambio en Swift, antes de un commit o un push, o cuando el usuario diga "verifica", "¿pasa todo?" o "/verificar".
+name: verify
+description: Comprueba TrackApp tras un cambio de código con un solo comando (build en el simulador, los verify-*.sh y lint con swift-format). Úsalo después de cada cambio en Swift, antes de un commit o un push, o cuando el usuario diga "verifica", "¿pasa todo?" o "/verify".
 ---
 
 # Verificar
@@ -8,7 +8,7 @@ description: Comprueba TrackApp tras un cambio de código con un solo comando (b
 Ejecuta desde la raíz del repo:
 
 ```bash
-.claude/skills/verificar/check.sh
+.claude/skills/verify/check.sh
 ```
 
 - Hace, en orden: build para el simulador (iPhone 18 Pro, iOS 27; otro con `TRACKAPP_SIM=<UDID>`), todos los `verify-*.sh` y lint con `swift-format` usando `.swift-format`.

@@ -1,8 +1,8 @@
 #!/bin/zsh
 # Verificación completa en un solo comando: build, tests de regresión y lint.
 # Imprime solo lo que falla y termina con código distinto de 0 si algo falla.
-#   .claude/skills/verificar/check.sh            # todo
-#   .claude/skills/verificar/check.sh --no-build # tests y lint (segundos)
+#   .claude/skills/verify/check.sh            # todo
+#   .claude/skills/verify/check.sh --no-build # tests y lint (segundos)
 set -uo pipefail
 cd "$(dirname "$0")/../../.."
 

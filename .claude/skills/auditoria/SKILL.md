@@ -17,7 +17,7 @@ La auditoría no toca código ni datos: solo lee, ejecuta los scripts de verific
 
 ## 2. Verificación objetiva
 
-1. `.claude/skills/verificar/check.sh` (build, los `verify-*.sh` y lint).
+1. `.claude/skills/verify/check.sh` (build, los `verify-*.sh` y lint).
 2. Si cambió algo de `TrackApp-IOS/Models/` y existe `~/TrackAppData/latest/trackapp.sqlite`: `tools/verify-migration.sh`.
 3. Si cambió algo del motor de objetivo en `Domain/`: `tools/replay-goal.sh` y compara con lo que dice el último `export.json` (`jq '.engine'`). Solo lectura: no copies números de salud al informe más allá de lo necesario para explicar un fallo.
 

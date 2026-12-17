@@ -1,0 +1,17 @@
+# Runs the regression tests and lint on every push and PR, wherever the change came from
+# (local session, cloud session or hand edit). The simulator build stays local in check.sh.
+name: check
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests and lint
+        run: .claude/skills/verify/check.sh --no-build
