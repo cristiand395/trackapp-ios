@@ -309,11 +309,12 @@ struct Tempo: Codable, Equatable, Hashable {
     func timeUnderTension(reps: Int) -> Int { max(0, reps) * secondsPerRep }
 
     /// "3-1-X-0"
+    /// Tipos explícitos y sin cierre: la versión con enumerated() y map hacía que el
+    /// compilador de la CI se rindiera al inferir el tipo.
     var notation: String {
-        [eccentric, pauseBottom, concentric, pauseTop]
-            .enumerated()
-            .map { $0.offset == 2 && $0.element == 0 ? "X" : String($0.element) }
-            .joined(separator: "-")
+        let concentricText: String = concentric == 0 ? "X" : String(concentric)
+        let parts: [String] = [String(eccentric), String(pauseBottom), concentricText, String(pauseTop)]
+        return parts.joined(separator: "-")
     }
 
     /// Acepta "3-1-1-0", "3110", "3/1/X/0", "3 1 x 0". Nil si no son 4 valores válidos.
