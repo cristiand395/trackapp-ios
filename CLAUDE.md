@@ -73,6 +73,10 @@ Cuándo: el del área que toques, siempre; todos antes de un commit que toque `D
 
 Cuando en una sesión salga una mejora del flujo de trabajo (un comando, una convención o un error que conviene evitar), actualiza este `CLAUDE.md` en la misma sesión, para que sirva de base en los siguientes desarrollos.
 
+Cada dos semanas, con la auditoría, pasa el skill `aprender`: saca de las sesiones los fallos que se repiten y los convierte en tests, reglas de `guard.sh` o líneas de este archivo.
+
+Salidas para Claude (hooks, `check.sh`, scripts): solo lo que falla, recortado (las últimas líneas o los `error:`), nunca la salida entera. Así el contexto no se llena de ruido.
+
 ## Supabase
 
 Proyecto propio: URL y clave publicable en `TrackApp-IOS/Resources/Supabase.json` (fuera del repo; copia `Supabase.example.json`). La app sincroniza con él en los dos sentidos (`Services/CloudSync.swift`, con el plan en `Domain/SyncPlan.swift`).
