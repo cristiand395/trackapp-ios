@@ -109,6 +109,15 @@ want a nudge instead, create a weekly personal automation in the Shortcuts app (
 that shows "Re-sign TrackApp" the day before, or one on the Mac that runs
 `/PATH/TO/TrackApp-IOS/resign-auto.sh` with a *Run Shell Script* action.
 
+### Tip: updating the Apple Watch too
+
+Xcode copies the Watch app over a live connection, and the watch drops it when the screen
+goes to sleep, so the install fails if the watch is asleep. Before running `reinstall.sh`
+(or `tools/install-watch.sh`), unlock the watch, keep it near the Mac and **turn on the
+flashlight** from Control Center: while it is on, the screen stays awake. Turn it off when
+the script prints "✓ Reloj listo." If the watch still missed an update, the iPhone shows
+"El reloj no está al día" in Training until the watch has the same build.
+
 ## Fill it with your data
 
 The app starts with generic examples you edit or delete in the app:
