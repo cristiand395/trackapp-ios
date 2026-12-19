@@ -351,6 +351,10 @@ struct TrainingEngineRegression {
         let autoRun = RunModel(routine: SavedRoutine(name: "Abdomen", items: [autoItem]), defaultRest: 90)
         let firstAuto = autoRun.autoUntil.map { $0.timeIntervalSinceNow } ?? 0
         require(autoRun.reps == 3 && firstAuto > 8 && firstAuto <= 9, "escalera automática: 3 reps en 9 s")
+        autoRun.reps = 7
+        let longer = autoRun.autoUntil.map { $0.timeIntervalSinceNow } ?? 0
+        require(longer > 20 && longer <= 21, "la corona cambia las reps: la cuenta atrás se ajusta (7 reps, 21 s)")
+        autoRun.reps = 3
         autoRun.completeSet()
         require(autoRun.autoUntil == nil && autoRun.results.map(\.reps) == [3], "tramo apuntado: sin cuenta atrás en el descanso")
         if case let .rest(_, t) = autoRun.phase { require(t == 15, "escalera automática: 15 s entre tramos") } else { require(false, "descanso tras el tramo") }
