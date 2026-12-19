@@ -84,9 +84,9 @@ struct GuidedRoutine: Codable, Identifiable, Equatable, Sendable {
         var maxKg: Double?
         /// Descanso entre series; nil = el habitual del método.
         var restSeconds: Int?
-        /// Escalera seguida: los tramos sin descanso entre ellos (se marca la escalera entera de una vez).
-        /// Opcional para leer las rutinas guardadas antes.
-        var ladderNoRest: Bool?
+        /// Escalera automática en el reloj: cada tramo se da por hecho solo al acabar su tiempo,
+        /// sin tocar «Hecho». Opcional para leer las rutinas guardadas antes.
+        var ladderAuto: Bool?
         var why: String?
         var swap: String?
     }
@@ -111,9 +111,6 @@ extension GuidedRoutine.Item {
     /// Series que se marcan una a una: en escalera, cada tramo es una.
     var sets: Int { method == .ladder ? max(1, rounds) * SetMethods.ladderPattern.count : max(1, rounds) }
 
-    /// Escalera con los tramos seguidos, sin descanso entre ellos.
-    var isNonStopLadder: Bool { method == .ladder && ladderNoRest == true }
-
     /// Descanso tras cada serie.
     func rest(warmup: Bool) -> Int {
         if method == .ladder { return 15 }
@@ -127,9 +124,7 @@ extension GuidedRoutine.Item {
         let side = perSide ? " por \(sideName)" : ""
         let n = max(1, rounds)
         switch method {
-        case .ladder:
-            let seguida = ladderNoRest == true ? (n == 1 ? " seguida" : " seguidas") : ""
-            return "\(n) escalera\(n == 1 ? "" : "s")\(seguida): 3-4-5-6-7" + (perSide ? side : " reps")
+        case .ladder: return "\(n) escalera\(n == 1 ? "" : "s"): 3-4-5-6-7" + (perSide ? side : " reps")
         case .sets: return "\(n) × \(range)" + side
         case .time: return "\(n) × \(range) s" + side
         }
@@ -144,8 +139,7 @@ extension GuidedRoutine.Item {
         switch method {
         case .ladder:
             let reps = SetMethods.ladderPattern.reduce(0, +)
-            let between = ladderNoRest == true ? 0 : 15
-            return reps * 3 * sides * n + (SetMethods.ladderPattern.count - 1) * between * n + 150 * (n - 1) + 60
+            return reps * 3 * sides * n + (SetMethods.ladderPattern.count - 1) * 15 * n + 150 * (n - 1) + 60
         case .sets:
             return mid * 3 * sides * n + rest(warmup: warmup) * (n - 1) + 60
         case .time:

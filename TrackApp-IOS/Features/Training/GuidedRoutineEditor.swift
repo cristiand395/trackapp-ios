@@ -207,7 +207,7 @@ struct GuidedRoutineEditor: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(item.name).font(.body(15, weight: .semibold)).foregroundStyle(Color.appForeground)
                             Text(([warmup ? nil : item.zone, item.method == .ladder
-                                   ? "Escalera \(item.rounds) × 3-7" + (item.isNonStopLadder ? " seguida" : "") + (item.perSide ? " por \(item.sideName)" : "") : item.dose,
+                                   ? "Escalera \(item.rounds) × 3-7" + (item.perSide ? " por \(item.sideName)" : "") : item.dose,
                                    item.load == .none ? nil : item.load.label]
                                     .compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · "))
                                 .font(.body(12)).foregroundStyle(Color.mutedForeground)
@@ -458,13 +458,16 @@ struct GuidedItemSheet: View {
                     Text("×\(item.rounds)").font(.body(12)).foregroundStyle(Color.mutedForeground)
                 }
                 .frame(height: 46, alignment: .bottom)
-                Text("\(item.isNonStopLadder ? "Tramos seguidos" : "15 s entre tramos") · 2,5 min entre escaleras · peso de \(item.range) reps.")
+                Text("15 s entre tramos · 2,5 min entre escaleras · peso de \(item.range) reps.")
                     .font(.body(12)).foregroundStyle(Color.mutedForeground)
-                // Sin descanso entre tramos: en el reloj y en la app se marca la escalera entera de una vez.
-                Toggle("Sin descanso entre tramos",
-                       isOn: Binding(get: { item.ladderNoRest == true }, set: { item.ladderNoRest = $0 ? true : nil }))
-                    .font(.body(15, weight: .medium))
-                    .tint(Color.brand)
+                Toggle(isOn: Binding(get: { item.ladderAuto == true }, set: { item.ladderAuto = $0 ? true : nil })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Automática en el reloj").font(.body(15, weight: .medium))
+                        Text("Cada tramo se da por hecho solo (3 s por rep) y sigue el descanso, sin tocar «Hecho».")
+                            .font(.body(12)).foregroundStyle(Color.mutedForeground)
+                    }
+                }
+                .tint(Color.brand)
             }
         }
     }

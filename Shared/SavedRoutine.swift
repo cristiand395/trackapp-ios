@@ -63,9 +63,9 @@ nonisolated struct SavedRoutine: Codable, Identifiable, Equatable, Sendable {
         var reps: [Int]?
         /// Escalera: descanso tras cada serie de trabajo (corto entre tramos, largo entre escaleras).
         var rests: [Int]?
-        /// Escalera seguida: cada serie es una escalera entera sin descanso entre tramos, y
-        /// estas son las reps de cada tramo (3-4-5-6-7). Al apuntarla se guarda tramo a tramo.
-        var tramos: [Int]?
+        /// Escalera automática: cada serie se da por hecha sola a los reps × estos segundos,
+        /// sin tocar «Hecho» (los descansos siguen igual). nil = se marca a mano.
+        var autoRepSeconds: Int?
 
         /// La serie con más peso (a igual peso, más reps o segundos).
         struct Best: Codable, Equatable, Sendable {
@@ -144,25 +144,6 @@ nonisolated enum RoutineRun {
             let after = rests.flatMap { work >= 0 && work < $0.count ? $0[work] : nil } ?? rest
             if r < block.rounds - 1 { out.append(.rest(seconds: after)) }
         }
-        return out
-    }
-}
-
-// MARK: - Escalera seguida
-
-/// Reparte las reps de una escalera hecha de un tirón entre sus tramos, en orden:
-/// cada tramo se llena antes de pasar al siguiente (si no sale entera, fallan los
-/// últimos) y lo que sobre va al último. Así el historial sigue tramo a tramo.
-nonisolated enum LadderSplit {
-    static func split(_ total: Int, into tramos: [Int]) -> [Int] {
-        guard !tramos.isEmpty else { return [] }
-        var left = max(0, total)
-        var out = tramos.map { t -> Int in
-            let n = min(max(0, t), left)
-            left -= n
-            return n
-        }
-        out[out.count - 1] += left
         return out
     }
 }

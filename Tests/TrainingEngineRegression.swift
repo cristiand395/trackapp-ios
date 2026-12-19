@@ -344,28 +344,21 @@ struct TrainingEngineRegression {
         let ladderRests = RoutineRun.steps(SavedRoutine(name: "x", items: [ladderItem]).blocks[0], defaultRest: 90)
             .compactMap { if case let .rest(s) = $0 { s } else { nil } }
         require(ladderRests == [15, 15, 15, 15, 150, 15, 15, 15, 15], "escalera: tramos de 15 s y 150 s entre escaleras")
-        // Escalera seguida: una serie por escalera, apuntada tramo a tramo.
-        require(LadderSplit.split(25, into: [3, 4, 5, 6, 7]) == [3, 4, 5, 6, 7], "escalera seguida entera: cada tramo con sus reps")
-        require(LadderSplit.split(20, into: [3, 4, 5, 6, 7]) == [3, 4, 5, 6, 2], "escalera seguida a medias: fallan los últimos tramos")
-        require(LadderSplit.split(27, into: [3, 4, 5, 6, 7]) == [3, 4, 5, 6, 9] && LadderSplit.split(5, into: []).isEmpty,
-                "reps de más: al último tramo")
-        let nonStopItem = SavedRoutine.Item(name: "Crunch inverso", sets: 2, restSeconds: 15,
-                                            plan: .init(repMin: 10, repMax: 12, usesWeight: false, reps: [25, 25],
-                                                        rests: [150, 150], tramos: [3, 4, 5, 6, 7]))
-        let nonStopSteps = RoutineRun.steps(SavedRoutine(name: "x", items: [nonStopItem]).blocks[0], defaultRest: 90)
-        require(nonStopSteps == [.set(item: 0, round: 0), .rest(seconds: 150), .set(item: 0, round: 1)],
-                "escalera seguida: un toque por escalera y 2:30 entre ellas")
-        let nonStopRun = RunModel(routine: SavedRoutine(name: "Abdomen", items: [nonStopItem]), defaultRest: 90)
-        require(nonStopRun.reps == 25, "escalera seguida: parte de las 25 reps")
-        nonStopRun.completeSet()
-        require(nonStopRun.results.map(\.reps) == [3, 4, 5, 6, 7] && nonStopRun.results.allSatisfy { $0.ladder == true }
-                && nonStopRun.results.dropLast().allSatisfy { $0.restSeconds == 0 } && nonStopRun.pendingRIR == [4],
-                "escalera seguida: cinco tramos sin descanso y un solo RIR")
-        nonStopRun.endRest()
-        nonStopRun.reps = 20
-        nonStopRun.completeSet()
-        require(nonStopRun.results.suffix(5).map(\.reps) == [3, 4, 5, 6, 2] && nonStopRun.phase == .finished,
-                "escalera seguida a medias: se apunta lo que salió")
+        // Escalera automática: cada tramo se da por hecho solo a las reps × 3 s; los descansos, igual.
+        var autoPlan = ladderItem.plan!
+        autoPlan.autoRepSeconds = 3
+        let autoItem = SavedRoutine.Item(name: "Crunch inverso", sets: 10, restSeconds: 15, plan: autoPlan)
+        let autoRun = RunModel(routine: SavedRoutine(name: "Abdomen", items: [autoItem]), defaultRest: 90)
+        let firstAuto = autoRun.autoUntil.map { $0.timeIntervalSinceNow } ?? 0
+        require(autoRun.reps == 3 && firstAuto > 8 && firstAuto <= 9, "escalera automática: 3 reps en 9 s")
+        autoRun.completeSet()
+        require(autoRun.autoUntil == nil && autoRun.results.map(\.reps) == [3], "tramo apuntado: sin cuenta atrás en el descanso")
+        if case let .rest(_, t) = autoRun.phase { require(t == 15, "escalera automática: 15 s entre tramos") } else { require(false, "descanso tras el tramo") }
+        autoRun.endRest()
+        let secondAuto = autoRun.autoUntil.map { $0.timeIntervalSinceNow } ?? 0
+        require(autoRun.reps == 4 && secondAuto > 11 && secondAuto <= 12, "siguiente tramo: 4 reps en 12 s, solo")
+        require(RunModel(routine: SavedRoutine(name: "x", items: [ladderItem]), defaultRest: 90).autoUntil == nil,
+                "escalera normal: se marca a mano")
 
         let warmItem = SavedRoutine.Item(name: "Pullover ligero", sets: 1, warmupOnly: true)
         require(warmItem.isWarmup(round: 0) && warmItem.totalSets == 1, "calentamiento guiado: todas sus series son de calentamiento")
@@ -486,12 +479,8 @@ struct TrainingEngineRegression {
         gPull.sideName = "brazo"
         require(gPull.dose == "2 escaleras: 3-4-5-6-7 por brazo" && gPull.seconds(warmup: false) == 630,
                 "por lado: el doble de trabajo, mismos descansos")
-        var gNonStop = GuidedRoutine.Item(bankName: "Crunch inverso", name: "Crunch inverso", method: .ladder, rounds: 2)
-        gNonStop.ladderNoRest = true
-        require(gNonStop.isNonStopLadder && gNonStop.sets == 10 && gNonStop.dose == "2 escaleras seguidas: 3-4-5-6-7 reps"
-                && gNonStop.seconds(warmup: false) == 360, "escalera seguida: sin los 15 s entre tramos")
-        require(WatchMessage.decode(GuidedRoutine.Item.self, from: Data(#"{"id":"\#(UUID().uuidString)","bankName":"X","name":"X","method":"ladder","rounds":2,"low":10,"high":12,"perSide":false,"sideName":"lado","load":"none","startWeighted":false}"#.utf8))?.ladderNoRest == nil,
-                "rutinas guardadas antes: escalera con descanso")
+        require(WatchMessage.decode(GuidedRoutine.Item.self, from: Data(#"{"id":"\#(UUID().uuidString)","bankName":"X","name":"X","method":"ladder","rounds":2,"low":10,"high":12,"perSide":false,"sideName":"lado","load":"none","startWeighted":false}"#.utf8))?.ladderAuto == nil,
+                "rutinas guardadas antes: escalera a mano")
         let gCarry = GuidedRoutine.Item(bankName: "Suitcase gCarry", name: "Suitcase gCarry", method: .time, rounds: 2,
                                        low: 30, high: 40, perSide: true)
         require(gCarry.dose == "2 × 30-40 s por lado" && gCarry.sets == 2 && gCarry.rest(warmup: false) == 30,

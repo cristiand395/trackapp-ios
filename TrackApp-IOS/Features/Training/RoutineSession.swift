@@ -108,9 +108,6 @@ final class RoutineSession {
         if let v = picked[ex.id] { return v }
         let last = done(ex).last
         switch ex.target {
-        case .reps where ex.ladder && ex.ladderNoRest:
-            // Escalera seguida: las reps de lo que queda de la escalera (25 si empieza).
-            return remainingTramos(ex).reduce(0, +)
         case .reps where ex.ladder:
             return SetMethods.ladderPattern[done(ex).count % SetMethods.ladderPattern.count]
         case .reps(let r):
@@ -236,25 +233,11 @@ final class RoutineSession {
 
     // MARK: - Acciones
 
-    /// Serie por repeticiones hecha. En la escalera seguida, la escalera entera: un
-    /// registro por tramo (los que no salieron, con 0, para no descuadrar la siguiente).
+    /// Serie por repeticiones hecha.
     func logReps(_ ex: PresetRoutine.Exercise, context: ModelContext) {
         startedAt = startedAt ?? .now
-        let kg = usesWeight(ex) ? weight(ex) : nil
-        if ex.ladder && ex.ladderNoRest {
-            for reps in LadderSplit.split(value(ex), into: remainingTramos(ex)) {
-                append(ex, SetLog(reps: reps, weightKg: kg))
-            }
-        } else {
-            append(ex, SetLog(reps: value(ex), weightKg: kg))
-        }
+        append(ex, SetLog(reps: value(ex), weightKg: usesWeight(ex) ? weight(ex) : nil))
         afterSet(ex, context: context)
-    }
-
-    /// Tramos que faltan de la escalera en curso (3-4-5-6-7 al empezarla).
-    private func remainingTramos(_ ex: PresetRoutine.Exercise) -> [Int] {
-        let pattern = SetMethods.ladderPattern
-        return Array(pattern[(done(ex).count % pattern.count)...])
     }
 
     /// Arranca una serie cronometrada: 5 s para colocarse y luego el aguante.
@@ -264,13 +247,10 @@ final class RoutineSession {
         timer = PhaseTimer(.prepare(ex.id), seconds: Self.prepareSeconds)
     }
 
-    /// Quita la última serie de ese ejercicio (en la escalera seguida, la escalera entera).
+    /// Quita la última serie de ese ejercicio.
     func undoLast(_ ex: PresetRoutine.Exercise) {
         guard var list = logs[ex.id], !list.isEmpty else { return }
         list.removeLast()
-        if ex.ladder && ex.ladderNoRest {
-            while list.count % SetMethods.ladderPattern.count != 0 { list.removeLast() }
-        }
         logs[ex.id] = list
     }
 
@@ -367,7 +347,6 @@ final class RoutineSession {
         guard ex.restSeconds > 0 else { timer = nil; return }
         let pattern = SetMethods.ladderPattern
         let next = count >= ex.sets ? routine.next(after: ex.id)?.name ?? "Terminar"
-            : ex.ladder && ex.ladderNoRest ? "Escalera \(count / pattern.count + 1): 3-4-5-6-7 seguidas"
             : ex.ladder ? "Escalera \(count / pattern.count + 1): \(pattern[count % pattern.count]) reps"
             : "Serie \(count + 1) de \(ex.sets)"
         // Escalera: 15 s entre tramos y 2,5 min al acabar cada escalera.
@@ -394,12 +373,8 @@ final class RoutineSession {
                 let bank = try bankExercise(ex.bank, context: context)
                 var entry = DraftExercise(bank: bank)
                 let warmup = routine.isWarmup(ex.id)
-                // Tramos de una escalera seguida que no salieron: no son series.
-                entry.sets = sets.filter { !(ex.ladder && $0.reps == 0) }.map {
-                    DraftSet(reps: $0.reps, weightKg: $0.weightKg, holdSeconds: $0.seconds,
-                             isWarmup: warmup, rir: $0.rir, style: ex.ladder ? .escalera : .normal)
-                }
-                guard !entry.sets.isEmpty else { continue }
+                entry.sets = sets.map { DraftSet(reps: $0.reps, weightKg: $0.weightKg, holdSeconds: $0.seconds,
+                                                 isWarmup: warmup, rir: $0.rir, style: ex.ladder ? .escalera : .normal) }
                 draft.entries.append(entry)
             }
             let workSets = draft.entries.flatMap(\.sets).filter { !$0.isWarmup }.count

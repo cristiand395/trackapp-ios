@@ -74,8 +74,8 @@ struct PresetRoutine: Identifiable {
         /// Escalera 3-4-5-6-7 (SetMethods.ladder): `sets` = tramos; 15 s entre tramos y 150 s entre escaleras.
         /// Por lado: cada tramo se hace con un lado y luego con el otro.
         var ladder = false
-        /// Escalera seguida: sin descanso entre tramos; «Hecho» apunta la escalera entera.
-        var ladderNoRest = false
+        /// Escalera automática en el reloj: los tramos se dan por hechos solos (ver SavedRoutine.Plan.autoRepSeconds).
+        var ladderAuto = false
         /// Opción por si molesta la espalda: no se anuncia como "siguiente".
         var isAlternative = false
         let cues: [String]
@@ -122,9 +122,6 @@ private let ladderSets = 2 * SetMethods.ladderPattern.count
 /// Cómo se hace una escalera, igual en todas las rutinas.
 let ladderHow = "3 reps, 15 s de descanso, 4 reps, 15 s… hasta 7. Luego 2,5 min y otra escalera igual."
 let ladderHowPerSide = "3 reps con un lado y 3 con el otro, 15 s, 4 y 4… hasta 7. Luego 2,5 min y otra escalera igual."
-/// Escalera seguida: los mismos tramos sin parar entre ellos.
-let ladderHowNonStop = "3 reps, 4, 5, 6 y 7 seguidas, sin parar entre tramos. Luego 2,5 min y otra escalera igual."
-let ladderHowNonStopPerSide = "3 reps con un lado y 3 con el otro, 4 y 4… hasta 7, sin parar entre tramos. Luego 2,5 min y otra escalera igual."
 private let ladderWhy = "El mismo estímulo que 3 × 10 cerca del fallo en menos tiempo: los descansos cortos te acercan al fallo en los últimos tramos (Stragier et al. 2019)."
 
 extension PresetRoutine {

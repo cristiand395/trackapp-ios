@@ -162,23 +162,18 @@ final class WatchLink: NSObject {
             let kg = weighs ? session.weight(ex) : nil
             let grid = session.grid(ex)
             let side = ex.perSide ? " por \(ex.sideName)" : ""
-            // Escalera seguida: una serie del reloj por escalera (25 reps de un toque) y
-            // 2,5 min entre escaleras; el reloj la apunta tramo a tramo (`tramos`).
-            let nonStop = ex.ladder && ex.ladderNoRest
-            let sets = nonStop ? max(1, ex.sets / pattern.count) : ex.sets
             let plan = SavedRoutine.Plan(
-                weights: Array(repeating: kg, count: max(1, sets)),
+                weights: Array(repeating: kg, count: max(1, ex.sets)),
                 repMin: range.lowerBound, repMax: range.upperBound, holdSeconds: hold,
                 usesWeight: ex.usesWeight || ex.weighted != nil,
                 grid: (grid?.count ?? 0) <= 400 ? grid : nil,
-                hint: warm ? "Calentamiento" : nonStop ? "Escalera seguida\(side)" : ex.ladder ? "Escalera\(side)"
+                hint: warm ? "Calentamiento" : ex.ladder ? "Escalera\(ex.ladderAuto ? " automática" : "")\(side)"
                     : side.isEmpty ? nil : "Series\(side)",
-                reps: nonStop ? Array(repeating: pattern.reduce(0, +), count: sets)
-                    : ex.ladder ? (0..<ex.sets).map { pattern[$0 % pattern.count] } : nil,
-                rests: nonStop ? Array(repeating: 150, count: sets)
-                    : ex.ladder ? (0..<ex.sets).map { ($0 + 1) % pattern.count == 0 ? 150 : 15 } : nil,
-                tramos: nonStop ? pattern : nil)
-            return SavedRoutine.Item(exerciseID: bank[ex.bank.name]?.id, name: ex.name, sets: sets,
+                reps: ex.ladder ? (0..<ex.sets).map { pattern[$0 % pattern.count] } : nil,
+                rests: ex.ladder ? (0..<ex.sets).map { ($0 + 1) % pattern.count == 0 ? 150 : 15 } : nil,
+                // Escalera automática: unos 3 s por rep (el doble si es por lado), como en la duración estimada.
+                autoRepSeconds: ex.ladder && ex.ladderAuto && !warm ? (ex.perSide ? 6 : 3) : nil)
+            return SavedRoutine.Item(exerciseID: bank[ex.bank.name]?.id, name: ex.name, sets: ex.sets,
                                      restSeconds: ex.restSeconds, plan: plan, warmupOnly: warm ? true : nil)
         }
         return SavedRoutine(id: stableID(g.id), name: g.name, updatedAt: g.updatedAt, items: items)
