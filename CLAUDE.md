@@ -66,6 +66,7 @@ Cuándo: el del área que toques, siempre; todos antes de un commit que toque `D
 
 - Reglas deny en `.claude/settings.json`: comandos de git que tiran trabajo sin commit o reescriben el remoto. Están ahí porque no se pueden deshacer.
 - CI (`.github/workflows/check.yml`, macOS): pasa `check.sh --no-build` en cada push a `main`. El build del simulador sigue siendo local.
+- Revisión de Codex (GitHub App «ChatGPT Codex Connector»): revisa cada PR al pasar de borrador a «listo para revisar» (o con un comentario `@codex review`). Antes de dar un PR por terminado o hacer merge, márcalo listo, espera su revisión y aplica lo que sirva tras comprobarlo; si algo no aplica, explícalo. El usuario lo quiere así en todos los PR.
 - `REVIEW.md`: qué mira `/code-review` aquí. Antes de subir un cambio con lógica nueva, pasa `/code-review` (contexto limpio) y `/security-review` si toca sincronización o datos.
 - En una sesión en la nube (Linux) no hay Xcode: no se puede compilar ni pasar `check.sh`. Sirve para cambios de documentación o para preparar código que luego valida la CI.
 
