@@ -63,6 +63,9 @@ nonisolated struct SavedRoutine: Codable, Identifiable, Equatable, Sendable {
         var reps: [Int]?
         /// Escalera: descanso tras cada serie de trabajo (corto entre tramos, largo entre escaleras).
         var rests: [Int]?
+        /// Escalera automática: cada serie se da por hecha sola a los reps × estos segundos,
+        /// sin tocar «Hecho» (los descansos siguen igual). nil = se marca a mano.
+        var autoRepSeconds: Int?
 
         /// La serie con más peso (a igual peso, más reps o segundos).
         struct Best: Codable, Equatable, Sendable {

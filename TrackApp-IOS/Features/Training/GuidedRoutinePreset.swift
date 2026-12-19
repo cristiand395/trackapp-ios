@@ -118,7 +118,7 @@ extension GuidedRoutine {
             sets: item.sets, restSeconds: item.rest(warmup: warmup),
             perSide: item.perSide, sideName: item.sideName,
             usesWeight: item.load == .dumbbells || item.load == .oneHand, oneHand: item.load == .oneHand,
-            ladder: item.method == .ladder, cues: cues, why: item.why ?? defaults?.why ?? "", swap: item.swap,
+            ladder: item.method == .ladder, ladderAuto: item.method == .ladder && item.ladderAuto == true, cues: cues, why: item.why ?? defaults?.why ?? "", swap: item.swap,
             weighted: weighted, startWeighted: item.load == .extra && item.startWeighted, figure: figure,
             bank: PresetRoutine.BankRef(name: item.bankName,
                                         muscles: ex.map(\.involvement).flatMap { $0.isEmpty ? nil : $0 } ?? defaults?.muscles ?? [],
@@ -139,7 +139,8 @@ extension GuidedRoutine.Item {
                   rounds: method == .ladder ? max(1, ex.sets / SetMethods.ladderPattern.count) : ex.sets,
                   low: range.lowerBound, high: range.upperBound, perSide: ex.perSide, sideName: ex.sideName,
                   load: load, loadHow: ex.weighted?.how, startWeighted: ex.startWeighted, maxKg: ex.weighted?.maxKg,
-                  restSeconds: method == .ladder ? nil : ex.restSeconds, why: ex.why, swap: ex.swap)
+                  restSeconds: method == .ladder ? nil : ex.restSeconds,
+                  ladderAuto: ex.ladder && ex.ladderAuto ? true : nil, why: ex.why, swap: ex.swap)
     }
 
     /// Nuevo desde el banco: series con el peso que pide su equipo.

@@ -39,6 +39,9 @@ final class RunModel {
     var editingWeight = false
     private(set) var weightOptions: [Double] = []
 
+    /// Escalera automática: cuándo se da por hecha sola la serie en curso (nil = a mano).
+    private(set) var autoUntil: Date?
+
     @ObservationIgnored private var restStartedAt: Date?
     @ObservationIgnored private var beforeFinish: Phase?
 
@@ -175,11 +178,16 @@ final class RunModel {
     // MARK: Pasos
 
     private func enter() {
+        autoUntil = nil
         guard steps.indices.contains(stepIndex) else { finishBlock(); return }
         switch steps[stepIndex] {
         case let .set(i, r):
             phase = .set
-            preload(block.items[i], round: r)
+            let item = block.items[i]
+            preload(item, round: r)
+            if let secs = item.plan?.autoRepSeconds, secs > 0, item.plan?.holdSeconds == nil, !item.isWarmup(round: r) {
+                autoUntil = .now.addingTimeInterval(Double(max(1, Int(reps.rounded())) * secs))
+            }
         case let .rest(seconds):
             restStartedAt = .now
             phase = .rest(until: .now.addingTimeInterval(Double(seconds)), total: seconds)
@@ -187,6 +195,7 @@ final class RunModel {
     }
 
     private func finishBlock() {
+        autoUntil = nil
         done.insert(blockIndex)
         phase = remaining.isEmpty ? .finished : .blockDone
     }

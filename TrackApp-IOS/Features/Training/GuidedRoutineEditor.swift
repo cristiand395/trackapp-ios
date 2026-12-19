@@ -460,6 +460,14 @@ struct GuidedItemSheet: View {
                 .frame(height: 46, alignment: .bottom)
                 Text("15 s entre tramos · 2,5 min entre escaleras · peso de \(item.range) reps.")
                     .font(.body(12)).foregroundStyle(Color.mutedForeground)
+                Toggle(isOn: Binding(get: { item.ladderAuto == true }, set: { item.ladderAuto = $0 ? true : nil })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Automática en el reloj").font(.body(15, weight: .medium))
+                        Text("Cada tramo se da por hecho solo (3 s por rep) y sigue el descanso, sin tocar «Hecho».")
+                            .font(.body(12)).foregroundStyle(Color.mutedForeground)
+                    }
+                }
+                .tint(Color.brand)
             }
         }
     }

@@ -74,6 +74,8 @@ struct PresetRoutine: Identifiable {
         /// Escalera 3-4-5-6-7 (SetMethods.ladder): `sets` = tramos; 15 s entre tramos y 150 s entre escaleras.
         /// Por lado: cada tramo se hace con un lado y luego con el otro.
         var ladder = false
+        /// Escalera automática en el reloj: los tramos se dan por hechos solos (ver SavedRoutine.Plan.autoRepSeconds).
+        var ladderAuto = false
         /// Opción por si molesta la espalda: no se anuncia como "siguiente".
         var isAlternative = false
         let cues: [String]

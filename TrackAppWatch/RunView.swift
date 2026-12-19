@@ -41,6 +41,7 @@ struct RunView: View {
             await workout.start()
         }
         .task(id: model.phase) { await autoEndRest() }
+        .task(id: model.autoUntil) { await autoCompleteSet() }
         .sheet(isPresented: $showRM) {
             if let item = model.current?.item, let rm = item.plan?.oneRM {
                 RepMaxList(name: item.name, oneRM: rm, grid: item.plan?.grid) { kg in
@@ -162,9 +163,19 @@ struct RunView: View {
                 .digitalCrownRotation(model.editingWeight ? $model.weightIndex : $model.reps,
                                       from: 0, through: crownMax, by: 1, sensitivity: .medium,
                                       isContinuous: false, isHapticFeedbackEnabled: true)
-                Button("Hecho") {
+                Button {
                     WKInterfaceDevice.current().play(.click)
                     model.completeSet()
+                } label: {
+                    // Escalera automática: cuenta atrás hasta que el tramo se da por hecho solo.
+                    if let until = model.autoUntil {
+                        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                            Text("Hecho · \(Int(max(0, until.timeIntervalSince(ctx.date)).rounded(.up))) s")
+                                .monospacedDigit()
+                        }
+                    } else {
+                        Text("Hecho")
+                    }
                 }
                 .buttonStyle(FitButtonStyle())
                 .padding(.horizontal, 14)   // dentro de las esquinas redondas de la pantalla
@@ -246,6 +257,16 @@ struct RunView: View {
         guard !Task.isCancelled, case .rest = model.phase else { return }
         WKInterfaceDevice.current().play(.notification)
         model.endRest()
+    }
+
+    /// Escalera automática: al acabar el tiempo del tramo se apunta solo y empieza el descanso.
+    private func autoCompleteSet() async {
+        guard let until = model.autoUntil else { return }
+        let wait = until.timeIntervalSinceNow
+        if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+        guard !Task.isCancelled, model.autoUntil == until, model.phase == .set else { return }
+        WKInterfaceDevice.current().play(.click)
+        model.completeSet()
     }
 
     // MARK: RIR

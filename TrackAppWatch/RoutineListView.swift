@@ -123,6 +123,7 @@ struct RoutineDetailView: View {
                         }
                         Text(block.items[0].plan?.rests != nil && !block.isSuperset
                              ? "15 s entre tramos · 2:30 entre escaleras"
+                                + (block.items[0].plan?.autoRepSeconds != nil ? " · automática" : "")
                              : "Descanso \(RunText.clock(block.rest(default: defaultRest)))\(block.isSuperset ? " al acabar la ronda" : " entre series")")
                             .font(.system(size: 11)).foregroundStyle(Color.fitStand)
                     }

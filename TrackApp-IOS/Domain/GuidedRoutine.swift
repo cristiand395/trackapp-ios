@@ -84,6 +84,9 @@ struct GuidedRoutine: Codable, Identifiable, Equatable, Sendable {
         var maxKg: Double?
         /// Descanso entre series; nil = el habitual del método.
         var restSeconds: Int?
+        /// Escalera automática en el reloj: cada tramo se da por hecho solo al acabar su tiempo,
+        /// sin tocar «Hecho». Opcional para leer las rutinas guardadas antes.
+        var ladderAuto: Bool?
         var why: String?
         var swap: String?
     }

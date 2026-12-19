@@ -167,9 +167,12 @@ final class WatchLink: NSObject {
                 repMin: range.lowerBound, repMax: range.upperBound, holdSeconds: hold,
                 usesWeight: ex.usesWeight || ex.weighted != nil,
                 grid: (grid?.count ?? 0) <= 400 ? grid : nil,
-                hint: warm ? "Calentamiento" : ex.ladder ? "Escalera\(side)" : side.isEmpty ? nil : "Series\(side)",
+                hint: warm ? "Calentamiento" : ex.ladder ? "Escalera\(ex.ladderAuto ? " automática" : "")\(side)"
+                    : side.isEmpty ? nil : "Series\(side)",
                 reps: ex.ladder ? (0..<ex.sets).map { pattern[$0 % pattern.count] } : nil,
-                rests: ex.ladder ? (0..<ex.sets).map { ($0 + 1) % pattern.count == 0 ? 150 : 15 } : nil)
+                rests: ex.ladder ? (0..<ex.sets).map { ($0 + 1) % pattern.count == 0 ? 150 : 15 } : nil,
+                // Escalera automática: unos 3 s por rep (el doble si es por lado), como en la duración estimada.
+                autoRepSeconds: ex.ladder && ex.ladderAuto && !warm ? (ex.perSide ? 6 : 3) : nil)
             return SavedRoutine.Item(exerciseID: bank[ex.bank.name]?.id, name: ex.name, sets: ex.sets,
                                      restSeconds: ex.restSeconds, plan: plan, warmupOnly: warm ? true : nil)
         }

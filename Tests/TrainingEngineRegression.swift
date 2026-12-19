@@ -344,6 +344,22 @@ struct TrainingEngineRegression {
         let ladderRests = RoutineRun.steps(SavedRoutine(name: "x", items: [ladderItem]).blocks[0], defaultRest: 90)
             .compactMap { if case let .rest(s) = $0 { s } else { nil } }
         require(ladderRests == [15, 15, 15, 15, 150, 15, 15, 15, 15], "escalera: tramos de 15 s y 150 s entre escaleras")
+        // Escalera automática: cada tramo se da por hecho solo a las reps × 3 s; los descansos, igual.
+        var autoPlan = ladderItem.plan!
+        autoPlan.autoRepSeconds = 3
+        let autoItem = SavedRoutine.Item(name: "Crunch inverso", sets: 10, restSeconds: 15, plan: autoPlan)
+        let autoRun = RunModel(routine: SavedRoutine(name: "Abdomen", items: [autoItem]), defaultRest: 90)
+        let firstAuto = autoRun.autoUntil.map { $0.timeIntervalSinceNow } ?? 0
+        require(autoRun.reps == 3 && firstAuto > 8 && firstAuto <= 9, "escalera automática: 3 reps en 9 s")
+        autoRun.completeSet()
+        require(autoRun.autoUntil == nil && autoRun.results.map(\.reps) == [3], "tramo apuntado: sin cuenta atrás en el descanso")
+        if case let .rest(_, t) = autoRun.phase { require(t == 15, "escalera automática: 15 s entre tramos") } else { require(false, "descanso tras el tramo") }
+        autoRun.endRest()
+        let secondAuto = autoRun.autoUntil.map { $0.timeIntervalSinceNow } ?? 0
+        require(autoRun.reps == 4 && secondAuto > 11 && secondAuto <= 12, "siguiente tramo: 4 reps en 12 s, solo")
+        require(RunModel(routine: SavedRoutine(name: "x", items: [ladderItem]), defaultRest: 90).autoUntil == nil,
+                "escalera normal: se marca a mano")
+
         let warmItem = SavedRoutine.Item(name: "Pullover ligero", sets: 1, warmupOnly: true)
         require(warmItem.isWarmup(round: 0) && warmItem.totalSets == 1, "calentamiento guiado: todas sus series son de calentamiento")
         let wire = WatchMessage.encode([routine])
@@ -463,6 +479,8 @@ struct TrainingEngineRegression {
         gPull.sideName = "brazo"
         require(gPull.dose == "2 escaleras: 3-4-5-6-7 por brazo" && gPull.seconds(warmup: false) == 630,
                 "por lado: el doble de trabajo, mismos descansos")
+        require(WatchMessage.decode(GuidedRoutine.Item.self, from: Data(#"{"id":"\#(UUID().uuidString)","bankName":"X","name":"X","method":"ladder","rounds":2,"low":10,"high":12,"perSide":false,"sideName":"lado","load":"none","startWeighted":false}"#.utf8))?.ladderAuto == nil,
+                "rutinas guardadas antes: escalera a mano")
         let gCarry = GuidedRoutine.Item(bankName: "Suitcase gCarry", name: "Suitcase gCarry", method: .time, rounds: 2,
                                        low: 30, high: 40, perSide: true)
         require(gCarry.dose == "2 × 30-40 s por lado" && gCarry.sets == 2 && gCarry.rest(warmup: false) == 30,
