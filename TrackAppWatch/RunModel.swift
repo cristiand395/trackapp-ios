@@ -102,17 +102,25 @@ final class RunModel {
         guard let c = current else { return }
         let hold = c.item.plan?.holdSeconds != nil
         let value = Int(reps.rounded())
-        let r = WatchSessionResult.SetResult(
-            exerciseID: c.item.exerciseID, name: c.item.name,
-            weightKg: weight.flatMap { $0 > 0 ? $0 : nil },
-            reps: hold ? nil : value, holdSeconds: hold ? value : nil,
-            isWarmup: c.item.isWarmup(round: c.round),
-            group: block.isSuperset ? block.id : nil,
-            plannedRest: block.rest(default: defaultRest),
-            ladder: c.item.plan?.reps != nil ? true : nil)
-        results.append(r)
-        tags.append(block.tag(c.index))
-        if !r.isWarmup { pendingRIR.append(results.count - 1) }
+        // Escalera seguida: un toque apunta la escalera entera, un registro por tramo
+        // (sin descanso entre ellos) para que la progresión la lea como siempre.
+        let parts = hold ? [] : (c.item.plan?.tramos).map { LadderSplit.split(value, into: $0).filter { $0 > 0 } } ?? []
+        let values = parts.isEmpty ? [value] : parts
+        for (k, v) in values.enumerated() {
+            let r = WatchSessionResult.SetResult(
+                exerciseID: c.item.exerciseID, name: c.item.name,
+                weightKg: weight.flatMap { $0 > 0 ? $0 : nil },
+                reps: hold ? nil : v, holdSeconds: hold ? v : nil,
+                isWarmup: c.item.isWarmup(round: c.round),
+                group: block.isSuperset ? block.id : nil,
+                plannedRest: block.rest(default: defaultRest),
+                restSeconds: k < values.count - 1 ? 0 : nil,
+                ladder: c.item.plan?.reps != nil ? true : nil)
+            results.append(r)
+            tags.append(block.tag(c.index))
+        }
+        // El RIR se pregunta una vez por serie (en la escalera seguida, el del último tramo).
+        if !c.item.isWarmup(round: c.round) { pendingRIR.append(results.count - 1) }
         stepIndex += 1
         enter()
     }

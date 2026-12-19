@@ -26,7 +26,8 @@ enum ExerciseDefaults {
         let blocks = PresetRoutine.all.flatMap(\.blocks).sorted { !$0.isWarmup && $1.isWarmup }
         for ex in blocks.flatMap(\.exercises) where out[ex.bank.name] == nil {
             // Fuera lo que depende del método o del peso de cada rutina: eso lo pone la conversión.
-            let cues = ex.cues.filter { $0 != ladderHow && $0 != ladderHowPerSide && !$0.contains("10-12") }
+            let how = [ladderHow, ladderHowPerSide, ladderHowNonStop, ladderHowNonStopPerSide]
+            let cues = ex.cues.filter { !how.contains($0) && !$0.contains("10-12") }
             out[ex.bank.name] = Entry(figure: ex.figure, weightedFigure: ex.weighted?.figure, cues: cues, why: ex.why,
                                       muscles: ex.bank.muscles, equipment: ex.bank.equipment)
         }
@@ -99,7 +100,10 @@ extension GuidedRoutine {
         let ex = bank[item.bankName]
         let defaults = ExerciseDefaults.byBank[item.bankName]
         var cues: [String] = []
-        if item.method == .ladder { cues.append(item.perSide ? ladderHowPerSide : ladderHow) }
+        if item.method == .ladder {
+            cues.append(item.isNonStopLadder ? (item.perSide ? ladderHowNonStopPerSide : ladderHowNonStop)
+                                             : (item.perSide ? ladderHowPerSide : ladderHow))
+        }
         if !warmup, item.method != .time, item.load != .none {
             cues.append(item.load == .extra
                         ? "Con lastre, el peso con el que harías \(item.range) repeticiones como máximo."
@@ -118,7 +122,7 @@ extension GuidedRoutine {
             sets: item.sets, restSeconds: item.rest(warmup: warmup),
             perSide: item.perSide, sideName: item.sideName,
             usesWeight: item.load == .dumbbells || item.load == .oneHand, oneHand: item.load == .oneHand,
-            ladder: item.method == .ladder, cues: cues, why: item.why ?? defaults?.why ?? "", swap: item.swap,
+            ladder: item.method == .ladder, ladderNoRest: item.isNonStopLadder, cues: cues, why: item.why ?? defaults?.why ?? "", swap: item.swap,
             weighted: weighted, startWeighted: item.load == .extra && item.startWeighted, figure: figure,
             bank: PresetRoutine.BankRef(name: item.bankName,
                                         muscles: ex.map(\.involvement).flatMap { $0.isEmpty ? nil : $0 } ?? defaults?.muscles ?? [],
@@ -139,7 +143,8 @@ extension GuidedRoutine.Item {
                   rounds: method == .ladder ? max(1, ex.sets / SetMethods.ladderPattern.count) : ex.sets,
                   low: range.lowerBound, high: range.upperBound, perSide: ex.perSide, sideName: ex.sideName,
                   load: load, loadHow: ex.weighted?.how, startWeighted: ex.startWeighted, maxKg: ex.weighted?.maxKg,
-                  restSeconds: method == .ladder ? nil : ex.restSeconds, why: ex.why, swap: ex.swap)
+                  restSeconds: method == .ladder ? nil : ex.restSeconds,
+                  ladderNoRest: ex.ladder && ex.ladderNoRest ? true : nil, why: ex.why, swap: ex.swap)
     }
 
     /// Nuevo desde el banco: series con el peso que pide su equipo.
